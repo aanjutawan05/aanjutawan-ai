@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buat kata sandi baru · Aanjutawan Ai</title>
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#121016">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="15" fill="#e6235a"/><path d="M21 16 L39 27 L21 38 Z" fill="#fff"/><path d="M42 8 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6z" fill="#ffb020"/></svg><span>Aanjutawan <b>Ai</b></span></a>
+  <ul><li><a href="/">Beranda</a></li><li><a href="/akun" data-auth="in" hidden>Akun</a></li><li><a href="/masuk" data-auth="out">Masuk</a></li></ul>
+</div></nav>
+<main class="page"><div class="wrap">
+  <div class="panel">
+    <h1>Buat kata sandi baru</h1>
+    <p class="sub" id="sub">Memeriksa link...</p>
+    <form id="form" novalidate hidden>
+      <label for="password">Kata sandi baru</label><input id="password" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="password2">Ulangi kata sandi baru</label><input id="password2" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="btn btn-primary" style="width:100%;margin-top:20px" id="submit">Simpan kata sandi</button>
+      <p class="msg" id="msg" role="status"></p>
+    </form>
+    <p id="bad" hidden style="margin-top:8px"><a class="btn btn-primary" style="width:100%" href="/lupa">Minta link baru</a></p>
+  </div>
+</div></main>
+<footer style="padding-block:28px"><div class="wrap"><div class="legal" style="border:0;margin:0;padding:0"><span>© <span id="year"></span> Aanjutawan Ai</span><span><a href="/syarat">Syarat layanan</a> · <a href="/privasi">Kebijakan privasi</a></span></div></div></footer>
+<script src="/assets/site.js"></script>
+<script>
+{
+  const $ = s => document.querySelector(s), token = new URLSearchParams(location.search).get('token') || '';
+  history.replaceState(null, '', '/reset');
+  fetch('/api/reset-check?token=' + encodeURIComponent(token)).then(r => r.json()).then(r => {
+    if (!r.valid) { $('#sub').textContent = 'Link ini sudah tidak berlaku atau sudah dipakai. Link reset hanya berlaku 1 jam.'; $('#bad').hidden = false; return; }
+    $('#sub').textContent = 'Untuk akun ' + r.email + '. Minimal 8 karakter.'; $('#form').hidden = false; $('#password').focus();
+  }).catch(() => { $('#sub').textContent = 'Gagal memeriksa link. Muat ulang halaman ini.'; });
+  $('#form').onsubmit = async e => {
+    e.preventDefault(); const m = $('#msg'); m.className = 'msg err';
+    if ($('#password').value.length < 8) { m.textContent = 'Kata sandi minimal 8 karakter.'; return; }
+    if ($('#password').value !== $('#password2').value) { m.textContent = 'Kedua kata sandi tidak sama.'; return; }
+    m.className = 'msg'; m.textContent = 'Menyimpan...'; $('#submit').disabled = true;
+    try { await AJ.post('/api/reset', { token, password: $('#password').value }); m.className = 'msg ok'; m.textContent = 'Kata sandi sudah diganti. Mengalihkan ke akunmu...'; setTimeout(() => location.href = '/akun', 1200); }
+    catch (err) { m.className = 'msg err'; m.textContent = err.message; $('#submit').disabled = false; }
+  };
+}
+</script>
+</body>
+</html>

@@ -27,6 +27,16 @@
       </div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px"><a class="btn btn-primary" href="/studio" id="openStudio" hidden>Buka studio</a><a class="btn btn-ghost" href="/admin" id="adminLink" hidden>Panel admin</a><button class="btn btn-ghost" id="logout">Keluar</button></div>
+    <details id="pwBox" style="margin-top:26px;border-top:1px solid var(--line);padding-top:18px">
+      <summary style="cursor:pointer;font-weight:600">Ganti kata sandi</summary>
+      <form id="pwForm" novalidate style="max-width:420px">
+        <label for="pwOld">Kata sandi lama</label><input id="pwOld" type="password" autocomplete="current-password" required>
+        <label for="pwNew">Kata sandi baru</label><input id="pwNew" type="password" autocomplete="new-password" minlength="8" required>
+        <button class="btn btn-primary" style="margin-top:16px" id="pwSave">Simpan kata sandi</button>
+        <p class="msg" id="pwMsg" role="status"></p>
+        <p style="font-size:14px;margin-top:6px"><a href="/lupa">Lupa kata sandi lama?</a></p>
+      </form>
+    </details>
   </div>
 </div></main>
 <footer style="padding-block:28px"><div class="wrap"><div class="legal" style="border:0;margin:0;padding:0"><span>© <span id="year"></span> Aanjutawan Ai</span><span><a href="/syarat">Syarat layanan</a> · <a href="/privasi">Kebijakan privasi</a></span></div></div></footer>
@@ -50,6 +60,11 @@
     const m = $('#buyMsg'); m.textContent = 'Menyiapkan pembayaran...'; $('#buy').disabled = true;
     try { const r = await AJ.post('/api/checkout', {}); if (r.redirect) { location.href = r.redirect; return; } if (r.already) { location.reload(); return; } if (r.manual) { m.textContent = r.contactWa ? 'Pembayaran otomatis belum aktif. Hubungi admin di WhatsApp ' + r.contactWa + ' untuk aktivasi.' : 'Pembayaran otomatis belum aktif. Hubungi admin untuk aktivasi.'; if (r.contactWa) { const l = document.createElement('a'); l.className = 'btn btn-light'; l.style.marginTop = '12px'; l.href = AJ.waLink(r.contactWa); l.rel = 'noopener'; l.target = '_blank'; l.textContent = 'Chat admin di WhatsApp'; m.append(document.createElement('br'), l); } } }
     catch (e) { m.textContent = e.message; } $('#buy').disabled = false;
+  };
+  $('#pwForm').onsubmit = async e => {
+    e.preventDefault(); const m = $('#pwMsg'); m.className = 'msg'; m.textContent = 'Menyimpan...'; $('#pwSave').disabled = true;
+    try { await AJ.post('/api/password', { current: $('#pwOld').value, password: $('#pwNew').value }); m.className = 'msg ok'; m.textContent = 'Kata sandi sudah diganti. Perangkat lain yang masih masuk akan otomatis keluar.'; $('#pwForm').reset(); }
+    catch (err) { m.className = 'msg err'; m.textContent = err.message; } $('#pwSave').disabled = false;
   };
   $('#logout').onclick = async () => { try { await AJ.post('/api/logout'); } catch (e) {} location.href = '/'; };
 }

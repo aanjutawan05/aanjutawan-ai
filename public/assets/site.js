@@ -4,7 +4,7 @@
   const $ = s => document.querySelector(s);
   const y = $('#year'); if (y) y.textContent = new Date().getFullYear();
   window.AJ = { rupiah, config: null, user: null };
-  const waLink = n => 'https://wa.me/' + String(n).replace(/\D/g, '').replace(/^0/, '62');
+  const waLink = (n, text) => 'https://wa.me/' + String(n).replace(/\D/g, '').replace(/^0/, '62') + (text ? '?text=' + encodeURIComponent(text) : '');
   const ready = Promise.all([
     fetch('/api/config').then(r => r.json()).catch(() => ({})),
     fetch('/api/me').then(r => r.json()).catch(() => ({})),

@@ -2,6 +2,7 @@
 // Menyajikan landing page, halaman akun, studio (khusus pengguna yang sudah bayar),
 // dan memproses pembayaran Midtrans. Naskah ditulis oleh penulis otomatis di browser.
 import express from 'express';
+import nodemailer from 'nodemailer';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +34,7 @@ const DEFAULTS = { price: Number(env('PRICE_IDR', '149000')), priceStrike: Numbe
 // ---------- penyimpanan sederhana (file JSON) ----------
 const DATA_DIR = path.join(ROOT, 'data'), DB_FILE = path.join(DATA_DIR, 'db.json');
 fs.mkdirSync(DATA_DIR, { recursive: true });
-let db = { users: [], orders: [], settings: {} };
+let db = { users: [], orders: [], settings: {}, smtp: null, resets: [] };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch { /* file baru */ }
 const settings = () => Object.assign({}, DEFAULTS, db.settings || {});
 let saving = Promise.resolve();
@@ -65,7 +66,7 @@ function checkPassword(pw, stored) {
 }
 const sign = data => crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
 function makeSession(uid) {
-  const body = Buffer.from(JSON.stringify({ uid, exp: Date.now() + 30 * 864e5 })).toString('base64url');
+  const body = Buffer.from(JSON.stringify({ uid, v: findUser(uid)?.sessVer || 0, exp: Date.now() + 30 * 864e5 })).toString('base64url');
   return `${body}.${sign(body)}`;
 }
 function readSession(req) {
@@ -75,7 +76,11 @@ function readSession(req) {
   if (!body || !sig) return null;
   const good = sign(body);
   if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
-  try { const s = JSON.parse(Buffer.from(body, 'base64url').toString()); return s.exp > Date.now() ? findUser(s.uid) || null : null; } catch { return null; }
+  try {
+    const s = JSON.parse(Buffer.from(body, 'base64url').toString()), u = s.exp > Date.now() ? findUser(s.uid) : null;
+    // sesi lama tidak berlaku lagi setelah kata sandi diganti
+    return u && (s.v || 0) === (u.sessVer || 0) ? u : null;
+  } catch { return null; }
 }
 const cookieFlags = req => `Path=/; HttpOnly; SameSite=Lax${req.secure ? '; Secure' : ''}`;
 const setSession = (req, res, uid) => res.setHeader('Set-Cookie', `sid=${makeSession(uid)}; ${cookieFlags(req)}; Max-Age=${30 * 86400}`);
@@ -91,6 +96,31 @@ function limited(key, max, windowMs) {
   return list.length > max;
 }
 setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (v.every(t => now - t > 36e5)) hits.delete(k); }, 6e5).unref();
+
+// ---------- email (SMTP dari panel admin) & reset kata sandi ----------
+const smtpReady = () => !!(db.smtp && db.smtp.host && db.smtp.user && db.smtp.pass);
+function mailer() {
+  const c = db.smtp, port = Number(c.port) || 465;
+  return nodemailer.createTransport({ host: c.host, port, secure: port === 465, auth: { user: c.user, pass: c.pass }, connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 20000 });
+}
+const mailFrom = () => ({ name: db.smtp.fromName || CFG.appName, address: db.smtp.fromEmail || db.smtp.user });
+const sha256 = t => crypto.createHash('sha256').update(t).digest('hex');
+async function makeResetLink(req, user) {
+  const now = Date.now(), token = crypto.randomBytes(32).toString('base64url');
+  db.resets = (db.resets || []).filter(r => r.exp > now && r.userId !== user.id);
+  db.resets.push({ hash: sha256(token), userId: user.id, exp: now + 36e5 });
+  await persist();
+  return `${baseUrl(req)}/reset?token=${token}`;
+}
+const escHtml = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function resetMail(user, link) {
+  const app = CFG.appName;
+  return {
+    from: mailFrom(), to: user.email, subject: `Atur ulang kata sandi ${app}`,
+    text: `Halo ${user.name},\n\nKami menerima permintaan untuk mengatur ulang kata sandi akun ${app} kamu. Buka link ini untuk membuat kata sandi baru (berlaku 1 jam, hanya bisa dipakai sekali):\n\n${link}\n\nKalau kamu tidak meminta ini, abaikan saja email ini. Kata sandimu tidak berubah.\n\n${app}`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#121016;line-height:1.6"><h2 style="margin:0 0 12px">Atur ulang kata sandi</h2><p>Halo ${escHtml(user.name)},</p><p>Kami menerima permintaan untuk mengatur ulang kata sandi akun ${escHtml(app)} kamu. Klik tombol di bawah untuk membuat kata sandi baru.</p><p style="margin:26px 0"><a href="${escHtml(link)}" style="background:#e6235a;color:#fff;text-decoration:none;padding:13px 22px;border-radius:12px;font-weight:bold;display:inline-block">Buat kata sandi baru</a></p><p style="font-size:13px;color:#6b6475">Link berlaku 1 jam dan hanya bisa dipakai sekali. Kalau tombol tidak bisa diklik, salin alamat ini ke browser:<br><span style="word-break:break-all">${escHtml(link)}</span></p><p style="font-size:13px;color:#6b6475">Kalau kamu tidak meminta ini, abaikan saja email ini. Kata sandimu tidak berubah.</p></div>`,
+  };
+}
 
 // ---------- aplikasi ----------
 const app = express();
@@ -129,6 +159,42 @@ app.post('/api/login', (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase(), user = db.users.find(u => u.email === email);
   if (!user || !checkPassword(String(req.body.password || ''), user.pass)) return res.status(401).json({ error: 'Email atau kata sandi salah.' });
   setSession(req, res, user.id); res.json({ user: publicUser(user) });
+});
+// lupa kata sandi: jawaban selalu sama, supaya orang lain tidak bisa mengecek email mana yang terdaftar
+app.post('/api/forgot', async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase().slice(0, 120);
+  if (limited('forgot:' + req.ip, 6, 9e5) || limited('forgot:' + email, 3, 9e5)) return res.status(429).json({ error: 'Terlalu banyak permintaan. Tunggu 15 menit.' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Email tidak valid.' });
+  if (!smtpReady()) return res.json({ manual: true, contactWa: settings().contactWa, contactEmail: settings().contactEmail });
+  const user = db.users.find(u => u.email === email);
+  if (user) {
+    const link = await makeResetLink(req, user);
+    mailer().sendMail(resetMail(user, link)).catch(e => console.error('Gagal mengirim email reset:', e.message));
+  }
+  res.json({ ok: true });
+});
+app.get('/api/reset-check', (req, res) => {
+  const r = (db.resets || []).find(x => x.hash === sha256(String(req.query.token || '')) && x.exp > Date.now());
+  res.json({ valid: !!r, email: r ? findUser(r.userId)?.email || '' : '' });
+});
+app.post('/api/reset', async (req, res) => {
+  if (limited('reset:' + req.ip, 10, 9e5)) return res.status(429).json({ error: 'Terlalu banyak percobaan. Tunggu 15 menit.' });
+  const pw = String(req.body.password || ''), h = sha256(String(req.body.token || ''));
+  const r = (db.resets || []).find(x => x.hash === h && x.exp > Date.now()), user = r && findUser(r.userId);
+  if (!user) return res.status(400).json({ error: 'Link sudah tidak berlaku. Silakan minta link baru.' });
+  if (pw.length < 8) return res.status(400).json({ error: 'Kata sandi minimal 8 karakter.' });
+  user.pass = hashPassword(pw); user.sessVer = (user.sessVer || 0) + 1;
+  db.resets = db.resets.filter(x => x.userId !== user.id && x.exp > Date.now());
+  await persist(); setSession(req, res, user.id); res.json({ user: publicUser(user) });
+});
+// ganti kata sandi dari halaman akun
+app.post('/api/password', needLogin, async (req, res) => {
+  if (limited('pw:' + req.user.id, 8, 9e5)) return res.status(429).json({ error: 'Terlalu banyak percobaan. Tunggu 15 menit.' });
+  const u = req.user, pw = String(req.body.password || '');
+  if (!checkPassword(String(req.body.current || ''), u.pass)) return res.status(400).json({ error: 'Kata sandi lama salah.' });
+  if (pw.length < 8) return res.status(400).json({ error: 'Kata sandi baru minimal 8 karakter.' });
+  u.pass = hashPassword(pw); u.sessVer = (u.sessVer || 0) + 1;
+  await persist(); setSession(req, res, u.id); res.json({ ok: true });
 });
 app.post('/api/logout', (req, res) => { clearSession(req, res); res.json({ ok: true }); });
 app.get('/api/me', (req, res) => res.json({ user: publicUser(req.user) }));
@@ -184,6 +250,7 @@ app.get('/api/admin/summary', needAdmin, (req, res) => {
     orders: db.orders.slice(-200).reverse().map(o => ({ ...o, email: findUser(o.userId)?.email || '' })),
     stats: { users: db.users.length, paid: paid.length, revenue: db.orders.filter(o => o.status === 'paid').reduce((s, o) => s + o.amount, 0), pending: db.orders.filter(o => o.status === 'pending').length },
     settings: settings(),
+    smtp: db.smtp ? { host: db.smtp.host, port: db.smtp.port, user: db.smtp.user, hasPass: !!db.smtp.pass, fromName: db.smtp.fromName, fromEmail: db.smtp.fromEmail } : null,
   });
 });
 app.post('/api/admin/access', needAdmin, async (req, res) => {
@@ -198,12 +265,37 @@ app.post('/api/admin/settings', needAdmin, async (req, res) => {
   db.settings = { price, priceStrike: strike, contactWa: String(b.contactWa || '').replace(/[^0-9+ ]/g, '').slice(0, 20), contactEmail: String(b.contactEmail || '').trim().slice(0, 120) };
   await persist(); res.json({ settings: settings() });
 });
+app.post('/api/admin/smtp', needAdmin, async (req, res) => {
+  const b = req.body || {}, host = String(b.host || '').trim().slice(0, 120), port = Math.round(Number(b.port || 465)), user = String(b.user || '').trim().slice(0, 120);
+  if (!host && !user) { db.smtp = null; await persist(); return res.json({ smtp: null }); }
+  if (!/^[a-z0-9.-]+$/i.test(host)) return res.status(400).json({ error: 'Server SMTP tidak valid, contoh: mail.domainkamu.com' });
+  if (!(port > 0 && port < 65536)) return res.status(400).json({ error: 'Port tidak valid (biasanya 465).' });
+  if (!user) return res.status(400).json({ error: 'Username (alamat email) wajib diisi.' });
+  const pass = String(b.pass || '') || (db.smtp?.user === user ? db.smtp.pass : '');
+  if (!pass) return res.status(400).json({ error: 'Kata sandi email wajib diisi.' });
+  db.smtp = { host, port, user, pass, fromName: String(b.fromName || '').trim().slice(0, 60), fromEmail: String(b.fromEmail || '').trim().slice(0, 120) };
+  await persist(); res.json({ ok: true });
+});
+app.post('/api/admin/smtp-test', needAdmin, async (req, res) => {
+  if (!smtpReady()) return res.status(400).json({ error: 'Simpan pengaturan email dulu.' });
+  try {
+    await mailer().sendMail({ from: mailFrom(), to: req.user.email, subject: `Tes email ${CFG.appName}`, text: `Pengaturan email ${CFG.appName} sudah benar. Email lupa kata sandi akan terkirim dari alamat ini.` });
+    res.json({ ok: true, to: req.user.email });
+  } catch (e) { res.status(502).json({ error: 'Gagal mengirim: ' + String(e.message || e).slice(0, 200) }); }
+});
+// link reset manual untuk dikirim admin lewat WhatsApp
+app.post('/api/admin/reset-link', needAdmin, async (req, res) => {
+  const u = findUser(String(req.body.userId || '')); if (!u) return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
+  res.json({ link: await makeResetLink(req, u), email: u.email, name: u.name });
+});
 
 // ---------- halaman ----------
 const page = f => (req, res) => res.sendFile(path.join(ROOT, 'public', f));
 app.get('/', page('index.html'));
 app.get('/masuk', page('masuk.html'));
 app.get('/akun', page('akun.html'));
+app.get('/lupa', page('lupa.html'));
+app.get('/reset', page('reset.html'));
 app.get('/syarat', page('syarat.html'));
 app.get('/privasi', page('privasi.html'));
 app.get('/admin', (req, res) => req.user?.admin ? res.sendFile(path.join(ROOT, 'app', 'admin.html')) : res.redirect('/masuk?next=/admin'));

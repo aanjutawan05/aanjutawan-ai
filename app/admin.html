@@ -45,6 +45,18 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
     <div><label for="fEmail">Email kontak</label><input id="fEmail" type="email" placeholder="halo@domainkamu.com"></div>
     <div class="setact"><button class="btn btn-primary" id="fSave">Simpan pengaturan</button><span class="msg" id="setMsg"></span></div>
   </form>
+  <div class="head"><h2>Email lupa kata sandi</h2></div>
+  <form id="smtpForm" class="setgrid" novalidate autocomplete="off">
+    <p class="setact" style="color:var(--muted);font-size:14px;margin:0">Pakai akun email dari hosting (cPanel &gt; Email Accounts). Lihat datanya di "Connect Devices": server keluar (SMTP), port 465. Kalau kosong, pengguna yang lupa kata sandi diarahkan menghubungi WhatsApp admin, lalu admin membuat link reset dari tabel pengguna di bawah.</p>
+    <div><label for="mHost">Server SMTP</label><input id="mHost" placeholder="mail.domainkamu.com"></div>
+    <div><label for="mPort">Port</label><input id="mPort" type="number" value="465"></div>
+    <div><label for="mUser">Username (alamat email)</label><input id="mUser" placeholder="noreply@domainkamu.com" autocomplete="off"></div>
+    <div><label for="mPass">Kata sandi email</label><input id="mPass" type="password" autocomplete="new-password"></div>
+    <div><label for="mName">Nama pengirim</label><input id="mName" placeholder="Aanjutawan Ai"></div>
+    <div><label for="mFrom">Email pengirim (opsional)</label><input id="mFrom" type="email" placeholder="sama dengan username"></div>
+    <div class="setact"><button class="btn btn-primary" id="mSave">Simpan email</button><button type="button" class="btn btn-ghost" id="mTest">Kirim email tes</button><span class="msg" id="mMsg"></span></div>
+  </form>
+  <div id="linkBox" hidden class="setgrid" style="margin-top:14px"><div class="setact" style="display:block"><b id="linkFor"></b><p style="color:var(--muted);font-size:14px;margin:6px 0 10px">Link berlaku 1 jam dan hanya bisa dipakai sekali. Kirim ke pengguna lewat WhatsApp atau email.</p><input id="linkOut" readonly><div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn btn-primary" id="linkCopy">Salin link</button><button type="button" class="btn btn-ghost" id="linkClose">Tutup</button></div></div></div>
   <div class="head"><h2>Pengguna</h2><input id="q" placeholder="Cari email atau nama" aria-label="Cari pengguna"></div>
   <div class="tbl"><table><thead><tr><th>Nama</th><th>Email</th><th>Daftar</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="users"></tbody></table></div>
   <div class="head"><h2>Pesanan</h2></div>
@@ -57,20 +69,28 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
   const $ = s => document.querySelector(s), d = s => s ? new Date(s).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '';
   const td = (t) => { const e = document.createElement('td'); e.textContent = t; return e; };
   let data = null;
-  async function load() { const r = await fetch('/api/admin/summary'); if (!r.ok) { location.href = '/masuk?next=/admin'; return; } data = await r.json(); fillSettings(); draw(); }
+  async function load() { const r = await fetch('/api/admin/summary'); if (!r.ok) { location.href = '/masuk?next=/admin'; return; } data = await r.json(); fillSettings(); fillSmtp(); draw(); }
   function draw() {
     const s = data.stats; $('#sUsers').textContent = s.users; $('#sPaid').textContent = s.paid; $('#sRev').textContent = AJ.rupiah(s.revenue); $('#sPending').textContent = s.pending;
     const q = $('#q').value.trim().toLowerCase(), tb = $('#users'); tb.textContent = '';
     data.users.filter(u => !q || (u.email + ' ' + u.name).toLowerCase().includes(q)).forEach(u => {
       const tr = document.createElement('tr'), act = document.createElement('td'), b = document.createElement('button');
       b.textContent = u.paid ? 'Cabut akses' : 'Aktifkan akses'; b.onclick = async () => { if (!confirm2(b)) return; try { await AJ.post('/api/admin/access', { userId: u.id, paid: !u.paid }); await load(); } catch (e) { $('#msg').textContent = e.message; } };
-      if (!u.admin) act.append(b); tr.append(td(u.name), td(u.email), td(d(u.createdAt)), td(u.admin ? 'Admin' : u.paid ? 'Aktif' : 'Belum bayar'), act); tb.append(tr);
+      const rl = document.createElement('button'); rl.textContent = 'Link reset sandi'; rl.style.marginLeft = '6px'; rl.onclick = () => resetLink(u);
+      if (!u.admin) act.append(b); act.append(rl); tr.append(td(u.name), td(u.email), td(d(u.createdAt)), td(u.admin ? 'Admin' : u.paid ? 'Aktif' : 'Belum bayar'), act); tb.append(tr);
     });
     const ob = $('#orders'); ob.textContent = '';
     data.orders.forEach(o => { const tr = document.createElement('tr'); tr.append(td(o.id), td(o.email), td(AJ.rupiah(o.amount)), td({ paid: 'Lunas', pending: 'Menunggu', failed: 'Gagal' }[o.status] || o.status), td(o.paymentType || ''), td(d(o.updatedAt || o.createdAt))); ob.append(tr); });
   }
   function fillSettings() { const c = data.settings; $('#fPrice').value = c.price; $('#fStrike').value = c.priceStrike || 0; $('#fWa').value = c.contactWa || ''; $('#fEmail').value = c.contactEmail || ''; }
   $('#setForm').onsubmit = async e => { e.preventDefault(); const m = $('#setMsg'); m.className = 'msg'; m.textContent = 'Menyimpan...'; try { const r = await AJ.post('/api/admin/settings', { price: $('#fPrice').value, priceStrike: $('#fStrike').value, contactWa: $('#fWa').value, contactEmail: $('#fEmail').value }); data.settings = r.settings; m.className = 'msg ok'; m.textContent = 'Tersimpan. Harga dan kontak di website sudah berubah.'; } catch (err) { m.className = 'msg err'; m.textContent = err.message; } };
+  function fillSmtp() { const c = data.smtp || {}; $('#mHost').value = c.host || ''; $('#mPort').value = c.port || 465; $('#mUser').value = c.user || ''; $('#mPass').value = ''; $('#mPass').placeholder = c.hasPass ? 'tersimpan (isi untuk mengganti)' : ''; $('#mName').value = c.fromName || ''; $('#mFrom').value = c.fromEmail || ''; }
+  const mMsg = (t, k = '') => { const m = $('#mMsg'); m.className = 'msg ' + k; m.textContent = t; };
+  $('#smtpForm').onsubmit = async e => { e.preventDefault(); mMsg('Menyimpan...'); try { await AJ.post('/api/admin/smtp', { host: $('#mHost').value, port: $('#mPort').value, user: $('#mUser').value, pass: $('#mPass').value, fromName: $('#mName').value, fromEmail: $('#mFrom').value }); const r = await (await fetch('/api/admin/summary')).json(); data.smtp = r.smtp; fillSmtp(); mMsg(data.smtp ? 'Tersimpan. Klik "Kirim email tes" untuk mencoba.' : 'Pengaturan email dihapus.', 'ok'); } catch (err) { mMsg(err.message, 'err'); } };
+  $('#mTest').onclick = async () => { mMsg('Mengirim email tes...'); $('#mTest').disabled = true; try { const r = await AJ.post('/api/admin/smtp-test', {}); mMsg('Terkirim ke ' + r.to + '. Cek kotak masuk dan folder spam.', 'ok'); } catch (err) { mMsg(err.message, 'err'); } $('#mTest').disabled = false; };
+  async function resetLink(u) { try { const r = await AJ.post('/api/admin/reset-link', { userId: u.id }); $('#linkFor').textContent = 'Link reset untuk ' + r.name + ' (' + r.email + ')'; $('#linkOut').value = r.link; $('#linkBox').hidden = false; $('#linkBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { $('#msg').textContent = e.message; } }
+  $('#linkCopy').onclick = async () => { const i = $('#linkOut'); i.select(); try { await navigator.clipboard.writeText(i.value); } catch { document.execCommand('copy'); } $('#linkCopy').textContent = 'Tersalin'; setTimeout(() => $('#linkCopy').textContent = 'Salin link', 1500); };
+  $('#linkClose').onclick = () => { $('#linkBox').hidden = true; $('#linkOut').value = ''; };
   function confirm2(b) { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'Klik lagi untuk yakin'; setTimeout(() => { delete b.dataset.sure; draw(); }, 3000); return false; }
   $('#q').oninput = () => data && draw();
   load();

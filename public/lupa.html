@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lupa kata sandi · Aanjutawan Ai</title>
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#121016">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="15" fill="#e6235a"/><path d="M21 16 L39 27 L21 38 Z" fill="#fff"/><path d="M42 8 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6z" fill="#ffb020"/></svg><span>Aanjutawan <b>Ai</b></span></a>
+  <ul><li><a href="/">Beranda</a></li><li><a href="/akun" data-auth="in" hidden>Akun</a></li><li><a href="/masuk" data-auth="out">Masuk</a></li></ul>
+</div></nav>
+<main class="page"><div class="wrap">
+  <div class="panel">
+    <h1>Lupa kata sandi?</h1>
+    <p class="sub">Masukkan email akunmu. Kami kirimkan link untuk membuat kata sandi baru.</p>
+    <form id="form" novalidate>
+      <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
+      <button class="btn btn-primary" style="width:100%;margin-top:20px" id="submit">Kirim link reset</button>
+      <p class="msg" id="msg" role="status"></p>
+    </form>
+    <div id="manual" hidden>
+      <p class="sub" style="margin-top:18px">Untuk mengatur ulang kata sandi, hubungi admin. Admin akan mengirimkan link reset untuk akunmu.</p>
+      <a class="btn btn-primary" id="waBtn" style="width:100%" target="_blank" rel="noopener" hidden>Hubungi admin lewat WhatsApp</a>
+      <p class="msg" id="mailNote"></p>
+    </div>
+    <p style="margin-top:22px;text-align:center"><a href="/masuk">Kembali ke halaman masuk</a></p>
+  </div>
+</div></main>
+<footer style="padding-block:28px"><div class="wrap"><div class="legal" style="border:0;margin:0;padding:0"><span>© <span id="year"></span> Aanjutawan Ai</span><span><a href="/syarat">Syarat layanan</a> · <a href="/privasi">Kebijakan privasi</a></span></div></div></footer>
+<script src="/assets/site.js"></script>
+<script>
+{
+  const $ = s => document.querySelector(s);
+  $('#email').value = new URLSearchParams(location.search).get('email') || '';
+  $('#form').onsubmit = async e => {
+    e.preventDefault(); const m = $('#msg'), email = $('#email').value.trim(); m.className = 'msg'; m.textContent = 'Memproses...'; $('#submit').disabled = true;
+    try {
+      const r = await AJ.post('/api/forgot', { email });
+      if (r.manual) {
+        $('#form').hidden = true; $('#manual').hidden = false;
+        if (r.contactWa) { const b = $('#waBtn'); b.hidden = false; b.href = AJ.waLink(r.contactWa, `Halo admin, saya lupa kata sandi akun Aanjutawan Ai dengan email ${email}. Mohon kirimkan link reset kata sandi.`); }
+        if (r.contactEmail) $('#mailNote').textContent = 'Atau kirim email ke ' + r.contactEmail;
+        return;
+      }
+      m.className = 'msg ok'; m.textContent = 'Kalau email itu terdaftar, link reset sudah dikirim. Cek kotak masuk dan folder spam. Link berlaku 1 jam.';
+      setTimeout(() => { $('#submit').disabled = false; }, 30000);
+    } catch (err) { m.className = 'msg err'; m.textContent = err.message; $('#submit').disabled = false; }
+  };
+}
+</script>
+</body>
+</html>

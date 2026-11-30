@@ -15,7 +15,7 @@ Website pembuat video Reels otomatis: landing page, akun, pembayaran sekali baya
 
 ## Yang dibutuhkan
 
-- Hosting yang bisa menjalankan **Node.js 18.17 atau lebih baru** (disarankan 20 atau 22): cPanel dengan menu "Setup Node.js App", atau VPS.
+- Hosting yang bisa menjalankan **Node.js 20 atau lebih baru** (disarankan 22): cPanel dengan menu "Setup Node.js App", atau VPS.
 - Domain dengan **HTTPS** (SSL).
 - Akun **Midtrans** untuk pembayaran otomatis (opsional, bisa menyusul).
 
@@ -70,6 +70,15 @@ Segera setelah website online, buka `https://domainkamu/masuk?mode=daftar` dan d
 
 Setelah ada perubahan di GitHub: cPanel, klik **Update from Remote** di menu Git, lalu Restart aplikasi di Setup Node.js App. VPS, jalankan `git pull && npm install --omit=dev && pm2 restart aanjutawan-ai`.
 
+## Lupa kata sandi
+
+Pengguna yang lupa kata sandi klik **Lupa kata sandi?** di halaman masuk.
+
+- **Dengan email (otomatis):** buat akun email di cPanel > Email Accounts (misalnya `noreply@domainkamu.com`). Lalu di `/admin` bagian **Email lupa kata sandi**, isi server SMTP (lihat "Connect Devices" di cPanel, biasanya `mail.domainkamu.com`), port `465`, alamat email dan kata sandinya. Klik **Kirim email tes** untuk mencoba. Setelah itu, pengguna langsung menerima link reset di email (berlaku 1 jam, sekali pakai).
+- **Tanpa email (manual):** kalau pengaturan email kosong, pengguna diarahkan chat WhatsApp admin. Admin membuka `/admin`, klik **Link reset sandi** pada pengguna tersebut, lalu salin dan kirim link-nya.
+
+Setelah kata sandi diganti, semua perangkat lain yang masih masuk dengan akun itu otomatis keluar. Pengguna juga bisa mengganti kata sandi sendiri di halaman `/akun`.
+
 ## Pembayaran Midtrans
 
 1. Mulai dari mode **Sandbox**: ambil **Server Key** di Midtrans Dashboard > Settings > Access Keys, isi `MIDTRANS_SERVER_KEY`, dan biarkan `MIDTRANS_PRODUCTION=false`.
@@ -95,7 +104,7 @@ Pembuatan video cepat (lebih cepat dari durasi video) memakai WebCodecs: Chrome,
 ## Lisensi pihak ketiga
 
 - `mp4-muxer` (public/vendor) - MIT, lihat `public/vendor/mp4-muxer.LICENSE`
-- `express` - MIT
+- `express`, `nodemailer` - MIT
 - `@mlc-ai/web-llm` (public/vendor/web-llm.js) - Apache 2.0, lihat `public/vendor/web-llm.LICENSE`
 - Model Qwen3 (diunduh pembeli dari Hugging Face) - Apache 2.0
 - Font Sora, Inter, Caveat, Permanent Marker, VT323, Playfair Display, Bebas Neue, Press Start 2P - SIL Open Font License, dimuat dari Google Fonts
