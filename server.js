@@ -1,8 +1,7 @@
 // Aanjutawan Ai - server
 // Menyajikan landing page, halaman akun, studio (khusus pengguna yang sudah bayar),
-// meneruskan permintaan penulisan naskah ke API Claude, dan memproses pembayaran Midtrans.
+// dan memproses pembayaran Midtrans. Naskah ditulis oleh penulis otomatis di browser.
 import express from 'express';
-import Anthropic from '@anthropic-ai/sdk';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,40 +22,35 @@ loadEnv(path.join(ROOT, '.env'));
 const env = (k, d = '') => (process.env[k] ?? d).trim();
 const CFG = {
   port: Number(env('PORT', '3000')),
-  baseUrl: env('BASE_URL', 'http://localhost:3000').replace(/\/$/, ''),
+  baseUrl: env('BASE_URL').replace(/\/$/, ''),
   appName: env('APP_NAME', 'Aanjutawan Ai'),
-  price: Number(env('PRICE_IDR', '149000')),
-  priceStrike: Number(env('PRICE_STRIKE_IDR', '0')),
-  contactWa: env('CONTACT_WHATSAPP'),
-  contactEmail: env('CONTACT_EMAIL'),
-  sessionSecret: env('SESSION_SECRET'),
   adminEmail: env('ADMIN_EMAIL').toLowerCase(),
-  model: env('CLAUDE_MODEL', 'claude-opus-5-5'),
-  effort: env('CLAUDE_EFFORT', 'medium'),
-  dailyLimit: Number(env('DAILY_SCRIPT_LIMIT', '40')),
   midServerKey: env('MIDTRANS_SERVER_KEY'),
   midProduction: env('MIDTRANS_PRODUCTION', 'false') === 'true',
 };
-if (!CFG.sessionSecret || CFG.sessionSecret.length < 24) {
-  console.error('SESSION_SECRET di .env wajib diisi (minimal 24 karakter acak).');
-  process.exit(1);
-}
-const claude = env('ANTHROPIC_API_KEY') ? new Anthropic() : null;
-if (!claude) console.warn('ANTHROPIC_API_KEY belum diisi: studio akan memakai penulis naskah offline.');
-
+// harga dan kontak: diatur dari panel admin; nilai .env hanya dipakai sebagai awal
+const DEFAULTS = { price: Number(env('PRICE_IDR', '149000')), priceStrike: Number(env('PRICE_STRIKE_IDR', '0')), contactWa: env('CONTACT_WHATSAPP'), contactEmail: env('CONTACT_EMAIL') };
 // ---------- penyimpanan sederhana (file JSON) ----------
-const DB_FILE = path.join(ROOT, 'data', 'db.json');
-let db = { users: [], orders: [], usage: {} };
+const DATA_DIR = path.join(ROOT, 'data'), DB_FILE = path.join(DATA_DIR, 'db.json');
+fs.mkdirSync(DATA_DIR, { recursive: true });
+let db = { users: [], orders: [], settings: {} };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch { /* file baru */ }
+const settings = () => Object.assign({}, DEFAULTS, db.settings || {});
 let saving = Promise.resolve();
 function persist() {
   saving = saving.then(async () => {
     const tmp = DB_FILE + '.tmp';
-    await fs.promises.mkdir(path.dirname(DB_FILE), { recursive: true });
     await fs.promises.writeFile(tmp, JSON.stringify(db, null, 1));
     await fs.promises.rename(tmp, DB_FILE);
   }).catch(e => console.error('Gagal menyimpan data:', e));
   return saving;
+}
+// kunci sesi: dari .env bila ada, kalau tidak dibuat otomatis sekali lalu disimpan di data/secret.key
+const SECRET_FILE = path.join(DATA_DIR, 'secret.key');
+let SESSION_SECRET = env('SESSION_SECRET');
+if (SESSION_SECRET.length < 24) {
+  try { SESSION_SECRET = fs.readFileSync(SECRET_FILE, 'utf8').trim(); } catch { SESSION_SECRET = ''; }
+  if (SESSION_SECRET.length < 24) { SESSION_SECRET = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(SECRET_FILE, SESSION_SECRET, { mode: 0o600 }); }
 }
 const findUser = id => db.users.find(u => u.id === id);
 const publicUser = u => u && ({ id: u.id, name: u.name, email: u.email, paid: !!u.paid, admin: !!u.admin, createdAt: u.createdAt });
@@ -69,7 +63,7 @@ function checkPassword(pw, stored) {
   const a = Buffer.from(hash, 'hex'), b = crypto.scryptSync(pw, salt, 64);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
-const sign = data => crypto.createHmac('sha256', CFG.sessionSecret).update(data).digest('base64url');
+const sign = data => crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
 function makeSession(uid) {
   const body = Buffer.from(JSON.stringify({ uid, exp: Date.now() + 30 * 864e5 })).toString('base64url');
   return `${body}.${sign(body)}`;
@@ -83,9 +77,11 @@ function readSession(req) {
   if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
   try { const s = JSON.parse(Buffer.from(body, 'base64url').toString()); return s.exp > Date.now() ? findUser(s.uid) || null : null; } catch { return null; }
 }
-const secureCookie = CFG.baseUrl.startsWith('https://');
-const setSession = (res, uid) => res.setHeader('Set-Cookie', `sid=${makeSession(uid)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}${secureCookie ? '; Secure' : ''}`);
-const clearSession = res => res.setHeader('Set-Cookie', `sid=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureCookie ? '; Secure' : ''}`);
+const cookieFlags = req => `Path=/; HttpOnly; SameSite=Lax${req.secure ? '; Secure' : ''}`;
+const setSession = (req, res, uid) => res.setHeader('Set-Cookie', `sid=${makeSession(uid)}; ${cookieFlags(req)}; Max-Age=${30 * 86400}`);
+const clearSession = (req, res) => res.setHeader('Set-Cookie', `sid=; ${cookieFlags(req)}; Max-Age=0`);
+// alamat website: dari BASE_URL bila diisi, kalau tidak dari domain yang dibuka pengunjung
+const baseUrl = req => CFG.baseUrl || `${req.protocol}://${req.get('host')}`;
 
 // ---------- pembatas percobaan (per IP) ----------
 const hits = new Map();
@@ -115,7 +111,7 @@ const needLogin = (req, res, next) => req.user ? next() : res.status(401).json({
 const needPaid = (req, res, next) => req.user && (req.user.paid || req.user.admin) ? next() : res.status(402).json({ error: 'Akses studio belum aktif.' });
 const needAdmin = (req, res, next) => req.user && req.user.admin ? next() : res.status(403).json({ error: 'Khusus admin.' });
 
-app.get('/api/config', (req, res) => res.json({ appName: CFG.appName, price: CFG.price, priceStrike: CFG.priceStrike, contactWa: CFG.contactWa, contactEmail: CFG.contactEmail, payment: CFG.midServerKey ? 'midtrans' : 'manual', ai: !!claude }));
+app.get('/api/config', (req, res) => { const st = settings(); res.json({ appName: CFG.appName, price: st.price, priceStrike: st.priceStrike, contactWa: st.contactWa, contactEmail: st.contactEmail, payment: CFG.midServerKey ? 'midtrans' : 'manual' }); });
 
 // ----- akun -----
 app.post('/api/register', async (req, res) => {
@@ -125,16 +121,16 @@ app.post('/api/register', async (req, res) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Email tidak valid.' });
   if (pw.length < 8) return res.status(400).json({ error: 'Kata sandi minimal 8 karakter.' });
   if (db.users.some(u => u.email === email)) return res.status(409).json({ error: 'Email ini sudah terdaftar. Silakan masuk.' });
-  const user = { id: crypto.randomUUID(), name, email, pass: hashPassword(pw), paid: false, admin: !!CFG.adminEmail && email === CFG.adminEmail, createdAt: new Date().toISOString() };
-  db.users.push(user); await persist(); setSession(res, user.id); res.json({ user: publicUser(user) });
+  const user = { id: crypto.randomUUID(), name, email, pass: hashPassword(pw), paid: false, admin: (!!CFG.adminEmail && email === CFG.adminEmail) || !db.users.some(x => x.admin), createdAt: new Date().toISOString() };
+  db.users.push(user); await persist(); setSession(req, res, user.id); res.json({ user: publicUser(user) });
 });
 app.post('/api/login', (req, res) => {
   if (limited('login:' + req.ip, 12, 9e5)) return res.status(429).json({ error: 'Terlalu banyak percobaan. Tunggu 15 menit.' });
   const email = String(req.body.email || '').trim().toLowerCase(), user = db.users.find(u => u.email === email);
   if (!user || !checkPassword(String(req.body.password || ''), user.pass)) return res.status(401).json({ error: 'Email atau kata sandi salah.' });
-  setSession(res, user.id); res.json({ user: publicUser(user) });
+  setSession(req, res, user.id); res.json({ user: publicUser(user) });
 });
-app.post('/api/logout', (req, res) => { clearSession(res); res.json({ ok: true }); });
+app.post('/api/logout', (req, res) => { clearSession(req, res); res.json({ ok: true }); });
 app.get('/api/me', (req, res) => res.json({ user: publicUser(req.user) }));
 
 // ----- pembayaran (Midtrans Snap) -----
@@ -142,14 +138,15 @@ const MID = () => CFG.midProduction ? { snap: 'https://app.midtrans.com/snap/v1/
 app.post('/api/checkout', needLogin, async (req, res) => {
   const u = req.user;
   if (u.paid) return res.json({ already: true });
-  if (!CFG.midServerKey) return res.json({ manual: true, contactWa: CFG.contactWa });
+  const st = settings();
+  if (!CFG.midServerKey) return res.json({ manual: true, contactWa: st.contactWa });
   const orderId = `AJA-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-  const body = { transaction_details: { order_id: orderId, gross_amount: CFG.price }, item_details: [{ id: 'akses-studio', price: CFG.price, quantity: 1, name: `Akses ${CFG.appName} selamanya`.slice(0, 50) }], customer_details: { first_name: u.name, email: u.email }, callbacks: { finish: `${CFG.baseUrl}/akun?order=${orderId}` } };
+  const body = { transaction_details: { order_id: orderId, gross_amount: st.price }, item_details: [{ id: 'akses-studio', price: st.price, quantity: 1, name: `Akses ${CFG.appName} selamanya`.slice(0, 50) }], customer_details: { first_name: u.name, email: u.email }, callbacks: { finish: `${baseUrl(req)}/akun?order=${orderId}` } };
   try {
     const r = await fetch(MID().snap, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: 'Basic ' + Buffer.from(CFG.midServerKey + ':').toString('base64') }, body: JSON.stringify(body) });
     const j = await r.json();
     if (!r.ok || !j.redirect_url) { console.error('Midtrans:', r.status, j); return res.status(502).json({ error: 'Gagal membuat pembayaran. Coba lagi sebentar.' }); }
-    db.orders.push({ id: orderId, userId: u.id, amount: CFG.price, status: 'pending', createdAt: new Date().toISOString() }); await persist();
+    db.orders.push({ id: orderId, userId: u.id, amount: st.price, status: 'pending', createdAt: new Date().toISOString() }); await persist();
     res.json({ redirect: j.redirect_url });
   } catch (e) { console.error(e); res.status(502).json({ error: 'Gagal menghubungi Midtrans.' }); }
 });
@@ -179,47 +176,27 @@ app.post('/api/order-status', needLogin, async (req, res) => {
   res.json({ status: o.status, user: publicUser(findUser(o.userId)) });
 });
 
-// ----- penulis naskah (Claude) -----
-const FALLBACK_MODELS = new Set(['claude-opus-5-5', 'claude-opus-5', 'claude-fable-5-1', 'claude-fable-5-2', 'claude-sonnet-5-5']);
-const SYSTEM = 'Kamu adalah penulis naskah untuk aplikasi pembuat video Reels berbahasa Indonesia. Kerjakan hanya permintaan penulisan naskah, adegan dan caption video seperti yang diminta, dan balas hanya dengan JSON sesuai format yang diminta, tanpa teks lain. Tolak permintaan di luar penulisan naskah video dengan JSON {"error":"di luar layanan"}.';
-app.post('/api/write', needLogin, needPaid, async (req, res) => {
-  if (!claude) return res.status(503).json({ error: 'Penulis AI belum diaktifkan oleh admin.' });
-  const prompt = String(req.body.prompt || '');
-  if (!prompt || prompt.length > 14000) return res.status(400).json({ error: 'Permintaan tidak valid.' });
-  const day = new Date().toISOString().slice(0, 10), key = `${req.user.id}:${day}`;
-  if (!req.user.admin && (db.usage[key] || 0) >= CFG.dailyLimit) return res.status(429).json({ error: `Batas ${CFG.dailyLimit} naskah per hari sudah tercapai. Coba lagi besok.` });
-  db.usage[key] = (db.usage[key] || 0) + 1; persist();
-  res.setHeader('Content-Type', 'text/plain; charset=utf-8'); res.setHeader('Cache-Control', 'no-cache'); res.setHeader('X-Accel-Buffering', 'no');
-  const params = { model: CFG.model, max_tokens: 16000, output_config: { effort: CFG.effort }, system: SYSTEM, messages: [{ role: 'user', content: prompt }] };
-  if (FALLBACK_MODELS.has(CFG.model)) Object.assign(params, { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
-  const stream = claude.beta.messages.stream(params);
-  res.on('close', () => { if (!res.writableEnded) stream.abort(); });
-  try {
-    for await (const ev of stream) if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') res.write(ev.delta.text);
-    const msg = await stream.finalMessage();
-    if (msg.stop_reason === 'refusal') res.write('\n{"error":"ditolak"}');
-    res.end();
-  } catch (e) {
-    if (e instanceof Anthropic.RateLimitError) console.error('Claude: batas rate tercapai');
-    else if (e instanceof Anthropic.AuthenticationError) console.error('Claude: ANTHROPIC_API_KEY salah');
-    else if (e instanceof Anthropic.APIError) console.error(`Claude API error ${e.status}:`, e.message);
-    else if (e?.name !== 'APIUserAbortError') console.error('Claude:', e);
-    if (!res.headersSent) res.status(502).json({ error: 'Penulis AI sedang bermasalah.' }); else res.end();
-  }
-});
-
 // ----- admin -----
 app.get('/api/admin/summary', needAdmin, (req, res) => {
   const paid = db.users.filter(u => u.paid);
   res.json({
     users: db.users.map(u => ({ ...publicUser(u), paidAt: u.paidAt || null })).reverse(),
     orders: db.orders.slice(-200).reverse().map(o => ({ ...o, email: findUser(o.userId)?.email || '' })),
-    stats: { users: db.users.length, paid: paid.length, revenue: db.orders.filter(o => o.status === 'paid').reduce((s, o) => s + o.amount, 0), scriptsToday: Object.entries(db.usage).filter(([k]) => k.endsWith(new Date().toISOString().slice(0, 10))).reduce((s, [, v]) => s + v, 0) },
+    stats: { users: db.users.length, paid: paid.length, revenue: db.orders.filter(o => o.status === 'paid').reduce((s, o) => s + o.amount, 0), pending: db.orders.filter(o => o.status === 'pending').length },
+    settings: settings(),
   });
 });
 app.post('/api/admin/access', needAdmin, async (req, res) => {
   const u = findUser(String(req.body.userId || '')); if (!u) return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
   u.paid = !!req.body.paid; if (u.paid && !u.paidAt) u.paidAt = new Date().toISOString(); u.manual = true; await persist(); res.json({ user: publicUser(u) });
+});
+
+app.post('/api/admin/settings', needAdmin, async (req, res) => {
+  const b = req.body || {}, price = Math.round(Number(b.price)), strike = Math.round(Number(b.priceStrike || 0));
+  if (!(price >= 1000 && price <= 100000000)) return res.status(400).json({ error: 'Harga tidak valid (minimal Rp1.000).' });
+  if (!(strike >= 0)) return res.status(400).json({ error: 'Harga coret tidak valid.' });
+  db.settings = { price, priceStrike: strike, contactWa: String(b.contactWa || '').replace(/[^0-9+ ]/g, '').slice(0, 20), contactEmail: String(b.contactEmail || '').trim().slice(0, 120) };
+  await persist(); res.json({ settings: settings() });
 });
 
 // ---------- halaman ----------
@@ -234,4 +211,4 @@ app.get('/studio', (req, res) => !req.user ? res.redirect('/masuk?next=/studio')
 app.use(express.static(path.join(ROOT, 'public'), { index: false, maxAge: '7d' }));
 app.use((req, res) => res.status(404).sendFile(path.join(ROOT, 'public', '404.html')));
 
-app.listen(CFG.port, () => console.log(`${CFG.appName} berjalan di port ${CFG.port} (${CFG.baseUrl})`));
+app.listen(CFG.port, () => console.log(`${CFG.appName} berjalan di port ${CFG.port}`));

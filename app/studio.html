@@ -1405,22 +1405,9 @@ function templateWrite(idea, tone, dur) {
   return { title: T.charAt(0).toUpperCase() + T.slice(1), scenes, caption, writer: 'template' };
 }
 
-// ================= Claude writer =================
+// ================= script writer =================
 let sample = null, blocked = false, ctl = null;
-// penulis naskah: diteruskan ke server, yang memanggil API Claude
 let writeNote = '';
-fetch('/api/config').then(r => r.json()).then(c => { if (c.ai) sample = SERVER_WRITER; }).catch(() => {});
-const SERVER_WRITER = { async json(prompt, opts = {}) {
-  writeNote = ''; let r;
-  try { r = await fetch('/api/write', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }), signal: opts.signal }); }
-  catch (e) { if (e && e.name === 'AbortError') throw { code: 'cancelled' }; writeNote = 'Server penulis tidak terhubung, naskah dibuat penulis offline.'; throw { code: 'network' }; }
-  if (!r.ok) { let msg = ''; try { msg = (await r.json()).error || ''; } catch (e) {} writeNote = msg ? msg + ' Naskah dibuat penulis offline.' : ''; throw { code: r.status === 429 ? 'rate_limited' : r.status === 401 || r.status === 402 ? 'not_granted' : 'server' }; }
-  const rd = r.body.getReader(), dec = new TextDecoder(); let text = '';
-  try { for (;;) { const { done, value } = await rd.read(); if (done) break; text += dec.decode(value, { stream: true }); if (opts.onText) opts.onText({ text }); } }
-  catch (e) { if (e && e.name === 'AbortError') throw { code: 'cancelled' }; throw e; }
-  const a = text.indexOf('{'), b = text.lastIndexOf('}'); if (a < 0 || b < a) throw { code: 'bad_json' };
-  const obj = JSON.parse(text.slice(a, b + 1)); if (obj && obj.error) throw { code: 'refused' }; return obj;
-} };
 // akun di bilah atas
 fetch('/api/me').then(r => r.json()).then(j => { if (!j.user) { location.href = '/masuk?next=/studio'; return; } $('#who').textContent = j.user.name; $('#adminLink').hidden = !j.user.admin; }).catch(() => {});
 $('#logout').onclick = async () => { await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); location.href = '/'; };
@@ -1895,7 +1882,7 @@ $('#go').onclick = async () => {
     }
   } else if (sample && !blocked) {
     ctl = new AbortController(); $('#stop').hidden = false; st.textContent = 'AI sedang menulis naskah...';
-    try { np = await claudeWrite(idea, tone, dur, heroSel, dlg, st); }
+    try { np = await autoWrite(idea, tone, dur, heroSel, dlg, st); }
     catch (e) { if (e && (e.code === 'not_granted' || e.code === 'sampling_disabled')) blocked = true; if (e && e.code === 'cancelled') { st.textContent = 'Dihentikan.'; busy(false); $('#stop').hidden = true; setStep('naskah', ''); return; } np = null; }
     $('#stop').hidden = true; ctl = null;
   }
@@ -1906,7 +1893,7 @@ $('#go').onclick = async () => {
   project = Object.assign(np, { tone, dur, style, example: false, format: dlg ? 'dialog' : 'narasi', cast: dlg || null });
   voice = null; $('#syncBox').hidden = true; $('#voice').value = ''; $('#clearVoice').hidden = true; $('#voiceSt').className = 'status'; $('#voiceSt').textContent = 'Belum ada suara.';
   save(); setStep('naskah', 'done'); retime(); setStep('adegan', 'done'); renderEditor(); setStep('caption', 'done'); seekScene(0); busy(false); $('#render').textContent = 'Buat video'; $('#saveBtn').hidden = true;
-  st.className = 'status ok'; st.textContent = `Naskah siap: ${project.scenes.length} kalimat, video ${fmt(timing.dur)}${project.writer === 'claude' ? ', ditulis AI' : project.writer === 'sendiri' ? ', dari naskahmu' : ', dari penulis offline'}${dlg ? ', model dialog' : ''}.` + (project.writer === 'template' && dur > 300 ? ' Naskah offline untuk video panjang banyak pengulangan.' + (writeNote ? ' ' + writeNote : '') : '') + (timing.dur > 300 ? ` Video ${fmt(timing.dur)} butuh waktu cukup lama untuk dibuat, biarkan tab ini terbuka.` : '');
+  st.className = 'status ok'; st.textContent = `Naskah siap: ${project.scenes.length} kalimat, video ${fmt(timing.dur)}${project.writer === "otomatis-lanjutan" ? ', ditulis otomatis' : project.writer === 'sendiri' ? ', dari naskahmu' : ', ditulis otomatis'}${dlg ? ', model dialog' : ''}.` + (project.writer === 'template' && dur > 300 ? ' Untuk video panjang, cek naskahnya dan ubah kalimat yang terasa mirip.' + (writeNote ? ' ' + writeNote : '') : '') + (timing.dur > 300 ? ` Video ${fmt(timing.dur)} butuh waktu cukup lama untuk dibuat, biarkan tab ini terbuka.` : '');
   if ($('#auto').checked) { document.querySelector('.side').scrollIntoView({ behavior: 'smooth', block: 'start' }); startRender(); }
   else { st.textContent += ' Cek naskahnya, lalu klik Buat video.'; $('#scriptPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 };
@@ -1978,7 +1965,7 @@ ${k === parts - 1 ? 'Akhiri dengan penutup yang kuat dan menjawab hook.' : 'Jang
 
 Balas hanya JSON: {"scenes":[${SCENE_JSON(dlg)}]}`;
 }
-async function claudeWrite(idea, tone, dur, hero, dlg, st) {
+async function autoWrite(idea, tone, dur, hero, dlg, st) {
   const opts = label => ({ signal: ctl.signal, cache: false, onText: ({ text }) => { st.textContent = `${label}... ${text.length} karakter`; } });
   if (dur <= 300) { const p = await sample.json(prompt(idea, tone, dur, hero, dlg), opts('AI sedang menulis naskah')); const np = cleanAI(p || {}, dlg); return np.scenes.length >= 3 ? np : null; }
   const parts = Math.ceil(dur / 300), per = dur / parts;

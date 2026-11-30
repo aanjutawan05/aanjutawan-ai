@@ -1,116 +1,87 @@
 # Aanjutawan Ai
 
-Website pembuat video Reels otomatis: landing page, akun, pembayaran sekali bayar (Midtrans), panel admin, dan studio yang menulis naskah dengan AI lalu merender video MP4 langsung di browser pengguna.
+Website pembuat video Reels otomatis: landing page, akun, pembayaran sekali bayar (Midtrans), panel admin, dan studio yang menulis naskah otomatis lalu merender video MP4 langsung di browser pengguna.
 
 ## Isi paket
 
 | Bagian | Isi |
 |---|---|
-| `server.js` | Server Node.js: halaman, akun dan login, pembayaran Midtrans, penulis naskah (API Claude), panel admin |
+| `server.js` | Server Node.js: halaman, akun dan login, pembayaran Midtrans, panel admin |
 | `public/` | Halaman publik: landing (`index.html`), masuk/daftar, akun, syarat layanan, kebijakan privasi, gambar dan video contoh |
 | `app/studio.html` | Studio pembuat video (hanya untuk pengguna yang sudah bayar) |
 | `app/admin.html` | Panel admin |
-| `data/db.json` | Dibuat otomatis: data pengguna, pesanan, pemakaian. **Wajib di-backup.** |
-| `.env.example` | Contoh pengaturan |
+| `data/` | Dibuat otomatis: `db.json` (pengguna, pesanan, pengaturan) dan `secret.key`. **Wajib di-backup.** |
+| `.env.example` | Contoh pengaturan (semuanya opsional) |
 
 ## Yang dibutuhkan
 
-- Hosting yang bisa menjalankan **Node.js 18.17 atau lebih baru** (disarankan 20 atau 22): VPS, atau cPanel dengan menu "Setup Node.js App".
+- Hosting yang bisa menjalankan **Node.js 18.17 atau lebih baru** (disarankan 20 atau 22): cPanel dengan menu "Setup Node.js App", atau VPS.
 - Domain dengan **HTTPS** (SSL).
-- Akun **Anthropic** dengan API key dan saldo, untuk penulis naskah AI: https://console.anthropic.com
-- Akun **Midtrans** untuk pembayaran otomatis: https://dashboard.midtrans.com (bisa menyusul; tanpa Midtrans, admin mengaktifkan akses secara manual).
+- Akun **Midtrans** untuk pembayaran otomatis (opsional, bisa menyusul).
+
+Tidak ada API key yang dibutuhkan. Naskah dibuat oleh penulis otomatis yang berjalan di browser pengguna, jadi tidak ada biaya per naskah.
 
 ## Pemasangan
 
-### 1. Unggah file dan pasang paket
+### 1. Ambil kode
 
-Unggah semua isi folder ini ke hosting (tanpa `node_modules`), lalu di folder tersebut jalankan:
+- **cPanel:** buka **Git™ Version Control**, klik **Create**, aktifkan **Clone a Repository**, lalu isi URL repositori GitHub.
+- **VPS:** `git clone` repositori ini.
+
+### 2. Jalankan
+
+**cPanel:** buka **Setup Node.js App**, lalu klik **Create Application**. Isi versi Node.js 20 atau 22, **Application root** dengan folder hasil clone, dan **Application startup file** dengan `server.js`. Klik **Run NPM Install**, lalu **Restart**. Variabel environment **tidak wajib diisi**.
+
+**VPS:**
 
 ```bash
 npm install --omit=dev
 ```
 
-### 2. Buat file `.env`
-
-Salin `.env.example` menjadi `.env`, lalu isi. Yang wajib:
-
-| Nama | Isi |
-|---|---|
-| `BASE_URL` | Alamat website, misalnya `https://aanjutawan.com` |
-| `SESSION_SECRET` | Teks acak panjang. Buat dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
-| `ADMIN_EMAIL` | Email kamu. Akun yang mendaftar dengan email ini otomatis menjadi admin |
-| `ANTHROPIC_API_KEY` | API key dari Anthropic Console |
-| `PRICE_IDR` | Harga akses, misalnya `149000` |
-| `CONTACT_WHATSAPP`, `CONTACT_EMAIL` | Kontak yang tampil di website |
-
-Di cPanel, nilai yang sama juga bisa diisi lewat kolom "Environment variables" di menu Setup Node.js App.
-
-### 3a. Menjalankan di cPanel
-
-1. Buka **Setup Node.js App** lalu klik **Create Application**.
-2. Pilih versi Node.js 20 atau 22, **Application root** = folder tempat file diunggah, **Application URL** = domain kamu, **Application startup file** = `server.js`.
-3. Klik **Run NPM Install**, lalu **Restart**.
-
-### 3b. Menjalankan di VPS
-
 ```bash
-npm install -g pm2
+npm install -g pm2 && pm2 start server.js --name aanjutawan-ai && pm2 save
 ```
 
-```bash
-pm2 start server.js --name aanjutawan-ai
-```
-
-```bash
-pm2 save && pm2 startup
-```
-
-Contoh pengaturan Nginx (pasang SSL dengan certbot). `proxy_buffering off` penting supaya tulisan AI tampil bertahap:
+Lalu arahkan domain ke port 3000 lewat Nginx dan pasang SSL dengan certbot:
 
 ```nginx
 server {
   server_name aanjutawan.com;
-  client_max_body_size 1m;
   location / {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_buffering off;
-    proxy_read_timeout 300s;
   }
 }
 ```
 
-### 4. Buat akun admin
+### 3. Daftar sebagai admin (penting)
 
-Buka `https://domainkamu/masuk?mode=daftar`, lalu daftar dengan email yang sama dengan `ADMIN_EMAIL`. Panel admin ada di `https://domainkamu/admin`. Di sana kamu bisa melihat pengguna, pesanan dan pendapatan, serta mengaktifkan atau mencabut akses secara manual.
+Segera setelah website online, buka `https://domainkamu/masuk?mode=daftar` dan daftar. **Akun pertama yang mendaftar otomatis menjadi admin.** Panel admin ada di `https://domainkamu/admin`. Di sana kamu bisa:
+- mengatur **harga, harga coret, nomor WhatsApp dan email kontak** yang tampil di website,
+- melihat pengguna, pesanan dan pendapatan,
+- mengaktifkan atau mencabut akses pembeli secara manual.
+
+### Update
+
+Setelah ada perubahan di GitHub: cPanel, klik **Update from Remote** di menu Git, lalu Restart aplikasi di Setup Node.js App. VPS, jalankan `git pull && npm install --omit=dev && pm2 restart aanjutawan-ai`.
 
 ## Pembayaran Midtrans
 
 1. Mulai dari mode **Sandbox**: ambil **Server Key** di Midtrans Dashboard > Settings > Access Keys, isi `MIDTRANS_SERVER_KEY`, dan biarkan `MIDTRANS_PRODUCTION=false`.
 2. Di Settings > Payment > Notification URL, isi `https://domainkamu/api/midtrans/notify`.
 3. Di Settings > Snap Preferences, isi Finish URL `https://domainkamu/akun`.
+   Di cPanel, isi `MIDTRANS_SERVER_KEY` dan `MIDTRANS_PRODUCTION` lewat kolom Environment variables di Setup Node.js App, lalu Restart.
 4. Coba beli dengan simulator pembayaran sandbox Midtrans. Akses harus aktif otomatis.
 5. Setelah akun Midtrans disetujui untuk produksi, ganti dengan Server Key produksi dan `MIDTRANS_PRODUCTION=true`.
 
 Akses diaktifkan hanya jika tanda tangan notifikasi Midtrans cocok dan nominalnya sama dengan pesanan.
 
-## Biaya API Claude
-
-Penulis naskah memakai model yang diatur di `CLAUDE_MODEL` (bawaan `claude-opus-5-5`, $4 per juta token masuk dan $20 per juta token keluar) dengan `CLAUDE_EFFORT=medium`. Sebagai perkiraan kasar, satu naskah 1 menit memakai beberapa ribu token, jadi sekitar beberapa sen dolar. Naskah 30 menit ditulis dalam beberapa bagian dan bisa sekitar 1 dolar. Angka sebenarnya tergantung panjang naskah, jadi pantau di Anthropic Console dan pasang batas pengeluaran (spend limit) di sana.
-
-Biaya ditekan dengan:
-- `DAILY_SCRIPT_LIMIT`: batas naskah AI per pengguna per hari (bawaan 40).
-- Hanya pengguna yang sudah bayar yang bisa memakai penulis AI.
-- Permintaan yang bukan penulisan naskah video ditolak.
-
-Kalau API key belum diisi atau sedang bermasalah, studio tetap bisa dipakai dengan penulis naskah offline.
-
 ## Perawatan
 
-- **Backup** `data/db.json` secara rutin (berisi semua akun dan pesanan). Jangan hapus folder `data`.
-- File `.env` berisi kunci rahasia: jangan dibagikan atau diunggah ke repositori publik.
+- **Backup** folder `data` secara rutin: `db.json` berisi semua akun, pesanan dan pengaturan, dan `secret.key` adalah kunci login. Jangan hapus folder `data` saat update.
+- File `.env` (kalau dipakai) dan folder `data` jangan diunggah ke repositori publik.
 - Penyimpanan berupa file JSON cocok untuk ribuan pengguna. Jika pengguna sudah sangat banyak, pertimbangkan pindah ke database seperti MySQL atau PostgreSQL.
 - Video dan suara pengguna tidak disimpan di server. Semuanya diproses di browser pengguna, sehingga hemat bandwidth dan penyimpanan.
 
@@ -121,7 +92,7 @@ Pembuatan video cepat (lebih cepat dari durasi video) memakai WebCodecs: Chrome,
 ## Lisensi pihak ketiga
 
 - `mp4-muxer` (public/vendor) - MIT, lihat `public/vendor/mp4-muxer.LICENSE`
-- `@anthropic-ai/sdk`, `express` - MIT
+- `express` - MIT
 - Font Sora, Inter, Caveat, Permanent Marker, VT323, Playfair Display, Bebas Neue, Press Start 2P - SIL Open Font License, dimuat dari Google Fonts
 
 Halaman Syarat Layanan dan Kebijakan Privasi adalah draf umum. Sesuaikan dengan usahamu, dan sebaiknya diperiksa oleh ahli hukum sebelum mulai berjualan.

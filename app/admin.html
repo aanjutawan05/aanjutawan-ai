@@ -22,6 +22,11 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
 .head{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:34px 0 12px}
 .head h2{font-size:22px}
 #q{max-width:280px}
+.setgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px}
+.setgrid label{margin-top:0}
+.setact{grid-column:1/-1;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.setact .msg{margin:0}
+@media (max-width:760px){.setgrid{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -31,7 +36,15 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
 </div></nav>
 <main class="page"><div class="wrap">
   <h1 style="font-size:34px">Ringkasan</h1>
-  <div class="stats"><div class="stat"><span>Pengguna</span><b id="sUsers">0</b></div><div class="stat"><span>Akses aktif</span><b id="sPaid">0</b></div><div class="stat"><span>Pendapatan</span><b id="sRev">Rp0</b></div><div class="stat"><span>Naskah AI hari ini</span><b id="sToday">0</b></div></div>
+  <div class="stats"><div class="stat"><span>Pengguna</span><b id="sUsers">0</b></div><div class="stat"><span>Akses aktif</span><b id="sPaid">0</b></div><div class="stat"><span>Pendapatan</span><b id="sRev">Rp0</b></div><div class="stat"><span>Pesanan menunggu</span><b id="sPending">0</b></div></div>
+  <div class="head"><h2>Pengaturan</h2></div>
+  <form id="setForm" class="setgrid" novalidate>
+    <div><label for="fPrice">Harga akses (Rp)</label><input id="fPrice" type="number" min="1000" step="1000" required></div>
+    <div><label for="fStrike">Harga coret (Rp, 0 = tidak ada)</label><input id="fStrike" type="number" min="0" step="1000"></div>
+    <div><label for="fWa">WhatsApp admin</label><input id="fWa" inputmode="tel" placeholder="081234567890"></div>
+    <div><label for="fEmail">Email kontak</label><input id="fEmail" type="email" placeholder="halo@domainkamu.com"></div>
+    <div class="setact"><button class="btn btn-primary" id="fSave">Simpan pengaturan</button><span class="msg" id="setMsg"></span></div>
+  </form>
   <div class="head"><h2>Pengguna</h2><input id="q" placeholder="Cari email atau nama" aria-label="Cari pengguna"></div>
   <div class="tbl"><table><thead><tr><th>Nama</th><th>Email</th><th>Daftar</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="users"></tbody></table></div>
   <div class="head"><h2>Pesanan</h2></div>
@@ -44,9 +57,9 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
   const $ = s => document.querySelector(s), d = s => s ? new Date(s).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '';
   const td = (t) => { const e = document.createElement('td'); e.textContent = t; return e; };
   let data = null;
-  async function load() { const r = await fetch('/api/admin/summary'); if (!r.ok) { location.href = '/masuk?next=/admin'; return; } data = await r.json(); draw(); }
+  async function load() { const r = await fetch('/api/admin/summary'); if (!r.ok) { location.href = '/masuk?next=/admin'; return; } data = await r.json(); fillSettings(); draw(); }
   function draw() {
-    const s = data.stats; $('#sUsers').textContent = s.users; $('#sPaid').textContent = s.paid; $('#sRev').textContent = AJ.rupiah(s.revenue); $('#sToday').textContent = s.scriptsToday;
+    const s = data.stats; $('#sUsers').textContent = s.users; $('#sPaid').textContent = s.paid; $('#sRev').textContent = AJ.rupiah(s.revenue); $('#sPending').textContent = s.pending;
     const q = $('#q').value.trim().toLowerCase(), tb = $('#users'); tb.textContent = '';
     data.users.filter(u => !q || (u.email + ' ' + u.name).toLowerCase().includes(q)).forEach(u => {
       const tr = document.createElement('tr'), act = document.createElement('td'), b = document.createElement('button');
@@ -56,6 +69,8 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
     const ob = $('#orders'); ob.textContent = '';
     data.orders.forEach(o => { const tr = document.createElement('tr'); tr.append(td(o.id), td(o.email), td(AJ.rupiah(o.amount)), td({ paid: 'Lunas', pending: 'Menunggu', failed: 'Gagal' }[o.status] || o.status), td(o.paymentType || ''), td(d(o.updatedAt || o.createdAt))); ob.append(tr); });
   }
+  function fillSettings() { const c = data.settings; $('#fPrice').value = c.price; $('#fStrike').value = c.priceStrike || 0; $('#fWa').value = c.contactWa || ''; $('#fEmail').value = c.contactEmail || ''; }
+  $('#setForm').onsubmit = async e => { e.preventDefault(); const m = $('#setMsg'); m.className = 'msg'; m.textContent = 'Menyimpan...'; try { const r = await AJ.post('/api/admin/settings', { price: $('#fPrice').value, priceStrike: $('#fStrike').value, contactWa: $('#fWa').value, contactEmail: $('#fEmail').value }); data.settings = r.settings; m.className = 'msg ok'; m.textContent = 'Tersimpan. Harga dan kontak di website sudah berubah.'; } catch (err) { m.className = 'msg err'; m.textContent = err.message; } };
   function confirm2(b) { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'Klik lagi untuk yakin'; setTimeout(() => { delete b.dataset.sure; draw(); }, 3000); return false; }
   $('#q').oninput = () => data && draw();
   load();
