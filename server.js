@@ -20,10 +20,11 @@ function loadEnv(file) {
   }
 }
 loadEnv(path.join(ROOT, '.env'));
-const env = (k, d = '') => (process.env[k] ?? d).trim();
+// nilai kosong, "0" atau "-" dianggap tidak diisi (cPanel tidak bisa menyimpan variabel kosong)
+const env = (k, d = '') => { const v = String(process.env[k] ?? '').trim(); return v === '' || v === '0' || v === '-' ? d : v; };
 const CFG = {
   port: Number(env('PORT', '3000')),
-  baseUrl: env('BASE_URL').replace(/\/$/, ''),
+  baseUrl: /^https?:\/\/[^/\s]+/i.test(env('BASE_URL')) ? env('BASE_URL').replace(/\/+$/, '') : '',
   appName: env('APP_NAME', 'Aanjutawan Ai'),
   adminEmail: env('ADMIN_EMAIL').toLowerCase(),
   midServerKey: env('MIDTRANS_SERVER_KEY'),
