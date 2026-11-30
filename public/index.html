@@ -11,8 +11,11 @@
 <meta name="theme-color" content="#121016">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap"></noscript>
 <link rel="stylesheet" href="/assets/site.css">
+<link rel="preload" as="image" href="/assets/demo.jpg" fetchpriority="high">
 </head>
 <body>
 <nav class="nav"><div class="wrap">
@@ -37,7 +40,7 @@
     <div class="trust"><div><b>108</b>gaya animasi</div><div><b>30 menit</b>durasi maksimal</div><div><b>1x bayar</b>akses selamanya</div></div>
   </div>
   <div class="phone">
-    <video src="/assets/demo.mp4" poster="/assets/demo.jpg" autoplay muted loop playsinline aria-label="Contoh video hasil Aanjutawan Ai"></video>
+    <video src="/assets/demo.mp4" poster="/assets/demo.jpg" width="540" height="960" preload="metadata" autoplay muted loop playsinline aria-label="Contoh video hasil Aanjutawan Ai"></video>
     <div class="tag">Naskah otomatis</div>
     <div class="tag tag2">MP4 1080×1920</div>
   </div>
@@ -117,7 +120,7 @@
   <div class="cols">
     <div><a class="brand" href="/" style="color:#fff"><svg viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="15" fill="#e6235a"/><path d="M21 16 L39 27 L21 38 Z" fill="#fff"/></svg><span>Aanjutawan <b>Ai</b></span></a><p style="max-width:30em">Pembuat video Reels otomatis untuk kreator, UMKM dan pebisnis online di Indonesia.</p></div>
     <div><h4>Produk</h4><ul><li><a href="#fitur">Fitur</a></li><li><a href="#gaya">Gaya animasi</a></li><li><a href="#harga">Harga</a></li><li><a href="/masuk">Masuk</a></li></ul></div>
-    <div><h4>Bantuan</h4><ul id="contactList"><li><a href="/panduan">Panduan pemakaian</a></li><li><a href="#faq">FAQ</a></li><li><a href="/syarat">Syarat layanan</a></li><li><a href="/privasi">Kebijakan privasi</a></li></ul></div>
+    <div id="kontak"><h4>Bantuan &amp; kontak</h4><ul id="contactList"><li><a href="/panduan">Panduan pemakaian</a></li><li><a href="#faq">FAQ</a></li><li><a href="/syarat">Syarat layanan</a></li><li><a href="/privasi">Kebijakan privasi</a></li></ul></div>
   </div>
   <div class="legal"><span>© <span id="year"></span> Aanjutawan Ai</span><span>Dibuat di Indonesia</span></div>
 </div></footer>
