@@ -10,7 +10,7 @@ Website pembuat video Reels otomatis: landing page, akun, pembayaran sekali baya
 | `public/` | Halaman publik: landing (`index.html`), masuk/daftar, akun, syarat layanan, kebijakan privasi, gambar dan video contoh |
 | `app/studio.html` | Studio pembuat video (hanya untuk pengguna yang sudah bayar) |
 | `app/admin.html` | Panel admin |
-| `data/` | Dibuat otomatis: `db.json` (pengguna, pesanan, pengaturan) dan `secret.key`. **Wajib di-backup.** |
+| `~/aanjutawan-ai-data/` | Dibuat otomatis **di luar folder aplikasi**: `db.json` (pengguna, pesanan, pengaturan), `secret.key`, dan backup harian. Tidak terhapus saat update. |
 | `.env.example` | Contoh pengaturan (semuanya opsional) |
 
 ## Yang dibutuhkan
@@ -74,6 +74,13 @@ Setelah ada perubahan di GitHub: cPanel, klik **Update from Remote** di menu Git
 
 Halaman `/panduan` berisi video tutorial bernarasi bahasa Indonesia (versi layar lebar 16:9 dan versi HP 9:16, bisa diunduh untuk promosi di Reels) dan langkah bergambar: daftar, membuat video, menambah suara, mengedit naskah, unggah ke Instagram, penulis AI, dan tanya jawab. Link-nya ada di menu beranda, halaman akun, dan studio. File video dan gambarnya ada di `public/assets/panduan/`.
 
+## Data pelanggan dan update
+
+- Data disimpan di folder **`aanjutawan-ai-data`** di folder utama akun hosting (di luar folder aplikasi), jadi update atau deploy ulang dari GitHub tidak menghapusnya. Lokasi persisnya tampil di `/admin` bagian **Data & backup**. Bisa diganti dengan variabel `DATA_DIR`.
+- Versi lama menyimpan data di `folder-aplikasi/data`. Saat versi baru pertama kali jalan, data itu otomatis disalin ke folder baru.
+- Backup otomatis dibuat setiap hari di `aanjutawan-ai-data/backups` (14 hari terakhir).
+- Di `/admin` ada tombol **Unduh backup** (simpan ke HP/laptop) dan **Pulihkan dari file**.
+
 ## Admin
 
 - Kalau `ADMIN_EMAIL` diisi, **hanya** akun dengan email itu yang menjadi admin. Kalau kosong, akun pertama yang mendaftar menjadi admin.
@@ -102,7 +109,7 @@ Akses diaktifkan hanya jika tanda tangan notifikasi Midtrans cocok dan nominalny
 
 ## Perawatan
 
-- **Backup** folder `data` secara rutin: `db.json` berisi semua akun, pesanan dan pengaturan, dan `secret.key` adalah kunci login. Jangan hapus folder `data` saat update.
+- **Backup**: selain backup harian otomatis, unduh backup dari `/admin` secara rutin. `db.json` berisi semua akun, pesanan dan pengaturan, dan `secret.key` adalah kunci login. Jangan hapus folder `aanjutawan-ai-data`.
 - File `.env` (kalau dipakai) dan folder `data` jangan diunggah ke repositori publik.
 - Penyimpanan berupa file JSON cocok untuk ribuan pengguna. Jika pengguna sudah sangat banyak, pertimbangkan pindah ke database seperti MySQL atau PostgreSQL.
 - Video dan suara pengguna tidak disimpan di server. Semuanya diproses di browser pengguna, sehingga hemat bandwidth dan penyimpanan.

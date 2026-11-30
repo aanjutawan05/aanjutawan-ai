@@ -45,6 +45,15 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
     <div><label for="fEmail">Email kontak</label><input id="fEmail" type="email" placeholder="halo@domainkamu.com"></div>
     <div class="setact"><button class="btn btn-primary" id="fSave">Simpan pengaturan</button><span class="msg" id="setMsg"></span></div>
   </form>
+  <div class="head"><h2>Data &amp; backup</h2></div>
+  <div class="setgrid">
+    <div class="setact" style="display:block">
+      <p style="margin:0 0 6px">Data pelanggan disimpan di folder hosting: <b id="dDir" style="word-break:break-all"></b></p>
+      <p id="dWarn" class="msg err" hidden style="margin:0 0 6px">Folder data masih di dalam folder aplikasi, jadi bisa ikut terhapus saat update. Isi DATA_DIR di pengaturan hosting dengan folder di luar aplikasi.</p>
+      <p style="color:var(--muted);font-size:14px;margin:0 0 12px">Backup otomatis dibuat setiap hari (14 hari terakhir disimpan di folder <code>backups</code>). Terakhir: <span id="dLast">belum ada</span>. Sebelum update besar, unduh backup juga ke HP atau laptop.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><a class="btn btn-primary" href="/api/admin/backup" download>Unduh backup</a><label class="btn btn-ghost" style="margin:0;cursor:pointer">Pulihkan dari file<input type="file" id="dFile" accept=".json,application/json" hidden></label><span class="msg" id="dMsg"></span></div>
+    </div>
+  </div>
   <div class="head"><h2>Email lupa kata sandi</h2></div>
   <form id="smtpForm" class="setgrid" novalidate autocomplete="off">
     <p class="setact" style="color:var(--muted);font-size:14px;margin:0">Pakai akun email dari hosting (cPanel &gt; Email Accounts). Lihat datanya di "Connect Devices": server keluar (SMTP), port 465. Kalau kosong, pengguna yang lupa kata sandi diarahkan menghubungi WhatsApp admin, lalu admin membuat link reset dari tabel pengguna di bawah.</p>
@@ -69,7 +78,7 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
   const $ = s => document.querySelector(s), d = s => s ? new Date(s).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '';
   const td = (t) => { const e = document.createElement('td'); e.textContent = t; return e; };
   let data = null;
-  async function load() { const r = await fetch('/api/admin/summary'); if (!r.ok) { location.href = '/masuk?next=/admin'; return; } data = await r.json(); fillSettings(); fillSmtp(); draw(); }
+  async function load() { const r = await fetch('/api/admin/summary'); if (!r.ok) { location.href = '/masuk?next=/admin'; return; } data = await r.json(); fillSettings(); fillSmtp(); fillData(); draw(); }
   function draw() {
     const s = data.stats; $('#sUsers').textContent = s.users; $('#sPaid').textContent = s.paid; $('#sRev').textContent = AJ.rupiah(s.revenue); $('#sPending').textContent = s.pending;
     const q = $('#q').value.trim().toLowerCase(), tb = $('#users'); tb.textContent = '';
@@ -93,6 +102,14 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
   async function resetLink(u) { try { const r = await AJ.post('/api/admin/reset-link', { userId: u.id }); $('#linkFor').textContent = 'Link reset untuk ' + r.name + ' (' + r.email + ')'; $('#linkOut').value = r.link; $('#linkBox').hidden = false; $('#linkBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { $('#msg').textContent = e.message; } }
   $('#linkCopy').onclick = async () => { const i = $('#linkOut'); i.select(); try { await navigator.clipboard.writeText(i.value); } catch { document.execCommand('copy'); } $('#linkCopy').textContent = 'Tersalin'; setTimeout(() => $('#linkCopy').textContent = 'Salin link', 1500); };
   $('#linkClose').onclick = () => { $('#linkBox').hidden = true; $('#linkOut').value = ''; };
+  function fillData() { const d = data.data || {}; $('#dDir').textContent = d.dir || ''; $('#dWarn').hidden = !d.inApp; $('#dLast').textContent = (d.backups || [])[0] || 'belum ada'; }
+  $('#dFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; const m = $('#dMsg');
+    let j; try { j = JSON.parse(await f.text()); } catch { m.className = 'msg err'; m.textContent = 'File tidak bisa dibaca.'; return; }
+    if (!confirm(`Pulihkan data dari "${f.name}"? Berisi ${(j.users || []).length} pengguna dan ${(j.orders || []).length} pesanan. Data saat ini akan diganti (salinannya disimpan dulu di folder backups).`)) return;
+    m.className = 'msg'; m.textContent = 'Memulihkan...';
+    try { const r = await AJ.post('/api/admin/restore', j); m.className = 'msg ok'; m.textContent = `Berhasil: ${r.users} pengguna, ${r.orders} pesanan.`; setTimeout(load, 800); } catch (err) { m.className = 'msg err'; m.textContent = err.message; }
+  };
   function confirm2(b) { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'Klik lagi untuk yakin'; setTimeout(() => { delete b.dataset.sure; draw(); }, 3000); return false; }
   $('#q').oninput = () => data && draw();
   load();

@@ -6,6 +6,7 @@ import nodemailer from 'nodemailer';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -33,8 +34,22 @@ const CFG = {
 // harga dan kontak: diatur dari panel admin; nilai .env hanya dipakai sebagai awal
 const DEFAULTS = { price: Number(env('PRICE_IDR', '149000')), priceStrike: Number(env('PRICE_STRIKE_IDR', '0')), contactWa: env('CONTACT_WHATSAPP'), contactEmail: env('CONTACT_EMAIL') };
 // ---------- penyimpanan sederhana (file JSON) ----------
-const DATA_DIR = path.join(ROOT, 'data'), DB_FILE = path.join(DATA_DIR, 'db.json');
-fs.mkdirSync(DATA_DIR, { recursive: true });
+// Data pelanggan disimpan DI LUAR folder aplikasi (bawaan: ~/aanjutawan-ai-data),
+// supaya update atau deploy ulang dari GitHub tidak bisa menghapusnya. Bisa diganti lewat DATA_DIR.
+const OLD_DATA = path.resolve(ROOT, 'data');
+function pickDataDir() {
+  const want = env('DATA_DIR'), home = os.homedir();
+  const cands = [want ? path.resolve(ROOT, want.replace(/^~(?=\/|$)/, home)) : (home && home !== '/' ? path.join(home, 'aanjutawan-ai-data') : ''), OLD_DATA].filter(Boolean);
+  for (const d of cands) { try { fs.mkdirSync(d, { recursive: true }); fs.accessSync(d, fs.constants.W_OK); return path.resolve(d); } catch { /* coba berikutnya */ } }
+  throw new Error('Folder data tidak bisa dibuat. Isi DATA_DIR dengan folder yang bisa ditulis.');
+}
+const DATA_DIR = pickDataDir(), DB_FILE = path.join(DATA_DIR, 'db.json'), BACKUP_DIR = path.join(DATA_DIR, 'backups');
+// pindahkan data dari versi lama (dulu disimpan di folder-aplikasi/data)
+if (DATA_DIR !== OLD_DATA) for (const f of ['db.json', 'secret.key']) {
+  const from = path.join(OLD_DATA, f), to = path.join(DATA_DIR, f);
+  try { if (fs.existsSync(from) && !fs.existsSync(to)) { fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL); console.log(`Data lama dipindahkan: ${from} -> ${to}`); } } catch (e) { console.error('Gagal memindahkan data lama:', e.message); }
+}
+console.log('Folder data:', DATA_DIR);
 let db = { users: [], orders: [], settings: {}, smtp: null, resets: [] };
 const EMPTY_DB = JSON.stringify(db);
 let loadedMtime = 0;
@@ -57,6 +72,18 @@ function persist() {
   }).catch(e => console.error('Gagal menyimpan data:', e));
   return saving;
 }
+// backup otomatis sehari sekali, disimpan 14 hari terakhir
+function dailyBackup() {
+  try {
+    if (!fs.existsSync(DB_FILE)) return;
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const f = path.join(BACKUP_DIR, `db-${new Date().toISOString().slice(0, 10)}.json`);
+    if (!fs.existsSync(f)) fs.copyFileSync(DB_FILE, f);
+    const all = fs.readdirSync(BACKUP_DIR).filter(x => /^db-\d{4}-\d\d-\d\d\.json$/.test(x)).sort();
+    for (const old of all.slice(0, -14)) fs.unlinkSync(path.join(BACKUP_DIR, old));
+  } catch (e) { console.error('Backup otomatis gagal:', e.message); }
+}
+const backupList = () => { try { return fs.readdirSync(BACKUP_DIR).filter(x => x.endsWith('.json')).map(x => [x, fs.statSync(path.join(BACKUP_DIR, x)).mtimeMs]).sort((a, b) => b[1] - a[1]).map(x => x[0]); } catch { return []; } };
 // kunci sesi: dari .env bila ada, kalau tidak dibuat otomatis sekali lalu disimpan di data/secret.key
 const SECRET_FILE = path.join(DATA_DIR, 'secret.key');
 let SESSION_SECRET = env('SESSION_SECRET');
@@ -155,7 +182,8 @@ app.use((req, res, next) => {
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com https://generativelanguage.googleapis.com; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'");
   next();
 });
-app.use(express.json({ limit: '200kb' }));
+const jsonSmall = express.json({ limit: '200kb' }), jsonBig = express.json({ limit: '50mb' });
+app.use((req, res, next) => (req.path === '/api/admin/restore' ? jsonBig : jsonSmall)(req, res, next));
 // semua POST ke /api harus JSON (perlindungan dasar terhadap form lintas situs)
 app.use('/api', (req, res, next) => (req.method === 'POST' && !req.is('application/json') && req.path !== '/midtrans/notify') ? res.status(415).json({ error: 'Format tidak didukung.' }) : next());
 // halaman & data pribadi tidak boleh disimpan cache hosting/CDN (supaya halaman admin tidak tampil ke orang lain)
@@ -276,6 +304,7 @@ app.get('/api/admin/summary', needAdmin, (req, res) => {
     orders: db.orders.slice(-200).reverse().map(o => ({ ...o, email: findUser(o.userId)?.email || '' })),
     stats: { users: db.users.length, paid: paid.length, revenue: db.orders.filter(o => o.status === 'paid').reduce((s, o) => s + o.amount, 0), pending: db.orders.filter(o => o.status === 'pending').length },
     me: req.user.id,
+    data: { dir: DATA_DIR, inApp: DATA_DIR === OLD_DATA, backups: backupList().slice(0, 5) },
     settings: settings(),
     smtp: db.smtp ? { host: db.smtp.host, port: db.smtp.port, user: db.smtp.user, hasPass: !!db.smtp.pass, fromName: db.smtp.fromName, fromEmail: db.smtp.fromEmail } : null,
   });
@@ -317,6 +346,20 @@ app.post('/api/admin/smtp-test', needAdmin, async (req, res) => {
     res.json({ ok: true, to: req.user.email });
   } catch (e) { res.status(502).json({ error: 'Gagal mengirim: ' + String(e.message || e).slice(0, 200) }); }
 });
+// unduh seluruh data (akun, pesanan, pengaturan) sebagai satu file JSON
+app.get('/api/admin/backup', needAdmin, (req, res) => {
+  res.setHeader('Content-Disposition', `attachment; filename="aanjutawan-backup-${new Date().toISOString().slice(0, 10)}.json"`);
+  res.type('application/json').send(JSON.stringify(db, null, 1));
+});
+// pulihkan dari file backup; data saat ini disimpan dulu ke folder backups
+app.post('/api/admin/restore', needAdmin, async (req, res) => {
+  const b = req.body || {};
+  if (!Array.isArray(b.users) || !Array.isArray(b.orders) || !b.users.every(u => u && u.id && u.email && u.pass)) return res.status(400).json({ error: 'File ini bukan backup Aanjutawan Ai yang valid.' });
+  if (!b.users.some(u => u.admin)) return res.status(400).json({ error: 'Backup tidak berisi akun admin, jadi tidak dipulihkan.' });
+  try { fs.mkdirSync(BACKUP_DIR, { recursive: true }); fs.writeFileSync(path.join(BACKUP_DIR, `sebelum-pulih-${Date.now()}.json`), JSON.stringify(db)); } catch (e) { return res.status(500).json({ error: 'Gagal menyimpan data saat ini sebelum memulihkan.' }); }
+  db = Object.assign(JSON.parse(EMPTY_DB), b); await persist();
+  res.json({ ok: true, users: db.users.length, orders: db.orders.length });
+});
 // link reset manual untuk dikirim admin lewat WhatsApp
 app.post('/api/admin/reset-link', needAdmin, async (req, res) => {
   const u = findUser(String(req.body.userId || '')); if (!u) return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
@@ -338,4 +381,5 @@ app.get('/studio', (req, res) => !req.user ? res.redirect('/masuk?next=/studio')
 app.use(express.static(path.join(ROOT, 'public'), { index: false, maxAge: '7d' }));
 app.use((req, res) => res.status(404).sendFile(path.join(ROOT, 'public', '404.html')));
 
+dailyBackup(); setInterval(dailyBackup, 36e5).unref();
 app.listen(CFG.port, () => console.log(`${CFG.appName} berjalan di port ${CFG.port}`));
