@@ -332,9 +332,14 @@ app.post('/api/admin/settings', needAdmin, async (req, res) => {
   await persist(); res.json({ settings: settings() });
 });
 app.post('/api/admin/smtp', needAdmin, async (req, res) => {
-  const b = req.body || {}, host = String(b.host || '').trim().slice(0, 120), port = Math.round(Number(b.port || 465)), user = String(b.user || '').trim().slice(0, 120);
+  const b = req.body || {}, user = String(b.user || '').trim().slice(0, 120);
+  // toleran terhadap salah ketik umum: "https://smtp.hostinger.com/", "smtp.hostinger.com:465", spasi
+  const rawHost = String(b.host || '').replace(/\s+/g, '').replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '').replace(/\.+$/, '').toLowerCase();
+  const hm = rawHost.match(/^(.*?)(?::(\d+))?$/), host = hm[1].slice(0, 120);
+  const port = Math.round(Number(hm[2] || b.port || 465)), mailDomain = (user.split('@')[1] || '').toLowerCase();
   if (!host && !user) { db.smtp = null; await persist(); return res.json({ smtp: null }); }
-  if (!/^[a-z0-9.-]+$/i.test(host)) return res.status(400).json({ error: 'Server SMTP tidak valid, contoh: mail.domainkamu.com' });
+  if (!host) return res.status(400).json({ error: 'Server SMTP wajib diisi. Email Hostinger: smtp.hostinger.com' });
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) return res.status(400).json({ error: `Server SMTP tidak valid. Email Hostinger: smtp.hostinger.com${mailDomain ? `, email lain biasanya mail.${mailDomain}` : ''}` });
   if (!(port > 0 && port < 65536)) return res.status(400).json({ error: 'Port tidak valid (biasanya 465).' });
   if (!user) return res.status(400).json({ error: 'Username (alamat email) wajib diisi.' });
   const pass = String(b.pass || '') || (db.smtp?.user === user ? db.smtp.pass : '');
