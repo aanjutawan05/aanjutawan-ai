@@ -77,7 +77,9 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
       const tr = document.createElement('tr'), act = document.createElement('td'), b = document.createElement('button');
       b.textContent = u.paid ? 'Cabut akses' : 'Aktifkan akses'; b.onclick = async () => { if (!confirm2(b)) return; try { await AJ.post('/api/admin/access', { userId: u.id, paid: !u.paid }); await load(); } catch (e) { $('#msg').textContent = e.message; } };
       const rl = document.createElement('button'); rl.textContent = 'Link reset sandi'; rl.style.marginLeft = '6px'; rl.onclick = () => resetLink(u);
-      if (!u.admin) act.append(b); act.append(rl); tr.append(td(u.name), td(u.email), td(d(u.createdAt)), td(u.admin ? 'Admin' : u.paid ? 'Aktif' : 'Belum bayar'), act); tb.append(tr);
+      const ad = document.createElement('button'); ad.textContent = u.admin ? 'Cabut admin' : 'Jadikan admin'; ad.style.marginLeft = '6px';
+      ad.onclick = async () => { if (!confirm2(ad)) return; try { await AJ.post('/api/admin/role', { userId: u.id, admin: !u.admin }); await load(); } catch (e) { $('#msg').textContent = e.message; } };
+      if (!u.admin) act.append(b); act.append(rl); if (u.id !== data.me) act.append(ad); tr.append(td(u.name), td(u.email), td(d(u.createdAt)), td(u.admin ? 'Admin' : u.paid ? 'Aktif' : 'Belum bayar'), act); tb.append(tr);
     });
     const ob = $('#orders'); ob.textContent = '';
     data.orders.forEach(o => { const tr = document.createElement('tr'); tr.append(td(o.id), td(o.email), td(AJ.rupiah(o.amount)), td({ paid: 'Lunas', pending: 'Menunggu', failed: 'Gagal' }[o.status] || o.status), td(o.paymentType || ''), td(d(o.updatedAt || o.createdAt))); ob.append(tr); });

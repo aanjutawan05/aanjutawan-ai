@@ -70,6 +70,12 @@ Segera setelah website online, buka `https://domainkamu/masuk?mode=daftar` dan d
 
 Setelah ada perubahan di GitHub: cPanel, klik **Update from Remote** di menu Git, lalu Restart aplikasi di Setup Node.js App. VPS, jalankan `git pull && npm install --omit=dev && pm2 restart aanjutawan-ai`.
 
+## Admin
+
+- Kalau `ADMIN_EMAIL` diisi, **hanya** akun dengan email itu yang menjadi admin. Kalau kosong, akun pertama yang mendaftar menjadi admin.
+- Di `/admin`, tabel pengguna punya tombol **Jadikan admin** / **Cabut admin**. Pakai untuk mencabut status admin dari akun yang tidak seharusnya admin.
+- Kalau memakai cache hosting (LiteSpeed Cache, Cloudflare), halaman akun/admin dan `/api/` otomatis ditandai tidak boleh di-cache.
+
 ## Lupa kata sandi
 
 Pengguna yang lupa kata sandi klik **Lupa kata sandi?** di halaman masuk.

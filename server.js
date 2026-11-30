@@ -36,14 +36,24 @@ const DEFAULTS = { price: Number(env('PRICE_IDR', '149000')), priceStrike: Numbe
 const DATA_DIR = path.join(ROOT, 'data'), DB_FILE = path.join(DATA_DIR, 'db.json');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 let db = { users: [], orders: [], settings: {}, smtp: null, resets: [] };
-try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch { /* file baru */ }
+const EMPTY_DB = JSON.stringify(db);
+let loadedMtime = 0;
+// hosting (mis. cPanel/Passenger) bisa menjalankan beberapa proses sekaligus:
+// sebelum tiap permintaan, muat ulang data bila file sudah diubah oleh proses lain
+function syncDb() {
+  let st; try { st = fs.statSync(DB_FILE); } catch { return; }
+  if (st.mtimeMs === loadedMtime) return;
+  try { db = Object.assign(JSON.parse(EMPTY_DB), JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); loadedMtime = st.mtimeMs; } catch (e) { console.error('Gagal membaca data:', e.message); }
+}
+syncDb();
 const settings = () => Object.assign({}, DEFAULTS, db.settings || {});
 let saving = Promise.resolve();
 function persist() {
   saving = saving.then(async () => {
-    const tmp = DB_FILE + '.tmp';
+    const tmp = `${DB_FILE}.${process.pid}.tmp`;
     await fs.promises.writeFile(tmp, JSON.stringify(db, null, 1));
     await fs.promises.rename(tmp, DB_FILE);
+    loadedMtime = (await fs.promises.stat(DB_FILE)).mtimeMs;
   }).catch(e => console.error('Gagal menyimpan data:', e));
   return saving;
 }
@@ -52,7 +62,18 @@ const SECRET_FILE = path.join(DATA_DIR, 'secret.key');
 let SESSION_SECRET = env('SESSION_SECRET');
 if (SESSION_SECRET.length < 24) {
   try { SESSION_SECRET = fs.readFileSync(SECRET_FILE, 'utf8').trim(); } catch { SESSION_SECRET = ''; }
-  if (SESSION_SECRET.length < 24) { SESSION_SECRET = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(SECRET_FILE, SESSION_SECRET, { mode: 0o600 }); }
+  if (SESSION_SECRET.length < 24) {
+    // dibuat sekali secara eksklusif, supaya beberapa proses yang menyala bersamaan memakai kunci yang sama
+    const fresh = crypto.randomBytes(32).toString('hex');
+    try { fs.writeFileSync(SECRET_FILE, fresh, { mode: 0o600, flag: 'wx' }); SESSION_SECRET = fresh; }
+    catch {
+      for (let i = 0; i < 100 && SESSION_SECRET.length < 24; i++) {
+        try { SESSION_SECRET = fs.readFileSync(SECRET_FILE, 'utf8').trim(); } catch { /* sedang ditulis */ }
+        if (SESSION_SECRET.length < 24) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+      }
+      if (SESSION_SECRET.length < 24) throw new Error('data/secret.key rusak. Hapus file itu lalu restart.');
+    }
+  }
 }
 const findUser = id => db.users.find(u => u.id === id);
 const publicUser = u => u && ({ id: u.id, name: u.name, email: u.email, paid: !!u.paid, admin: !!u.admin, createdAt: u.createdAt });
@@ -137,7 +158,10 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '200kb' }));
 // semua POST ke /api harus JSON (perlindungan dasar terhadap form lintas situs)
 app.use('/api', (req, res, next) => (req.method === 'POST' && !req.is('application/json') && req.path !== '/midtrans/notify') ? res.status(415).json({ error: 'Format tidak didukung.' }) : next());
-app.use((req, res, next) => { req.user = readSession(req); next(); });
+// halaman & data pribadi tidak boleh disimpan cache hosting/CDN (supaya halaman admin tidak tampil ke orang lain)
+const PRIVATE = /^\/(api\/|akun|admin|studio|masuk|lupa|reset)/;
+app.use((req, res, next) => { if (PRIVATE.test(req.path)) { res.setHeader('Cache-Control', 'private, no-store, max-age=0'); res.setHeader('Vary', 'Cookie'); } next(); });
+app.use((req, res, next) => { syncDb(); req.user = readSession(req); next(); });
 const needLogin = (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Silakan masuk dulu.' });
 const needPaid = (req, res, next) => req.user && (req.user.paid || req.user.admin) ? next() : res.status(402).json({ error: 'Akses studio belum aktif.' });
 const needAdmin = (req, res, next) => req.user && req.user.admin ? next() : res.status(403).json({ error: 'Khusus admin.' });
@@ -152,13 +176,14 @@ app.post('/api/register', async (req, res) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Email tidak valid.' });
   if (pw.length < 8) return res.status(400).json({ error: 'Kata sandi minimal 8 karakter.' });
   if (db.users.some(u => u.email === email)) return res.status(409).json({ error: 'Email ini sudah terdaftar. Silakan masuk.' });
-  const user = { id: crypto.randomUUID(), name, email, pass: hashPassword(pw), paid: false, admin: (!!CFG.adminEmail && email === CFG.adminEmail) || !db.users.some(x => x.admin), createdAt: new Date().toISOString() };
+  const user = { id: crypto.randomUUID(), name, email, pass: hashPassword(pw), paid: false, admin: CFG.adminEmail ? email === CFG.adminEmail : !db.users.some(x => x.admin), createdAt: new Date().toISOString() };
   db.users.push(user); await persist(); setSession(req, res, user.id); res.json({ user: publicUser(user) });
 });
-app.post('/api/login', (req, res) => {
+app.post('/api/login', async (req, res) => {
   if (limited('login:' + req.ip, 12, 9e5)) return res.status(429).json({ error: 'Terlalu banyak percobaan. Tunggu 15 menit.' });
   const email = String(req.body.email || '').trim().toLowerCase(), user = db.users.find(u => u.email === email);
   if (!user || !checkPassword(String(req.body.password || ''), user.pass)) return res.status(401).json({ error: 'Email atau kata sandi salah.' });
+  if (CFG.adminEmail && user.email === CFG.adminEmail && !user.admin) { user.admin = true; await persist(); }
   setSession(req, res, user.id); res.json({ user: publicUser(user) });
 });
 // lupa kata sandi: jawaban selalu sama, supaya orang lain tidak bisa mengecek email mana yang terdaftar
@@ -250,6 +275,7 @@ app.get('/api/admin/summary', needAdmin, (req, res) => {
     users: db.users.map(u => ({ ...publicUser(u), paidAt: u.paidAt || null })).reverse(),
     orders: db.orders.slice(-200).reverse().map(o => ({ ...o, email: findUser(o.userId)?.email || '' })),
     stats: { users: db.users.length, paid: paid.length, revenue: db.orders.filter(o => o.status === 'paid').reduce((s, o) => s + o.amount, 0), pending: db.orders.filter(o => o.status === 'pending').length },
+    me: req.user.id,
     settings: settings(),
     smtp: db.smtp ? { host: db.smtp.host, port: db.smtp.port, user: db.smtp.user, hasPass: !!db.smtp.pass, fromName: db.smtp.fromName, fromEmail: db.smtp.fromEmail } : null,
   });
@@ -259,6 +285,13 @@ app.post('/api/admin/access', needAdmin, async (req, res) => {
   u.paid = !!req.body.paid; if (u.paid && !u.paidAt) u.paidAt = new Date().toISOString(); u.manual = true; await persist(); res.json({ user: publicUser(u) });
 });
 
+// jadikan / cabut admin (tidak bisa untuk diri sendiri, dan minimal harus ada satu admin)
+app.post('/api/admin/role', needAdmin, async (req, res) => {
+  const u = findUser(String(req.body.userId || '')); if (!u) return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
+  if (u.id === req.user.id) return res.status(400).json({ error: 'Tidak bisa mengubah status admin akun sendiri.' });
+  if (CFG.adminEmail && u.email === CFG.adminEmail && !req.body.admin) return res.status(400).json({ error: 'Akun ini adalah ADMIN_EMAIL di pengaturan hosting.' });
+  u.admin = !!req.body.admin; await persist(); res.json({ user: publicUser(u) });
+});
 app.post('/api/admin/settings', needAdmin, async (req, res) => {
   const b = req.body || {}, price = Math.round(Number(b.price)), strike = Math.round(Number(b.priceStrike || 0));
   if (!(price >= 1000 && price <= 100000000)) return res.status(400).json({ error: 'Harga tidak valid (minimal Rp1.000).' });
