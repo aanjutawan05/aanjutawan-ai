@@ -15,7 +15,7 @@
     document.querySelectorAll('[data-auth]').forEach(el => { el.hidden = (el.dataset.auth === 'in') !== !!AJ.user; });
     if (AJ.user && $('#buyBtn')) { $('#buyBtn').href = AJ.user.paid ? '/studio' : '/akun'; if (AJ.user.paid) $('#buyBtn').textContent = 'Buka studio'; }
     const list = $('#contactList');
-    if (list) {
+    if (list && !list.dataset.ssr) {
       if (cfg.contactWa) { const li = document.createElement('li'), a = document.createElement('a'); a.href = waLink(cfg.contactWa); a.rel = 'noopener'; a.textContent = 'WhatsApp ' + cfg.contactWa; li.append(a); list.prepend(li); }
       if (cfg.contactEmail) { const li = document.createElement('li'), a = document.createElement('a'); a.href = 'mailto:' + cfg.contactEmail; a.textContent = cfg.contactEmail; li.append(a); list.prepend(li); }
     }

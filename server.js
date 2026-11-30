@@ -2,6 +2,7 @@
 // Menyajikan landing page, halaman akun, studio (khusus pengguna yang sudah bayar),
 // dan memproses pembayaran Midtrans. Naskah ditulis oleh penulis otomatis di browser.
 import express from 'express';
+import compression from 'compression';
 import nodemailer from 'nodemailer';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -175,6 +176,8 @@ function resetMail(user, link) {
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+// kompresi gzip/brotli untuk HTML, CSS, JS dan JSON (gambar & video dilewati otomatis)
+app.use(compression());
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -368,14 +371,101 @@ app.post('/api/admin/reset-link', needAdmin, async (req, res) => {
 
 // ---------- halaman ----------
 const page = f => (req, res) => res.sendFile(path.join(ROOT, 'public', f));
-app.get('/', page('index.html'));
 app.get('/masuk', page('masuk.html'));
 app.get('/akun', page('akun.html'));
 app.get('/lupa', page('lupa.html'));
-app.get('/panduan', page('panduan.html'));
 app.get('/reset', page('reset.html'));
-app.get('/syarat', page('syarat.html'));
-app.get('/privasi', page('privasi.html'));
+
+// ---------- halaman publik + data untuk mesin pencari & alat AI ----------
+// alamat kanonik selalu https (kecuali saat dicoba di komputer sendiri)
+const siteUrl = req => CFG.baseUrl || `${/^(localhost|127\.|\[::1\])/.test(req.get('host') || '') ? req.protocol : 'https'}://${req.get('host')}`;
+const PUBLIC_PAGES = [['/', 'index.html'], ['/panduan', 'panduan.html'], ['/syarat', 'syarat.html'], ['/privasi', 'privasi.html']];
+const waNumber = n => String(n || '').replace(/\D/g, '').replace(/^0/, '62');
+const fileCache = new Map();
+const readPublic = f => { const p = path.join(ROOT, 'public', f), m = fs.statSync(p).mtimeMs, c = fileCache.get(p); if (c && c.m === m) return c.t; const t = fs.readFileSync(p, 'utf8'); fileCache.set(p, { m, t }); return t; };
+const DESC = 'Pembuat video Reels otomatis di browser untuk kreator, UMKM dan pebisnis online di Indonesia. Satu ide jadi naskah, adegan, musik, teks, caption Instagram dan video MP4 1080×1920 siap upload. 108 gaya animasi, durasi 1 sampai 30 menit, bayar sekali.';
+function jsonLd(req) {
+  const st = settings(), base = siteUrl(req), org = { '@type': 'Organization', '@id': `${base}/#org`, name: CFG.appName, url: `${base}/`, logo: `${base}/assets/favicon.svg`, description: DESC, areaServed: 'ID' };
+  const cp = { '@type': 'ContactPoint', contactType: 'customer support', availableLanguage: ['id'] };
+  if (st.contactWa) { cp.telephone = '+' + waNumber(st.contactWa); cp.url = `https://wa.me/${waNumber(st.contactWa)}`; }
+  if (st.contactEmail) { cp.email = st.contactEmail; org.email = st.contactEmail; }
+  if (st.contactWa || st.contactEmail) org.contactPoint = cp;
+  return { '@context': 'https://schema.org', '@graph': [org,
+    { '@type': 'WebSite', '@id': `${base}/#website`, url: `${base}/`, name: CFG.appName, inLanguage: 'id-ID', publisher: { '@id': `${base}/#org` } },
+    { '@type': 'SoftwareApplication', name: CFG.appName, applicationCategory: 'MultimediaApplication', operatingSystem: 'Web browser (Chrome, Edge, Safari)', url: `${base}/`, image: `${base}/assets/og.jpg`, description: DESC, inLanguage: 'id-ID', publisher: { '@id': `${base}/#org` },
+      offers: { '@type': 'Offer', price: String(st.price), priceCurrency: 'IDR', availability: 'https://schema.org/InStock', url: `${base}/#harga`, description: 'Sekali bayar, akses studio selamanya' } }] };
+}
+function renderPublic(req, file, pathname) {
+  const base = siteUrl(req), url = base + pathname;
+  let html = readPublic(file).replace(/(<meta property="og:image" content=")\//g, `$1${base}/`);
+  let head = `<link rel="canonical" href="${escHtml(url)}">\n<meta property="og:url" content="${escHtml(url)}">\n<meta property="og:type" content="website">\n<meta property="og:site_name" content="${escHtml(CFG.appName)}">\n<link rel="alternate" type="text/markdown" href="/llms.txt">\n`;
+  if (pathname === '/') {
+    head += `<script type="application/ld+json">${JSON.stringify(jsonLd(req)).replace(/</g, '\\u003c')}</script>\n`;
+    // kontak langsung di HTML (bukan hanya lewat JavaScript) supaya terbaca mesin
+    const st = settings(), items = [];
+    if (st.contactEmail) items.push(`<li><a href="mailto:${escHtml(st.contactEmail)}">${escHtml(st.contactEmail)}</a></li>`);
+    if (st.contactWa) items.push(`<li><a href="https://wa.me/${waNumber(st.contactWa)}" rel="noopener">WhatsApp ${escHtml(st.contactWa)}</a></li>`, `<li><a href="tel:+${waNumber(st.contactWa)}">Telepon +${waNumber(st.contactWa)}</a></li>`);
+    html = html.replace('<ul id="contactList">', `<ul id="contactList" data-ssr="1">${items.join('')}`).replace('<div class="amount" id="price">Rp149.000</div>', `<div class="amount" id="price">Rp${Number(st.price).toLocaleString('id-ID')}</div>`);
+  }
+  return html.replace('</head>', head + '</head>');
+}
+function llmsTxt(req) {
+  const st = settings(), base = siteUrl(req), rp = n => 'Rp' + Number(n).toLocaleString('id-ID');
+  const contact = [st.contactWa && `- WhatsApp: ${st.contactWa} (https://wa.me/${waNumber(st.contactWa)})`, st.contactEmail && `- Email: ${st.contactEmail}`].filter(Boolean);
+  return `# ${CFG.appName}
+
+> ${DESC}
+
+${CFG.appName} adalah aplikasi web berbahasa Indonesia. Pengguna menulis satu ide atau menempel naskah sendiri, memilih gaya animasi dan durasi, lalu studio di browser menulis naskah, menyusun adegan, menambahkan musik, teks dan caption Instagram, dan merender video MP4 tanpa watermark. Tidak perlu memasang aplikasi.
+
+## Fitur
+- Naskah otomatis (penulis bawaan, AI di perangkat lewat WebGPU, atau Gemini dengan API key milik pengguna), 9 gaya bahasa
+- 108 gaya animasi dalam 16 kategori (stickman, cat air, ukiyo-e, papan kapur, wayang, manga, RPG piksel, voxel, dll.)
+- Durasi 1, 2, 3, 5, 10, 15, 20 dan 30 menit
+- Narasi satu narator atau dialog dua tokoh
+- Sinkron otomatis dengan file suara (ElevenLabs atau rekaman sendiri)
+- Video MP4 1080×1920 untuk Instagram Reels, TikTok dan YouTube Shorts, plus caption dan hashtag
+- Video dan naskah yang dibuat adalah milik pengguna
+
+## Harga
+- Akses penuh: ${rp(st.price)} sekali bayar, akses studio selamanya, termasuk semua pembaruan${st.priceStrike > st.price ? ` (harga normal ${rp(st.priceStrike)})` : ''}
+- Pembayaran: QRIS, GoPay, ShopeePay, virtual account bank dan kartu (diproses Midtrans)
+
+## Halaman
+- [Beranda](${base}/): fitur, contoh gaya, harga dan FAQ
+- [Panduan pemakaian](${base}/panduan): video tutorial dan langkah bergambar
+- [Daftar / beli akses](${base}/masuk?mode=daftar&next=/akun)
+- [Syarat layanan](${base}/syarat)
+- [Kebijakan privasi](${base}/privasi)
+${contact.length ? `\n## Kontak\n${contact.join('\n')}\n` : ''}`;
+}
+const LINK_HDR = '</llms.txt>; rel="alternate"; type="text/markdown", </sitemap.xml>; rel="sitemap"';
+for (const [p, f] of PUBLIC_PAGES) app.get(p, (req, res) => {
+  res.setHeader('Link', LINK_HDR); res.setHeader('Vary', 'Accept');
+  // alat AI bisa meminta versi Markdown yang lebih ringkas
+  if (/text\/markdown/i.test(req.get('accept') || '') && !/text\/html/i.test(req.get('accept') || '')) return res.type('text/markdown; charset=utf-8').send(llmsTxt(req));
+  res.type('html').send(renderPublic(req, f, p));
+});
+app.get('/llms.txt', (req, res) => res.type('text/markdown; charset=utf-8').set('Cache-Control', 'public, max-age=3600').send(llmsTxt(req)));
+app.get('/robots.txt', (req, res) => res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(
+`# ${CFG.appName}
+# Content-Signal: search = boleh tampil di hasil pencarian, ai-input = boleh dipakai alat AI untuk menjawab, ai-train = tidak untuk melatih model
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Allow: /
+Disallow: /api/
+Disallow: /akun
+Disallow: /admin
+Disallow: /studio
+Disallow: /reset
+Disallow: /lupa
+
+Sitemap: ${siteUrl(req)}/sitemap.xml
+`));
+app.get('/sitemap.xml', (req, res) => {
+  const base = siteUrl(req), urls = PUBLIC_PAGES.map(([p, f]) => `  <url><loc>${base}${p}</loc><lastmod>${new Date(fs.statSync(path.join(ROOT, 'public', f)).mtime).toISOString().slice(0, 10)}</lastmod></url>`);
+  res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
+});
 app.get('/admin', (req, res) => req.user?.admin ? res.sendFile(path.join(ROOT, 'app', 'admin.html')) : res.redirect('/masuk?next=/admin'));
 app.get('/studio', (req, res) => !req.user ? res.redirect('/masuk?next=/studio') : !(req.user.paid || req.user.admin) ? res.redirect('/akun') : res.sendFile(path.join(ROOT, 'app', 'studio.html')));
 app.use(express.static(path.join(ROOT, 'public'), { index: false, maxAge: '7d' }));

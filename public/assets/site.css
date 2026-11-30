@@ -41,7 +41,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.02em;line-height:1.1;margin
 .hero .trust{display:flex;gap:22px;flex-wrap:wrap;margin-top:30px;color:rgba(255,255,255,.7);font-size:14px}
 .hero .trust b{display:block;color:#fff;font:700 24px var(--display)}
 .phone{position:relative;max-width:330px;margin:0 auto;background:#0b0a0e;border-radius:44px;padding:12px;box-shadow:0 40px 80px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.08)}
-.phone video{width:100%;aspect-ratio:9/16;border-radius:32px;background:#000;object-fit:cover}
+.phone video{width:100%;height:auto;aspect-ratio:9/16;border-radius:32px;background:#000;object-fit:cover}
 .phone .tag{position:absolute;left:-18px;bottom:60px;background:#fff;color:var(--ink);border-radius:14px;padding:10px 14px;font-size:13px;font-weight:600;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}
 .phone .tag2{left:auto;right:-22px;bottom:auto;top:70px}
 @media (max-width:880px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.phone{max-width:280px}.phone .tag{left:-6px}.phone .tag2{right:-6px}}
