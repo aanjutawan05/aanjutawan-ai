@@ -77,13 +77,14 @@ section{padding-block:clamp(56px,7vw,96px)}
 .price-box{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border-radius:28px;overflow:hidden;border:1px solid var(--line);background:#fff;box-shadow:0 30px 60px -40px rgba(21,19,26,.4)}
 .price-box .l{padding:clamp(24px,4vw,44px);background:var(--night);color:#fff}
 .price-box .r{padding:clamp(24px,4vw,44px)}
-.price-box .amount{font:800 clamp(40px,5vw,56px)/1 var(--display);margin:18px 0 6px}
+.price-box{container-type:inline-size}
+.price-box .amount{font:800 clamp(30px,6.2cqi,56px)/1 var(--display);margin:18px 0 6px;overflow-wrap:anywhere}
 .price-box .strike{color:rgba(255,255,255,.55);text-decoration:line-through;font-size:18px}
 .price-box .note{color:rgba(255,255,255,.72);margin:0 0 26px}
 .ticks{list-style:none;padding:0;margin:0;display:grid;gap:12px}
 .ticks li{display:flex;gap:12px;align-items:flex-start}
 .ticks li::before{content:'';flex:none;width:22px;height:22px;margin-top:2px;border-radius:50%;background:rgba(31,138,85,.14) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12l4 4 8-8' fill='none' stroke='%231f8a55' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
-@media (max-width:760px){.price-box{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.price-box{grid-template-columns:minmax(0,1fr)}.price-box .amount{font-size:clamp(30px,12cqi,52px)}}
 /* faq */
 .faq details{border-bottom:1px solid var(--line);padding:18px 0}
 .faq summary{cursor:pointer;font:600 18px var(--display);list-style:none;display:flex;justify-content:space-between;gap:16px}

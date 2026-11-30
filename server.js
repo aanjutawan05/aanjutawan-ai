@@ -329,6 +329,7 @@ app.get('/', page('index.html'));
 app.get('/masuk', page('masuk.html'));
 app.get('/akun', page('akun.html'));
 app.get('/lupa', page('lupa.html'));
+app.get('/panduan', page('panduan.html'));
 app.get('/reset', page('reset.html'));
 app.get('/syarat', page('syarat.html'));
 app.get('/privasi', page('privasi.html'));

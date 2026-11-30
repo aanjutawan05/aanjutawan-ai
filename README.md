@@ -70,6 +70,10 @@ Segera setelah website online, buka `https://domainkamu/masuk?mode=daftar` dan d
 
 Setelah ada perubahan di GitHub: cPanel, klik **Update from Remote** di menu Git, lalu Restart aplikasi di Setup Node.js App. VPS, jalankan `git pull && npm install --omit=dev && pm2 restart aanjutawan-ai`.
 
+## Panduan untuk pelanggan
+
+Halaman `/panduan` berisi video tutorial (sekitar 1,5 menit) dan langkah bergambar: daftar, membuat video, menambah suara, mengedit naskah, unggah ke Instagram, penulis AI, dan tanya jawab. Link-nya ada di menu beranda, halaman akun, dan studio. File video dan gambarnya ada di `public/assets/panduan/`.
+
 ## Admin
 
 - Kalau `ADMIN_EMAIL` diisi, **hanya** akun dengan email itu yang menjadi admin. Kalau kosong, akun pertama yang mendaftar menjadi admin.
