@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · Aanjutawan Ai</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:22px 0}
+.stat{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px}
+.stat span{color:var(--muted);font-size:14px}.stat b{display:block;font:800 28px var(--display);margin-top:4px;white-space:nowrap}
+@media (max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tbl{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:18px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--muted);background:var(--soft)}
+td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 10px;cursor:pointer}
+.head{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:34px 0 12px}
+.head h2{font-size:22px}
+#q{max-width:280px}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="15" fill="#e6235a"/><path d="M21 16 L39 27 L21 38 Z" fill="#fff"/></svg><span>Aanjutawan <b>Ai</b> · Admin</span></a>
+  <ul><li><a href="/studio">Studio</a></li><li><a href="/akun">Akun</a></li></ul>
+</div></nav>
+<main class="page"><div class="wrap">
+  <h1 style="font-size:34px">Ringkasan</h1>
+  <div class="stats"><div class="stat"><span>Pengguna</span><b id="sUsers">0</b></div><div class="stat"><span>Akses aktif</span><b id="sPaid">0</b></div><div class="stat"><span>Pendapatan</span><b id="sRev">Rp0</b></div><div class="stat"><span>Naskah AI hari ini</span><b id="sToday">0</b></div></div>
+  <div class="head"><h2>Pengguna</h2><input id="q" placeholder="Cari email atau nama" aria-label="Cari pengguna"></div>
+  <div class="tbl"><table><thead><tr><th>Nama</th><th>Email</th><th>Daftar</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="users"></tbody></table></div>
+  <div class="head"><h2>Pesanan</h2></div>
+  <div class="tbl"><table><thead><tr><th>Nomor</th><th>Email</th><th>Jumlah</th><th>Status</th><th>Metode</th><th>Waktu</th></tr></thead><tbody id="orders"></tbody></table></div>
+  <p class="msg" id="msg"></p>
+</div></main>
+<script src="/assets/site.js"></script>
+<script>
+{
+  const $ = s => document.querySelector(s), d = s => s ? new Date(s).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const td = (t) => { const e = document.createElement('td'); e.textContent = t; return e; };
+  let data = null;
+  async function load() { const r = await fetch('/api/admin/summary'); if (!r.ok) { location.href = '/masuk?next=/admin'; return; } data = await r.json(); draw(); }
+  function draw() {
+    const s = data.stats; $('#sUsers').textContent = s.users; $('#sPaid').textContent = s.paid; $('#sRev').textContent = AJ.rupiah(s.revenue); $('#sToday').textContent = s.scriptsToday;
+    const q = $('#q').value.trim().toLowerCase(), tb = $('#users'); tb.textContent = '';
+    data.users.filter(u => !q || (u.email + ' ' + u.name).toLowerCase().includes(q)).forEach(u => {
+      const tr = document.createElement('tr'), act = document.createElement('td'), b = document.createElement('button');
+      b.textContent = u.paid ? 'Cabut akses' : 'Aktifkan akses'; b.onclick = async () => { if (!confirm2(b)) return; try { await AJ.post('/api/admin/access', { userId: u.id, paid: !u.paid }); await load(); } catch (e) { $('#msg').textContent = e.message; } };
+      if (!u.admin) act.append(b); tr.append(td(u.name), td(u.email), td(d(u.createdAt)), td(u.admin ? 'Admin' : u.paid ? 'Aktif' : 'Belum bayar'), act); tb.append(tr);
+    });
+    const ob = $('#orders'); ob.textContent = '';
+    data.orders.forEach(o => { const tr = document.createElement('tr'); tr.append(td(o.id), td(o.email), td(AJ.rupiah(o.amount)), td({ paid: 'Lunas', pending: 'Menunggu', failed: 'Gagal' }[o.status] || o.status), td(o.paymentType || ''), td(d(o.updatedAt || o.createdAt))); ob.append(tr); });
+  }
+  function confirm2(b) { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'Klik lagi untuk yakin'; setTimeout(() => { delete b.dataset.sure; draw(); }, 3000); return false; }
+  $('#q').oninput = () => data && draw();
+  load();
+}
+</script>
+</body>
+</html>

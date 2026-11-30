@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Masuk · Aanjutawan Ai</title>
+<meta name="theme-color" content="#121016">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="15" fill="#e6235a"/><path d="M21 16 L39 27 L21 38 Z" fill="#fff"/><path d="M42 8 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6z" fill="#ffb020"/></svg><span>Aanjutawan <b>Ai</b></span></a>
+  <ul><li><a href="/">Beranda</a></li><li><a href="/akun" data-auth="in" hidden>Akun</a></li><li><a href="/masuk" data-auth="out">Masuk</a></li></ul>
+</div></nav>
+<main class="page"><div class="wrap">
+  <div class="panel">
+    <div class="tabs" role="group" aria-label="Masuk atau daftar"><button type="button" id="tabIn" aria-pressed="true">Masuk</button><button type="button" id="tabUp" aria-pressed="false">Daftar</button></div>
+    <h1 id="ttl">Selamat datang kembali</h1>
+    <p class="sub" id="subttl">Masuk untuk membuka studio dan video kamu.</p>
+    <form id="form" novalidate>
+      <div id="nameBox" hidden><label for="name">Nama</label><input id="name" autocomplete="name" maxlength="60"></div>
+      <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
+      <label for="password">Kata sandi</label><input id="password" type="password" autocomplete="current-password" minlength="8" required>
+      <button class="btn btn-primary" style="width:100%;margin-top:20px" id="submit">Masuk</button>
+      <p class="msg" id="msg" role="status"></p>
+    </form>
+  </div>
+</div></main>
+<footer style="padding-block:28px"><div class="wrap"><div class="legal" style="border:0;margin:0;padding:0"><span>© <span id="year"></span> Aanjutawan Ai</span><span><a href="/syarat">Syarat layanan</a> · <a href="/privasi">Kebijakan privasi</a></span></div></div></footer>
+<script src="/assets/site.js"></script>
+<script>
+{
+  const q = new URLSearchParams(location.search), next = /^\/[a-z]*$/.test(q.get('next') || '') ? q.get('next') : '/akun';
+  let up = q.get('mode') === 'daftar';
+  const $ = s => document.querySelector(s);
+  function mode(v) { up = v; $('#tabIn').setAttribute('aria-pressed', String(!v)); $('#tabUp').setAttribute('aria-pressed', String(v)); $('#nameBox').hidden = !v; $('#ttl').textContent = v ? 'Buat akun baru' : 'Selamat datang kembali'; $('#subttl').textContent = v ? 'Daftar gratis, lalu aktifkan akses studio dengan sekali bayar.' : 'Masuk untuk membuka studio dan video kamu.'; $('#submit').textContent = v ? 'Daftar' : 'Masuk'; $('#password').autocomplete = v ? 'new-password' : 'current-password'; $('#msg').textContent = ''; }
+  $('#tabIn').onclick = () => mode(false); $('#tabUp').onclick = () => mode(true); mode(up);
+  $('#form').onsubmit = async e => {
+    e.preventDefault(); const m = $('#msg'); m.className = 'msg'; m.textContent = 'Memproses...'; $('#submit').disabled = true;
+    try { await AJ.post(up ? '/api/register' : '/api/login', { name: $('#name').value, email: $('#email').value, password: $('#password').value }); location.href = next; }
+    catch (err) { m.className = 'msg err'; m.textContent = err.message; $('#submit').disabled = false; }
+  };
+}
+</script>
+</body>
+</html>

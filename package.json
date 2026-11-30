@@ -1,0 +1,14 @@
+{
+  "name": "aanjutawan-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aanjutawan Ai - pembuat video Reels otomatis",
+  "type": "module",
+  "main": "server.js",
+  "engines": { "node": ">=18.17" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "express": "4.21.2"
+  }
+}

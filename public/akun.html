@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Akun · Aanjutawan Ai</title>
+<meta name="theme-color" content="#121016">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="15" fill="#e6235a"/><path d="M21 16 L39 27 L21 38 Z" fill="#fff"/><path d="M42 8 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6z" fill="#ffb020"/></svg><span>Aanjutawan <b>Ai</b></span></a>
+  <ul><li><a href="/">Beranda</a></li><li><a href="/akun" data-auth="in" hidden>Akun</a></li><li><a href="/masuk" data-auth="out">Masuk</a></li></ul>
+</div></nav>
+<main class="page"><div class="wrap">
+  <div class="panel wide">
+    <h1>Akun saya</h1>
+    <p class="sub" id="hello">Memuat...</p>
+    <div id="statusBox"></div>
+    <div id="buyBox" hidden>
+      <div class="price-box" style="margin-top:22px">
+        <div class="l"><span class="eyebrow">Akses penuh selamanya</span><div class="amount" id="price">Rp149.000</div><div class="strike" id="strike" hidden></div><p class="note">Sekali bayar lewat QRIS, e-wallet, transfer bank atau kartu.</p><button class="btn btn-primary" id="buy">Bayar sekarang</button><p class="msg" id="buyMsg" role="status" style="color:#fff"></p></div>
+        <div class="r"><ul class="ticks"><li>Penulis naskah AI</li><li>108 gaya animasi</li><li>Durasi sampai 30 menit</li><li>Narasi dan dialog dua tokoh</li><li>MP4 tanpa watermark</li></ul></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px"><a class="btn btn-primary" href="/studio" id="openStudio" hidden>Buka studio</a><a class="btn btn-ghost" href="/admin" id="adminLink" hidden>Panel admin</a><button class="btn btn-ghost" id="logout">Keluar</button></div>
+  </div>
+</div></main>
+<footer style="padding-block:28px"><div class="wrap"><div class="legal" style="border:0;margin:0;padding:0"><span>© <span id="year"></span> Aanjutawan Ai</span><span><a href="/syarat">Syarat layanan</a> · <a href="/privasi">Kebijakan privasi</a></span></div></div></footer>
+<script src="/assets/site.js"></script>
+<script>
+{
+  const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
+  function render(u) {
+    if (!u) { location.href = '/masuk?next=/akun'; return; }
+    $('#hello').textContent = `${u.name} · ${u.email}`;
+    const active = u.paid || u.admin;
+    $('#statusBox').innerHTML = ''; const pill = document.createElement('span'); pill.className = 'status-pill ' + (active ? 'on' : 'off'); pill.textContent = active ? 'Akses studio aktif' : 'Akses studio belum aktif'; $('#statusBox').append(pill);
+    $('#buyBox').hidden = active; $('#openStudio').hidden = !active; $('#adminLink').hidden = !u.admin;
+  }
+  AJ.ready.then(a => {
+    render(a.user);
+    const order = q.get('order') || q.get('order_id');
+    if (order && a.user && !a.user.paid) { const m = $('#buyMsg'); m.textContent = 'Memeriksa pembayaran...'; let n = 0; const check = async () => { try { const r = await AJ.post('/api/order-status', { order }); if (r.status === 'paid') { render(r.user); return; } if (r.status === 'failed') { m.textContent = 'Pembayaran gagal atau dibatalkan. Silakan coba lagi.'; return; } } catch (e) {} if (++n < 20) setTimeout(check, 3000); else m.textContent = 'Pembayaran belum terkonfirmasi. Halaman ini akan aktif otomatis setelah pembayaran diterima.'; }; check(); }
+  });
+  $('#buy').onclick = async () => {
+    const m = $('#buyMsg'); m.textContent = 'Menyiapkan pembayaran...'; $('#buy').disabled = true;
+    try { const r = await AJ.post('/api/checkout', {}); if (r.redirect) { location.href = r.redirect; return; } if (r.already) { location.reload(); return; } if (r.manual) { m.textContent = r.contactWa ? 'Pembayaran otomatis belum aktif. Hubungi admin di WhatsApp ' + r.contactWa + ' untuk aktivasi.' : 'Pembayaran otomatis belum aktif. Hubungi admin untuk aktivasi.'; if (r.contactWa) { const l = document.createElement('a'); l.className = 'btn btn-light'; l.style.marginTop = '12px'; l.href = AJ.waLink(r.contactWa); l.rel = 'noopener'; l.target = '_blank'; l.textContent = 'Chat admin di WhatsApp'; m.append(document.createElement('br'), l); } } }
+    catch (e) { m.textContent = e.message; } $('#buy').disabled = false;
+  };
+  $('#logout').onclick = async () => { try { await AJ.post('/api/logout'); } catch (e) {} location.href = '/'; };
+}
+</script>
+</body>
+</html>
