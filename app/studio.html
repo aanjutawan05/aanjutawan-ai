@@ -72,6 +72,9 @@ textarea{resize:vertical}
 .check input{width:20px;height:20px;accent-color:var(--accent)}
 button{font:inherit;font-weight:600;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 16px;cursor:pointer;min-height:44px}
 button:hover{border-color:var(--accent)}
+a.xl{display:inline-flex;align-items:center;gap:6px;font-weight:600;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 16px;min-height:44px;text-decoration:none}
+a.xl:hover{border-color:var(--accent)}
+a.xl svg{width:15px;height:15px}
 button.go{background:var(--accent);color:var(--on-accent);border-color:transparent;font-family:Sora,sans-serif;font-size:18px;padding:14px 26px}
 button:disabled{opacity:.5;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -185,7 +188,7 @@ button:disabled{opacity:.5;cursor:default}
       <h2>Naskah lengkap</h2>
       <p class="hint" id="fullHint">Siap ditempel ke ElevenLabs: satu kalimat per baris supaya jedanya pas. Untuk mengubah isi, edit di bagian Naskah dan adegan di bawah.</p>
       <textarea id="fullScript" rows="12" readonly></textarea>
-      <div class="row"><button class="go" id="copyFull">Salin naskah lengkap</button><span class="hint" id="fullCount"></span><span class="status" id="copyFullSt"></span></div>
+      <div class="row"><button class="go" id="copyFull">Salin naskah lengkap</button><a class="xl" href="https://elevenlabs.io/app/speech-synthesis/text-to-speech" target="_blank" rel="noopener">Buka ElevenLabs <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg></a><span class="hint" id="fullCount"></span><span class="status" id="copyFullSt"></span></div>
     </section>
 
     <section class="panel" id="scriptPanel">
@@ -199,7 +202,8 @@ button:disabled{opacity:.5;cursor:default}
 
     <section class="panel">
       <h2>Suara narasi <span class="badge" style="background:var(--bg)">opsional</span></h2>
-      <p class="hint">Tanpa suara, video berisi teks besar dan musik. Untuk narasi: salin naskah, buat suaranya di ElevenLabs atau rekam sendiri, lalu unggah MP3 di sini. Teks di video akan mengikuti suara.</p>
+      <p class="hint">Tanpa suara, video berisi teks besar dan musik. Untuk narasi: salin naskah, buat suaranya di <a href="https://elevenlabs.io/app/speech-synthesis/text-to-speech" target="_blank" rel="noopener">ElevenLabs</a> atau rekam sendiri, lalu unggah MP3 di sini. Teks di video akan mengikuti suara.</p>
+      <div class="row" style="margin-bottom:10px"><a class="xl" href="https://elevenlabs.io/app/speech-synthesis/text-to-speech" target="_blank" rel="noopener">Buat suara di ElevenLabs <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg></a><button type="button" id="copyFull2">Salin naskah</button><span class="status" id="copyFull2St"></span></div>
       <div class="row"><input type="file" id="voice" accept="audio/*,.mp3,.wav,.m4a"><button id="clearVoice" hidden>Hapus suara</button></div>
       <p class="status" id="voiceSt">Belum ada suara.</p>
       <div id="syncBox" class="field" hidden>
@@ -1886,6 +1890,7 @@ async function copy(text, st) {
 }
 $('#copyScript').onclick = () => copy(fullText(), $('#copyScriptSt'));
 $('#copyFull').onclick = () => copy(fullText(), $('#copyFullSt'));
+$('#copyFull2').onclick = () => copy(fullText(), $('#copyFull2St'));
 $('#copyCaption').onclick = () => copy($('#caption').value, $('#copyCapSt'));
 
 // voice upload

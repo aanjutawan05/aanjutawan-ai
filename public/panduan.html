@@ -19,6 +19,10 @@
 .player{position:relative;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 30px 80px -30px rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.12);aspect-ratio:16/9;max-width:1040px}
 .player video{width:100%;height:100%;display:block}
 .vnote{color:rgba(255,255,255,.6);font-size:14px;margin:12px 0 0}
+.player.tall{aspect-ratio:9/16;max-width:360px}
+.vswitch{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.vswitch button,.vswitch a{font:600 14px var(--text);color:#fff;background:transparent;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:8px 14px;cursor:pointer;text-decoration:none}
+.vswitch button[aria-pressed=true]{background:#fff;color:var(--night);border-color:#fff}
 .toc{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 0;padding:0;list-style:none}
 .toc a{display:inline-block;border:1px solid rgba(255,255,255,.2);color:#fff;text-decoration:none;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600}
 .toc a:hover{background:rgba(255,255,255,.1)}
@@ -60,9 +64,10 @@
 <header class="gh"><div class="wrap">
   <span class="eyebrow"><i></i>Panduan pemakaian</span>
   <h1>Cara membuat video Reels di Aanjutawan Ai</h1>
-  <p class="lead">Tonton videonya sekitar 1,5 menit, atau ikuti langkah bergambar di bawah. Tidak perlu keahlian editing: tulis ide, pilih gaya, klik Buat otomatis.</p>
-  <div class="player"><video controls playsinline preload="none" poster="/assets/panduan/poster.jpg" src="/assets/panduan/tutorial.mp4" aria-label="Video tutorial Aanjutawan Ai"></video></div>
-  <p class="vnote">Video tanpa suara, penjelasannya ada di teks pada video. Bagian menunggu proses dipercepat.</p>
+  <p class="lead">Tonton videonya (kurang dari 2 menit, dengan suara), atau ikuti langkah bergambar di bawah. Tidak perlu keahlian editing: tulis ide, pilih gaya, klik Buat otomatis.</p>
+  <div class="vswitch" role="group" aria-label="Pilih versi video"><button type="button" id="vWide" aria-pressed="true">Layar lebar (16:9)</button><button type="button" id="vTall" aria-pressed="false">Layar HP (9:16)</button><a id="vDl" href="/assets/panduan/tutorial.mp4" download>Unduh video</a></div>
+  <div class="player" id="player"><video id="tutVideo" controls playsinline preload="none" poster="/assets/panduan/poster.jpg" src="/assets/panduan/tutorial.mp4" aria-label="Video tutorial Aanjutawan Ai"></video></div>
+  <p class="vnote">Dengan narasi suara bahasa Indonesia. Bagian menunggu proses dipercepat.</p>
   <ul class="toc">
     <li><a href="#mulai">Mulai</a></li>
     <li><a href="#buat">Membuat video</a></li>
@@ -167,7 +172,7 @@
   <div class="step noimg">
     <div>
       <h3><b>10</b>Buat suaranya</h3>
-      <p><b>Pakai ElevenLabs</b> (elevenlabs.io): masuk, buka Text to Speech, tempel naskah, pilih suara berbahasa Indonesia, klik Generate, lalu unduh MP3-nya.</p>
+      <p><b>Pakai ElevenLabs:</b> klik tombol <span class="k">Buka ElevenLabs</span> di studio (atau <a href="https://elevenlabs.io/app/speech-synthesis/text-to-speech" target="_blank" rel="noopener">buka di sini</a>), masuk atau daftar gratis, tempel naskah di Text to Speech, pilih suara berbahasa Indonesia, klik Generate, lalu unduh MP3-nya.</p>
       <p><b>Atau rekam sendiri</b> dengan aplikasi perekam suara di HP. Bacakan satu kalimat, beri jeda sebentar, lalu lanjut ke kalimat berikutnya.</p>
     </div>
   </div>
@@ -248,6 +253,18 @@
 <footer style="padding-block:28px"><div class="wrap"><div class="legal" style="border:0;margin:0;padding:0"><span>© <span id="year"></span> Aanjutawan Ai</span><span><a href="/">Beranda</a> · <a href="/syarat">Syarat layanan</a> · <a href="/privasi">Kebijakan privasi</a></span></div></div></footer>
 <script src="/assets/site.js"></script>
 <script>
+{
+  const V = { wide: ['/assets/panduan/tutorial.mp4', '/assets/panduan/poster.jpg'], tall: ['/assets/panduan/tutorial-9x16.mp4', '/assets/panduan/poster-9x16.jpg'] };
+  const vid = document.getElementById('tutVideo'), box = document.getElementById('player');
+  function pick(k) {
+    if (vid.dataset.k === k) return; const playing = !vid.paused; vid.dataset.k = k;
+    vid.pause(); vid.poster = V[k][1]; vid.src = V[k][0]; box.classList.toggle('tall', k === 'tall');
+    document.getElementById('vWide').setAttribute('aria-pressed', String(k === 'wide')); document.getElementById('vTall').setAttribute('aria-pressed', String(k === 'tall'));
+    document.getElementById('vDl').href = V[k][0]; if (playing) vid.play().catch(() => {});
+  }
+  document.getElementById('vWide').onclick = () => pick('wide'); document.getElementById('vTall').onclick = () => pick('tall');
+  pick(matchMedia('(max-width: 760px), (orientation: portrait)').matches ? 'tall' : 'wide');
+}
 AJ.ready.then(a => {
   const c = a.config || {};
   if (c.contactWa) { const b = document.getElementById('helpBtn'); b.href = AJ.waLink(c.contactWa, 'Halo admin, saya butuh bantuan memakai Aanjutawan Ai.'); b.hidden = false; }

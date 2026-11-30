@@ -72,7 +72,7 @@ Setelah ada perubahan di GitHub: cPanel, klik **Update from Remote** di menu Git
 
 ## Panduan untuk pelanggan
 
-Halaman `/panduan` berisi video tutorial (sekitar 1,5 menit) dan langkah bergambar: daftar, membuat video, menambah suara, mengedit naskah, unggah ke Instagram, penulis AI, dan tanya jawab. Link-nya ada di menu beranda, halaman akun, dan studio. File video dan gambarnya ada di `public/assets/panduan/`.
+Halaman `/panduan` berisi video tutorial bernarasi bahasa Indonesia (versi layar lebar 16:9 dan versi HP 9:16, bisa diunduh untuk promosi di Reels) dan langkah bergambar: daftar, membuat video, menambah suara, mengedit naskah, unggah ke Instagram, penulis AI, dan tanya jawab. Link-nya ada di menu beranda, halaman akun, dan studio. File video dan gambarnya ada di `public/assets/panduan/`.
 
 ## Admin
 
@@ -115,6 +115,7 @@ Pembuatan video cepat (lebih cepat dari durasi video) memakai WebCodecs: Chrome,
 
 - `mp4-muxer` (public/vendor) - MIT, lihat `public/vendor/mp4-muxer.LICENSE`
 - `express`, `nodemailer` - MIT
+- Suara narasi video panduan dibuat dengan model suara open-source Piper `id_ID-news_tts` (sherpa-onnx)
 - `@mlc-ai/web-llm` (public/vendor/web-llm.js) - Apache 2.0, lihat `public/vendor/web-llm.LICENSE`
 - Model Qwen3 (diunduh pembeli dari Hugging Face) - Apache 2.0
 - Font Sora, Inter, Caveat, Permanent Marker, VT323, Playfair Display, Bebas Neue, Press Start 2P - SIL Open Font License, dimuat dari Google Fonts
