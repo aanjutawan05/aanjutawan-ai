@@ -57,7 +57,7 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
   <div class="head"><h2>Email lupa kata sandi</h2></div>
   <form id="smtpForm" class="setgrid" novalidate autocomplete="off">
     <p class="setact" style="color:var(--muted);font-size:14px;margin:0">Pakai akun email dari hosting (cPanel &gt; Email Accounts). Lihat datanya di "Connect Devices": server keluar (SMTP), port 465. Kalau kosong, pengguna yang lupa kata sandi diarahkan menghubungi WhatsApp admin, lalu admin membuat link reset dari tabel pengguna di bawah.</p>
-    <div><label for="mHost">Server SMTP</label><input id="mHost" placeholder="mail.domainkamu.com"></div>
+    <div><label for="mHost">Server SMTP</label><input id="mHost" placeholder="smtp.hostinger.com" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url"></div>
     <div><label for="mPort">Port</label><input id="mPort" type="number" value="465"></div>
     <div><label for="mUser">Username (alamat email)</label><input id="mUser" placeholder="noreply@domainkamu.com" autocomplete="off"></div>
     <div><label for="mPass">Kata sandi email</label><input id="mPass" type="password" autocomplete="new-password"></div>
