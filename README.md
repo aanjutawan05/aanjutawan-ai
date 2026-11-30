@@ -19,7 +19,10 @@ Website pembuat video Reels otomatis: landing page, akun, pembayaran sekali baya
 - Domain dengan **HTTPS** (SSL).
 - Akun **Midtrans** untuk pembayaran otomatis (opsional, bisa menyusul).
 
-Tidak ada API key yang dibutuhkan. Naskah dibuat oleh penulis otomatis yang berjalan di browser pengguna, jadi tidak ada biaya per naskah.
+Tidak ada API key yang dibutuhkan dan tidak ada biaya per naskah. Di studio, pembeli memilih penulis naskah:
+- **Otomatis**: penulis bawaan, langsung jalan di semua perangkat.
+- **AI di perangkat**: model AI gratis Qwen3 (lisensi Apache 2.0) yang berjalan di laptop/PC pembeli lewat WebGPU. Diunduh sekali dari Hugging Face (sekitar 1 GB untuk model Ringan atau 2,3 GB untuk Lebih pintar), lalu disimpan di browser. Butuh Chrome atau Edge terbaru di laptop/PC.
+- **AI Gemini**: pembeli memakai API key Gemini gratis milik mereka sendiri dari aistudio.google.com/apikey. Key disimpan di browser pembeli dan dipanggil langsung ke Google, tidak lewat server kamu.
 
 ## Pemasangan
 
@@ -93,6 +96,8 @@ Pembuatan video cepat (lebih cepat dari durasi video) memakai WebCodecs: Chrome,
 
 - `mp4-muxer` (public/vendor) - MIT, lihat `public/vendor/mp4-muxer.LICENSE`
 - `express` - MIT
+- `@mlc-ai/web-llm` (public/vendor/web-llm.js) - Apache 2.0, lihat `public/vendor/web-llm.LICENSE`
+- Model Qwen3 (diunduh pembeli dari Hugging Face) - Apache 2.0
 - Font Sora, Inter, Caveat, Permanent Marker, VT323, Playfair Display, Bebas Neue, Press Start 2P - SIL Open Font License, dimuat dari Google Fonts
 
 Halaman Syarat Layanan dan Kebijakan Privasi adalah draf umum. Sesuaikan dengan usahamu, dan sebaiknya diperiksa oleh ahli hukum sebelum mulai berjualan.

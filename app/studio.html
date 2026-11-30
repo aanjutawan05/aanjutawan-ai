@@ -45,7 +45,7 @@ h2{font-size:21px;font-weight:700}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:14px}
 .hint{color:var(--muted);font-size:14px;margin:0}
 label,.lab{font-weight:600;font-size:14px}
-textarea,input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+textarea,input[type=text],input[type=password],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
 textarea{resize:vertical}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -77,6 +77,9 @@ button:disabled{opacity:.5;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .status{font-size:14px;color:var(--muted);min-height:1.3em;margin:0}
 .status.err{color:var(--accent)}.status.ok{color:var(--ok)}
+.wbox{display:flex;flex-direction:column;gap:10px;margin-top:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}
+.wbox .row input{flex:1 1 220px;width:auto}
+.wbox select{width:auto;max-width:100%}
 .pipe{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .pipe li{font-size:13px;font-weight:600;text-align:center;padding:8px 4px;border-radius:10px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
 .pipe li.doing{border-color:var(--sun);color:var(--ink);background:color-mix(in srgb,var(--sun) 18%,var(--bg))}
@@ -140,6 +143,20 @@ button:disabled{opacity:.5;cursor:default}
       <div class="grid2">
         <div class="field"><label for="tone">Gaya bahasa</label><select id="tone"></select></div>
         <div class="field" id="heroField"><label for="hero">Tokoh utama</label><select id="hero"></select></div>
+      </div>
+      <div class="field"><span class="lab">Penulis naskah</span>
+        <div class="tabs" id="writerTabs" role="group" aria-label="Penulis naskah"><button type="button" class="tab" data-w="auto" aria-pressed="true">Otomatis</button><button type="button" class="tab" data-w="local" aria-pressed="false">AI di perangkat</button><button type="button" class="tab" data-w="gemini" aria-pressed="false">AI Gemini</button></div>
+        <div class="wbox" id="wLocal" hidden>
+          <p class="hint">AI gratis yang berjalan di laptop atau PC ini, tanpa API key. Unduh sekali, setelah itu langsung siap. Butuh Chrome atau Edge terbaru di laptop/PC; kebanyakan HP belum kuat.</p>
+          <div class="row"><select id="wModel" aria-label="Model AI"><option value="Qwen3-1.7B-q4f16_1-MLC">Ringan (unduhan sekitar 1 GB)</option><option value="Qwen3-4B-q4f16_1-MLC">Lebih pintar (unduhan sekitar 2,3 GB)</option></select><button type="button" id="wLoad">Aktifkan AI</button></div>
+          <div class="bar" id="wBar" hidden><i></i></div><p class="status" id="wLocalSt"></p>
+        </div>
+        <div class="wbox" id="wGemini" hidden>
+          <p class="hint">Pakai API key Gemini milikmu sendiri yang punya kuota gratis. Buat di aistudio.google.com/apikey lalu tempel di sini. Key hanya disimpan di browser ini dan dikirim langsung ke Google.</p>
+          <div class="row"><input type="password" id="gKey" placeholder="Tempel API key Gemini" autocomplete="off" aria-label="API key Gemini"><button type="button" id="gSave">Simpan dan cek</button></div>
+          <div class="row"><select id="gModel" aria-label="Model Gemini" hidden></select><button type="button" id="gForget" hidden>Hapus key</button></div>
+          <p class="status" id="gSt"></p>
+        </div>
       </div>
       <div class="field"><span class="lab">Model video</span>
         <div class="tabs" role="group" aria-label="Model video"><button type="button" class="tab" id="fmtNarasi" aria-pressed="true">Narasi (1 suara)</button><button type="button" class="tab" id="fmtDialog" aria-pressed="false">Dialog 2 tokoh</button></div></div>
@@ -1408,6 +1425,78 @@ function templateWrite(idea, tone, dur) {
 // ================= script writer =================
 let sample = null, blocked = false, ctl = null;
 let writeNote = '';
+// ================= free AI writers: on-device (WebLLM) and Gemini with the user's own key =================
+const WKEY = 'aanjutawanai.writer';
+let wMode = 'auto', localEngine = null, localModel = '', gemKey = '', gemModel = '', localLoading = false;
+try { const sv = JSON.parse(localStorage.getItem(WKEY) || '{}'); wMode = sv.mode || 'auto'; gemKey = sv.key || ''; gemModel = sv.model || ''; localModel = sv.local || ''; } catch (e) {}
+function saveW() { try { localStorage.setItem(WKEY, JSON.stringify({ mode: wMode, key: gemKey, model: gemModel, local: localModel })); } catch (e) {} }
+function extractJSON(text) { const a = text.indexOf('{'), b = text.lastIndexOf('}'); if (a < 0 || b < a) throw { code: 'bad_json' }; return JSON.parse(text.slice(a, b + 1)); }
+const LOCAL_WRITER = { partSec: 120, async json(prompt, opts = {}) {
+  if (!localEngine) throw { code: 'not_ready' };
+  let text = '';
+  try {
+    const chunks = await localEngine.chat.completions.create({ messages: [{ role: 'system', content: 'Kamu penulis naskah video berbahasa Indonesia. Balas hanya dengan JSON yang valid sesuai format yang diminta.' }, { role: 'user', content: prompt }], stream: true, temperature: 0.7, max_tokens: 2600, response_format: { type: 'json_object' }, extra_body: { enable_thinking: false } });
+    for await (const ch of chunks) { if (opts.signal && opts.signal.aborted) { try { localEngine.interruptGenerate(); } catch (e) {} throw { code: 'cancelled' }; } text += (ch.choices[0] && ch.choices[0].delta && ch.choices[0].delta.content) || ''; if (opts.onText) opts.onText({ text }); }
+  } catch (e) { if (e && e.code) throw e; writeNote = 'AI di perangkat gagal menulis (naskah mungkin terlalu panjang untuk model ini). Naskah dibuat penulis otomatis.'; throw { code: 'local_error' }; }
+  return extractJSON(text);
+} };
+const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta';
+const GEMINI_WRITER = { partSec: 300, async json(prompt, opts = {}) {
+  let r;
+  try { r = await fetch(`${GEMINI_API}/models/${encodeURIComponent(gemModel)}:streamGenerateContent?alt=sse`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gemKey }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.8 } }), signal: opts.signal }); }
+  catch (e) { if (e && e.name === 'AbortError') throw { code: 'cancelled' }; writeNote = 'Tidak bisa menghubungi Gemini. Naskah dibuat penulis otomatis.'; throw { code: 'network' }; }
+  if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) {} writeNote = r.status === 429 ? 'Kuota gratis Gemini sedang habis, coba lagi nanti. Naskah dibuat penulis otomatis.' : `Gemini menolak permintaan (${(m || r.status).toString().slice(0, 120)}). Naskah dibuat penulis otomatis.`; throw { code: r.status === 429 ? 'rate_limited' : 'server' }; }
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', text = '';
+  try {
+    for (;;) { const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let k;
+      while ((k = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, k).trim(); buf = buf.slice(k + 1); if (!line.startsWith('data:')) continue; try { const j = JSON.parse(line.slice(5)); ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).forEach(p => { if (p.text && !p.thought) text += p.text; }); } catch (e) {} }
+      if (opts.onText) opts.onText({ text }); }
+  } catch (e) { if (e && e.name === 'AbortError') throw { code: 'cancelled' }; throw e; }
+  return extractJSON(text);
+} };
+async function gemList(key) {
+  const r = await fetch(`${GEMINI_API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
+  if (!r.ok) throw new Error(r.status === 400 || r.status === 403 ? 'API key tidak valid atau belum aktif.' : `Gagal menghubungi Gemini (${r.status}).`);
+  const j = await r.json();
+  const ver = id => { const m = id.match(/gemini-(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : 0; };
+  return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/i.test(m.name) && !/embed|image|tts|audio|live|robotics|computer/i.test(m.name))
+    .map(m => ({ id: m.name.replace(/^models\//, ''), label: m.displayName || m.name.replace(/^models\//, '') }))
+    .sort((a, b) => { const sc = x => (/flash/.test(x.id) ? 2 : 0) + (/lite/.test(x.id) ? -1 : 0) + (/preview|exp/.test(x.id) ? -1.5 : 0) + ver(x.id) * .1; return sc(b) - sc(a); });
+}
+function applyWriter() {
+  sample = wMode === 'local' && localEngine ? LOCAL_WRITER : wMode === 'gemini' && gemKey && gemModel ? GEMINI_WRITER : null; blocked = false;
+  document.querySelectorAll('#writerTabs .tab').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.w === wMode)));
+  $('#wLocal').hidden = wMode !== 'local'; $('#wGemini').hidden = wMode !== 'gemini';
+}
+document.querySelectorAll('#writerTabs .tab').forEach(b => b.onclick = () => { wMode = b.dataset.w; saveW(); applyWriter(); });
+async function loadLocal(model, auto) {
+  const st = $('#wLocalSt');
+  let adapter = null; try { adapter = navigator.gpu ? await navigator.gpu.requestAdapter() : null; } catch (e) {}
+  if (!adapter) { st.className = 'status err'; st.textContent = 'Browser atau perangkat ini belum mendukung AI di perangkat (WebGPU). Pakai Chrome atau Edge terbaru di laptop/PC, atau pilih AI Gemini.'; return; }
+  if (localLoading) return; localLoading = true; $('#wLoad').disabled = true; $('#wBar').hidden = false; st.className = 'status'; st.textContent = auto ? 'Menyiapkan AI yang sudah diunduh...' : 'Mengunduh AI. Ini hanya sekali, biarkan tab ini terbuka...';
+  try {
+    const webllm = await import('/vendor/web-llm.js');
+    if (localEngine) { try { await localEngine.unload(); } catch (e) {} localEngine = null; }
+    localEngine = await webllm.CreateWebWorkerMLCEngine(new Worker('/vendor/webllm-worker.js', { type: 'module' }), model, { initProgressCallback: p => { $('#wBar i').style.width = Math.round((p.progress || 0) * 100) + '%'; st.textContent = `Menyiapkan AI: ${Math.round((p.progress || 0) * 100)}%`; } });
+    localModel = model; saveW(); st.className = 'status ok'; st.textContent = 'AI aktif di perangkat ini. Naskah berikutnya ditulis AI.';
+  } catch (e) { localEngine = null; st.className = 'status err'; st.textContent = 'Gagal mengaktifkan AI. Memori kartu grafis mungkin kurang atau unduhan terputus. Coba model Ringan, atau pilih AI Gemini.'; }
+  localLoading = false; $('#wLoad').disabled = false; $('#wBar').hidden = true; applyWriter();
+}
+$('#wLoad').onclick = () => loadLocal($('#wModel').value, false);
+function showGemini() { const has = !!gemKey; $('#gForget').hidden = !has; $('#gModel').hidden = !has || !$('#gModel').options.length; if (has) $('#gKey').placeholder = 'Key tersimpan di browser ini'; }
+async function refreshGemini(key, st) {
+  st.className = 'status'; st.textContent = 'Mengecek key...';
+  try { const list = await gemList(key); if (!list.length) throw new Error('Tidak ada model Gemini yang bisa dipakai di key ini.'); gemKey = key; const sel = $('#gModel'); sel.textContent = ''; list.forEach(m => sel.append(el('option', { value: m.id, textContent: m.label }))); if (!list.some(m => m.id === gemModel)) gemModel = list[0].id; sel.value = gemModel; saveW(); st.className = 'status ok'; st.textContent = 'Key valid. Naskah berikutnya ditulis AI Gemini.'; }
+  catch (e) { st.className = 'status err'; st.textContent = e.message || 'Gagal mengecek key.'; }
+  showGemini(); applyWriter();
+}
+$('#gSave').onclick = () => { const k = $('#gKey').value.trim(); if (!k) { $('#gSt').className = 'status err'; $('#gSt').textContent = 'Tempel API key dulu.'; return; } $('#gKey').value = ''; refreshGemini(k, $('#gSt')); };
+$('#gModel').onchange = () => { gemModel = $('#gModel').value; saveW(); };
+$('#gForget').onclick = () => { gemKey = ''; gemModel = ''; $('#gModel').textContent = ''; saveW(); $('#gKey').placeholder = 'Tempel API key Gemini'; $('#gSt').className = 'status'; $('#gSt').textContent = 'Key dihapus dari browser ini.'; showGemini(); applyWriter(); };
+$('#wModel').value = localModel || $('#wModel').value;
+applyWriter(); showGemini();
+if (gemKey) refreshGemini(gemKey, $('#gSt'));
+if (wMode === 'local' && localModel && navigator.gpu) import('/vendor/web-llm.js').then(w => w.hasModelInCache(localModel)).then(ok => { if (ok) loadLocal(localModel, true); }).catch(() => {});
 // akun di bilah atas
 fetch('/api/me').then(r => r.json()).then(j => { if (!j.user) { location.href = '/masuk?next=/studio'; return; } $('#who').textContent = j.user.name; $('#adminLink').hidden = !j.user.admin; }).catch(() => {});
 $('#logout').onclick = async () => { await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); location.href = '/'; };
@@ -1864,6 +1953,7 @@ function cleanTags(p, lines, base) {
 
 // the one button
 $('#go').onclick = async () => {
+  writeNote = '';
   const st = $('#status'), own = ownMode ? splitScript($('#own').value) : null, idea = ownMode ? $('#own').value.trim() : $('#idea').value.trim();
   if (ownMode && own.length < 2) { st.className = 'status err'; st.textContent = 'Tulis naskahnya dulu, minimal 2 kalimat.'; $('#own').focus(); return; }
   if (!idea) { st.className = 'status err'; st.textContent = 'Tulis idenya dulu, atau klik salah satu contoh ide.'; $('#idea').focus(); return; }
@@ -1893,7 +1983,7 @@ $('#go').onclick = async () => {
   project = Object.assign(np, { tone, dur, style, example: false, format: dlg ? 'dialog' : 'narasi', cast: dlg || null });
   voice = null; $('#syncBox').hidden = true; $('#voice').value = ''; $('#clearVoice').hidden = true; $('#voiceSt').className = 'status'; $('#voiceSt').textContent = 'Belum ada suara.';
   save(); setStep('naskah', 'done'); retime(); setStep('adegan', 'done'); renderEditor(); setStep('caption', 'done'); seekScene(0); busy(false); $('#render').textContent = 'Buat video'; $('#saveBtn').hidden = true;
-  st.className = 'status ok'; st.textContent = `Naskah siap: ${project.scenes.length} kalimat, video ${fmt(timing.dur)}${project.writer === "otomatis-lanjutan" ? ', ditulis otomatis' : project.writer === 'sendiri' ? ', dari naskahmu' : ', ditulis otomatis'}${dlg ? ', model dialog' : ''}.` + (project.writer === 'template' && dur > 300 ? ' Untuk video panjang, cek naskahnya dan ubah kalimat yang terasa mirip.' + (writeNote ? ' ' + writeNote : '') : '') + (timing.dur > 300 ? ` Video ${fmt(timing.dur)} butuh waktu cukup lama untuk dibuat, biarkan tab ini terbuka.` : '');
+  st.className = 'status ok'; st.textContent = `Naskah siap: ${project.scenes.length} kalimat, video ${fmt(timing.dur)}${project.writer === 'claude' ? (wMode === 'gemini' ? ', ditulis AI Gemini' : ', ditulis AI di perangkat') : project.writer === 'sendiri' ? ', dari naskahmu' : ', ditulis otomatis'}${dlg ? ', model dialog' : ''}.` + (project.writer === 'template' && dur > 300 ? ' Untuk video panjang, cek naskahnya dan ubah kalimat yang terasa mirip.' : '') + (writeNote ? ' ' + writeNote : '') + (timing.dur > 300 ? ` Video ${fmt(timing.dur)} butuh waktu cukup lama untuk dibuat, biarkan tab ini terbuka.` : '');
   if ($('#auto').checked) { document.querySelector('.side').scrollIntoView({ behavior: 'smooth', block: 'start' }); startRender(); }
   else { st.textContent += ' Cek naskahnya, lalu klik Buat video.'; $('#scriptPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 };
@@ -1967,8 +2057,9 @@ Balas hanya JSON: {"scenes":[${SCENE_JSON(dlg)}]}`;
 }
 async function autoWrite(idea, tone, dur, hero, dlg, st) {
   const opts = label => ({ signal: ctl.signal, cache: false, onText: ({ text }) => { st.textContent = `${label}... ${text.length} karakter`; } });
-  if (dur <= 300) { const p = await sample.json(prompt(idea, tone, dur, hero, dlg), opts('AI sedang menulis naskah')); const np = cleanAI(p || {}, dlg); return np.scenes.length >= 3 ? np : null; }
-  const parts = Math.ceil(dur / 300), per = dur / parts;
+  const PS = (sample && sample.partSec) || 300;
+  if (dur <= PS) { const p = await sample.json(prompt(idea, tone, dur, hero, dlg), opts('AI sedang menulis naskah')); const np = cleanAI(p || {}, dlg); return np.scenes.length >= 3 ? np : null; }
+  const parts = Math.ceil(dur / PS), per = dur / parts;
   const ol = await sample.json(outlinePrompt(idea, tone, dur, parts, hero, dlg), opts('AI menyusun kerangka cerita')) || {};
   const outline = (Array.isArray(ol.parts) ? ol.parts : []).map(x => String((x && (x.ringkasan || x.isi || x.judul)) || x)).slice(0, parts); while (outline.length < parts) outline.push('lanjutan cerita yang berkembang');
   let scenes = [];
