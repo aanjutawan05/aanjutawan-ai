@@ -202,9 +202,23 @@ button:disabled{opacity:.5;cursor:default}
 
     <section class="panel">
       <h2>Suara narasi <span class="badge" style="background:var(--bg)">opsional</span></h2>
-      <p class="hint">Tanpa suara, video berisi teks besar dan musik. Untuk narasi: salin naskah, buat suaranya di <a href="https://elevenlabs.io/app/speech-synthesis/text-to-speech" target="_blank" rel="noopener">ElevenLabs</a> atau rekam sendiri, lalu unggah MP3 di sini. Teks di video akan mengikuti suara.</p>
-      <div class="row" style="margin-bottom:10px"><a class="xl" href="https://elevenlabs.io/app/speech-synthesis/text-to-speech" target="_blank" rel="noopener">Buat suara di ElevenLabs <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg></a><button type="button" id="copyFull2">Salin naskah</button><span class="status" id="copyFull2St"></span></div>
-      <div class="row"><input type="file" id="voice" accept="audio/*,.mp3,.wav,.m4a"><button id="clearVoice" hidden>Hapus suara</button></div>
+      <p class="hint">Tanpa suara, video berisi teks besar dan musik. Dengan suara, teks di video otomatis mengikuti ucapan.</p>
+      <div class="tabs" id="voiceTabs" role="group" aria-label="Cara membuat suara"><button type="button" class="tab" data-v="auto" aria-pressed="true">Otomatis (AI)</button><button type="button" class="tab" data-v="manual" aria-pressed="false">Unggah sendiri</button></div>
+      <div class="wbox" id="vAuto">
+        <p class="hint">Suara AI Gemini yang hangat dan ekspresif. Nada dan emosinya otomatis mengikuti gaya bahasa dan isi tiap kalimat. Pakai API key Gemini gratis milikmu (sama dengan penulis naskah AI Gemini).</p>
+        <div class="row" id="ttsKeyRow" hidden><input type="password" id="ttsKey" placeholder="Tempel API key Gemini" autocomplete="off" aria-label="API key Gemini"><button type="button" id="ttsKeySave">Simpan</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="xl">Buat key gratis <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg></a></div>
+        <div class="row" id="ttsVoiceRow"><label class="lab" for="ttsVoice" style="margin:0">Suara</label><select id="ttsVoice" aria-label="Pilihan suara"></select></div>
+        <div class="row" id="ttsCastRow" hidden><label class="lab" id="ttsNameA" for="ttsVoiceA" style="margin:0">Tokoh 1</label><select id="ttsVoiceA"></select><label class="lab" id="ttsNameB" for="ttsVoiceB" style="margin:0">Tokoh 2</label><select id="ttsVoiceB"></select></div>
+        <div class="row"><button class="go" id="ttsGo" type="button">Buat suara otomatis</button><button type="button" id="ttsTry">Dengar contoh</button><button type="button" id="ttsStop" hidden>Berhenti</button></div>
+        <div class="bar" id="ttsBar" hidden><i></i></div>
+        <p class="status" id="ttsSt"></p>
+      </div>
+      <div class="wbox" id="vManual" hidden>
+        <p class="hint">Salin naskah, buat suaranya di ElevenLabs atau Google AI Studio (atau rekam sendiri), lalu unggah file MP3/WAV di sini.</p>
+        <div class="row"><a class="xl" href="https://elevenlabs.io/app/speech-synthesis/text-to-speech" target="_blank" rel="noopener">Buka ElevenLabs <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg></a><a class="xl" href="https://aistudio.google.com/generate-speech" target="_blank" rel="noopener">Buka Google AI Studio <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg></a><button type="button" id="copyFull2">Salin naskah</button><span class="status" id="copyFull2St"></span></div>
+        <div class="row"><input type="file" id="voice" accept="audio/*,.mp3,.wav,.m4a"></div>
+      </div>
+      <div class="row"><button id="clearVoice" hidden>Hapus suara</button><button type="button" id="dlVoice" hidden>Unduh suara (WAV)</button></div>
       <p class="status" id="voiceSt">Belum ada suara.</p>
       <div id="syncBox" class="field" hidden>
         <p class="hint">Masih ada yang meleset? Klik Sinkron dengan ketukan, dengarkan suaranya, lalu ketuk Kalimat berikutnya (atau tombol spasi) tepat saat kalimat baru mulai diucapkan.</p>
@@ -1863,6 +1877,7 @@ const durVal = () => +(document.querySelector('input[name=dur]:checked') || { va
 document.querySelectorAll('input[name=dur]').forEach(r => r.onchange = () => { if (!project.writer) return; });
 
 function renderEditor() {
+  if (typeof ttsUi === 'function') try { ttsUi(); } catch (e) {}
   $('#exampleBadge').hidden = !project.example; $('#title').value = project.title || ''; $('#caption').value = project.caption || '';
   const box = $('#scenes'); box.textContent = '';
   project.scenes.forEach((sc, i) => {
@@ -1894,13 +1909,122 @@ $('#copyFull2').onclick = () => copy(fullText(), $('#copyFull2St'));
 $('#copyCaption').onclick = () => copy($('#caption').value, $('#copyCapSt'));
 
 // voice upload
-$('#voice').onchange = async e => {
+$('#voice').onchange = async e => { $('#dlVoice').hidden = true;
   const f = e.target.files[0], st = $('#voiceSt'); if (!f) return; st.className = 'status'; st.textContent = 'Membaca suara...';
   try { const ac = new (window.AudioContext || window.webkitAudioContext)(); const b = await ac.decodeAudioData(await f.arrayBuffer()); ac.close && ac.close(); voice = { buffer: b, name: f.name }; retime(); renderEditor(); seekScene(0);
     st.className = timing.mode === 'jeda' ? 'status ok' : 'status'; st.textContent = `Suara ${fmt(b.duration)} terbaca. ` + (timing.mode === 'jeda' ? 'Setiap kalimat sudah dicocokkan dengan jeda di rekaman. Klik Buat video.' : 'Jeda antar kalimat di rekaman kurang jelas, jadi pencocokannya kasar. Pakai Sinkron dengan ketukan di bawah supaya pas.'); $('#clearVoice').hidden = false; $('#syncBox').hidden = false; $('#tapAuto').hidden = true; }
   catch (err) { voice = null; st.className = 'status err'; st.textContent = 'File suara tidak bisa dibaca. Pakai MP3 atau WAV.'; }
 };
-$('#clearVoice').onclick = () => { voice = null; $('#syncBox').hidden = true; $('#voice').value = ''; $('#clearVoice').hidden = true; $('#voiceSt').className = 'status'; $('#voiceSt').textContent = 'Belum ada suara.'; retime(); renderEditor(); redraw(); };
+$('#clearVoice').onclick = () => { voice = null; $('#syncBox').hidden = true; $('#voice').value = ''; $('#clearVoice').hidden = true; $('#dlVoice').hidden = true; $('#voiceSt').className = 'status'; $('#voiceSt').textContent = 'Belum ada suara.'; retime(); renderEditor(); redraw(); };
+// ================= suara otomatis (Gemini TTS) =================
+// Suara ekspresif: arahan nada dibuat dari gaya bahasa + emosi tiap kalimat. Naskah dibacakan per kelompok kalimat.
+const TTS_VOICES = [['Sulafat', 'Hangat', 'w'], ['Achird', 'Ramah', 'p'], ['Vindemiatrix', 'Lembut', 'w'], ['Umbriel', 'Santai', 'p'], ['Leda', 'Muda dan ceria', 'w'], ['Puck', 'Bersemangat', 'p'], ['Gacrux', 'Dewasa', 'w'], ['Charon', 'Tenang dan jelas', 'p'], ['Aoede', 'Ringan', 'w'], ['Algieba', 'Halus', 'p'], ['Algenib', 'Berat', 'p'], ['Despina', 'Halus', 'w']];
+const ROLE_VOICE = { pria: 'Achird', wanita: 'Sulafat', hijab: 'Vindemiatrix', anak: 'Leda', kakek: 'Algenib', nenek: 'Gacrux' };
+const TONE_STYLE = { gosip: 'seperti ngobrol santai sambil bergosip dengan sahabat dekat, akrab dan sedikit heboh', motivasi: 'membangkitkan semangat tapi tetap hangat dan tulus', haru: 'lembut, pelan, dan menyentuh hati', edukasi: 'jelas dan ramah, seperti guru yang asyik', lucu: 'santai dan jenaka, ada senyum di suaranya', cerita: 'seperti mendongeng, mengalir dan hangat', religi: 'teduh, lembut, dan menenangkan', bisnis: 'meyakinkan, ramah, dan profesional', parenting: 'hangat dan penuh kasih, seperti orang tua yang bercerita', dunia: 'seperti narator cerita misteri yang santai dan memikat' };
+const MOOD_STYLE = { tenang: 'tenang', senang: 'ceria dan tersenyum', sedih: 'pelan dan sedih', semangat: 'bersemangat', kaget: 'terkejut', bingung: 'penasaran dan bertanya-tanya' };
+let ttsAbort = null, ttsModelId = '';
+try { const sv = JSON.parse(localStorage.getItem('aanjutawanai.tts') || '{}'); if (sv.v) setTimeout(() => { $('#ttsVoice').value = sv.v; }); } catch (e) {}
+TTS_VOICES.forEach(([id, d, g]) => ['#ttsVoice', '#ttsVoiceA', '#ttsVoiceB'].forEach(sel => $(sel).append(el('option', { value: id, textContent: `${d} (${g === 'w' ? 'wanita' : 'pria'})` }))));
+function ttsUi() {
+  $('#ttsKeyRow').hidden = !!gemKey; const cs = castOf(); $('#ttsVoiceRow').hidden = !!cs; $('#ttsCastRow').hidden = !cs;
+  if (cs) { $('#ttsNameA').textContent = cs[0].name || 'Tokoh 1'; $('#ttsNameB').textContent = cs[1].name || 'Tokoh 2'; const a = ROLE_VOICE[cs[0].role] || 'Sulafat'; let b = ROLE_VOICE[cs[1].role] || 'Achird'; if (b === a) b = a === 'Achird' ? 'Puck' : 'Leda'; if (!$('#ttsVoiceA').dataset.set) $('#ttsVoiceA').value = a; if (!$('#ttsVoiceB').dataset.set) $('#ttsVoiceB').value = b; }
+  else if (!$('#ttsVoice').dataset.set) $('#ttsVoice').value = ROLE_VOICE[project.hero] && project.hero !== 'auto' ? ROLE_VOICE[project.hero] : 'Sulafat';
+}
+['#ttsVoice', '#ttsVoiceA', '#ttsVoiceB'].forEach(sel => $(sel).addEventListener('change', e => { e.target.dataset.set = '1'; try { localStorage.setItem('aanjutawanai.tts', JSON.stringify({ v: $('#ttsVoice').value })); } catch (x) {} }));
+document.querySelectorAll('#voiceTabs .tab').forEach(b => b.onclick = () => { document.querySelectorAll('#voiceTabs .tab').forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('#vAuto').hidden = b.dataset.v !== 'auto'; $('#vManual').hidden = b.dataset.v !== 'manual'; ttsUi(); });
+$('#ttsKeySave').onclick = async () => {
+  const k = $('#ttsKey').value.trim(), st = $('#ttsSt'); if (!k) return; st.className = 'status'; st.textContent = 'Mengecek key...';
+  const old = gemKey; gemKey = k; ttsModelId = '';
+  try { await ttsModel(); $('#ttsKey').value = ''; saveW(); showGemini(); st.className = 'status ok'; st.textContent = 'Key tersimpan di browser ini. Klik Dengar contoh atau Buat suara otomatis.'; }
+  catch (e) { gemKey = old; ttsModelId = ''; st.className = 'status err'; st.textContent = e.message; }
+  ttsUi();
+};
+async function ttsModel() {
+  if (ttsModelId) return ttsModelId;
+  const r = await fetch(`${GEMINI_API}/models?pageSize=200`, { headers: { 'x-goog-api-key': gemKey } });
+  if (!r.ok) throw new Error(r.status === 400 || r.status === 403 ? 'API key Gemini tidak valid atau belum aktif.' : `Gagal menghubungi Gemini (${r.status}).`);
+  const list = ((await r.json()).models || []).filter(m => /tts/i.test(m.name) && (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''));
+  if (!list.length) throw new Error('Key ini belum bisa memakai model suara Gemini. Pakai tab "Unggah sendiri".');
+  list.sort((a, b) => (/flash/.test(b) ? 2 : 0) - (/flash/.test(a) ? 2 : 0) || (/preview/.test(a) ? 1 : 0) - (/preview/.test(b) ? 1 : 0) || b.localeCompare(a));
+  return (ttsModelId = list[0]);
+}
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+async function ttsCall(text, speech, signal, onWait) {
+  const model = await ttsModel();
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(`${GEMINI_API}/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gemKey }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: speech } }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) { const part = (((j.candidates || [])[0] || {}).content || {}).parts || []; const a = part.find(x => x.inlineData && x.inlineData.data); if (!a) { if (attempt < 2) continue; throw new Error('Gemini tidak mengembalikan suara untuk sebagian naskah. Coba lagi.'); } return a.inlineData; }
+    const msg = (j.error && j.error.message) || '';
+    if (r.status === 429 || r.status === 503 || r.status === 500) {
+      if (/per ?day|PerDay|daily/i.test(JSON.stringify(j))) throw new Error('Kuota suara Gemini harian untuk key ini sudah habis. Coba lagi besok, pakai key lain, atau pakai tab "Unggah sendiri".');
+      if (attempt >= 5) throw new Error('Gemini sedang sibuk atau kuota per menit habis. Coba lagi beberapa menit lagi.');
+      const ri = (((j.error || {}).details || []).find(d => d.retryDelay) || {}).retryDelay, wait = Math.min(90, ri ? parseFloat(ri) + 1 : 8 * (attempt + 1));
+      onWait && onWait(wait); await sleepMs(wait * 1000); continue;
+    }
+    if (r.status === 400 && /api key/i.test(msg)) throw new Error('API key Gemini tidak valid.');
+    throw new Error('Gagal membuat suara: ' + (msg || r.status).toString().slice(0, 160));
+  }
+}
+function pcmToFloat(inline) { const rate = +((inline.mimeType || '').match(/rate=(\d+)/) || [, 24000])[1], bin = atob(inline.data), n = bin.length >> 1, f = new Float32Array(n); for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; f[i] = v / 32768; } return { rate, f }; }
+function trimSilence(f, rate) { let a = 0, b = f.length; const thr = .012, keep = Math.round(rate * .08); while (a < b && Math.abs(f[a]) < thr) a++; while (b > a && Math.abs(f[b - 1]) < thr) b--; return f.subarray(Math.max(0, a - keep), Math.min(f.length, b + keep)); }
+function ttsGroups() {
+  const cs = castOf(), out = []; let cur = null;
+  project.scenes.forEach((sc, k) => { const t = sc.text.trim(); if (!t) return; const len = cur ? cur.items.reduce((a, x) => a + x.t.length, 0) : 0;
+    if (!cur || cur.items.length >= 6 || len + t.length > 600) { cur = { mood: sc.mood, items: [] }; out.push(cur); }
+    cur.items.push({ k, t, sp: sc.sp ? 1 : 0, mood: sc.mood }); });
+  return out;
+}
+function ttsPrompt(g) {
+  const cs = castOf(), tone = TONE_STYLE[project.tone] || TONE_STYLE.cerita, moods = g.items.map(x => MOOD_STYLE[x.mood] || 'hangat').filter((m, i, a) => m !== a[i - 1]).join(', lalu ');
+  if (cs) return `Bacakan percakapan berbahasa Indonesia ini dengan suara yang hangat, ekspresif, dan natural, ${tone}. Emosi berganti mengikuti isi kalimat (${moods}). Beri jeda singkat di antara giliran bicara.\n\n` + g.items.map(x => `${cs[x.sp].name || 'Tokoh ' + (x.sp + 1)}: ${x.t}`).join('\n');
+  return `Bacakan dalam bahasa Indonesia dengan suara yang hangat, ekspresif, dan natural, ${tone}. Nuansa bagian ini ${moods}. Beri jeda singkat di setiap akhir kalimat. Bacakan teks berikut persis apa adanya:\n\n` + g.items.map(x => x.t).join('\n');
+}
+function ttsSpeech() {
+  const cs = castOf();
+  if (!cs) return { voiceConfig: { prebuiltVoiceConfig: { voiceName: $('#ttsVoice').value } } };
+  return { multiSpeakerVoiceConfig: { speakerVoiceConfigs: [0, 1].map(k => ({ speaker: cs[k].name || 'Tokoh ' + (k + 1), voiceConfig: { prebuiltVoiceConfig: { voiceName: $(k ? '#ttsVoiceB' : '#ttsVoiceA').value } } })) } };
+}
+function ttsBusy(on) { $('#ttsGo').disabled = on; $('#ttsTry').disabled = on; $('#ttsStop').hidden = !on; $('#ttsBar').hidden = !on; }
+async function ttsNeedKey(st) { if (gemKey) return true; $('#ttsKeyRow').hidden = false; st.className = 'status err'; st.textContent = 'Tempel API key Gemini dulu (gratis, buat di aistudio.google.com/apikey).'; return false; }
+$('#ttsTry').onclick = async () => {
+  const st = $('#ttsSt'); if (!(await ttsNeedKey(st))) return; ttsAbort = new AbortController(); ttsBusy(true); st.className = 'status'; st.textContent = 'Membuat contoh suara...';
+  try { const g = ttsGroups()[0] || { mood: 'tenang', items: [{ t: 'Halo! Ini contoh suara narasi untuk videomu.', sp: 0, mood: 'senang' }] }; g.items = g.items.slice(0, 2);
+    const a = pcmToFloat(await ttsCall(ttsPrompt(g), ttsSpeech(), ttsAbort.signal, w => { st.textContent = `Gemini sedang sibuk, mencoba lagi dalam ${Math.round(w)} detik...`; }));
+    const ac = new (window.AudioContext || window.webkitAudioContext)(), b = ac.createBuffer(1, a.f.length, a.rate); b.copyToChannel(a.f, 0); const src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.start(); src.onended = () => ac.close();
+    st.className = 'status ok'; st.textContent = 'Memutar contoh. Suka? Klik Buat suara otomatis.'; }
+  catch (e) { if (e.name !== 'AbortError') { st.className = 'status err'; st.textContent = e.message; } else st.textContent = ''; }
+  ttsBusy(false);
+};
+$('#ttsStop').onclick = () => { if (ttsAbort) ttsAbort.abort(); };
+$('#ttsGo').onclick = async () => {
+  const st = $('#ttsSt'); if (!(await ttsNeedKey(st))) return; stopPlay && stopPlay();
+  const groups = ttsGroups(); if (!groups.length) { st.className = 'status err'; st.textContent = 'Naskah masih kosong.'; return; }
+  ttsAbort = new AbortController(); ttsBusy(true); st.className = 'status';
+  const parts = []; let rate = 24000;
+  try {
+    for (let g = 0; g < groups.length; g++) {
+      st.textContent = `Membuat suara ${g + 1} dari ${groups.length}...` + (groups.length > 25 ? ' Naskah panjang butuh beberapa menit; kuota gratis Gemini terbatas per hari.' : '');
+      $('#ttsBar i').style.width = (100 * g / groups.length).toFixed(1) + '%';
+      const a = pcmToFloat(await ttsCall(ttsPrompt(groups[g]), ttsSpeech(), ttsAbort.signal, w => { st.textContent = `Kuota per menit Gemini penuh, lanjut otomatis dalam ${Math.round(w)} detik... (${g + 1}/${groups.length})`; }));
+      rate = a.rate; parts.push(trimSilence(a.f, a.rate));
+    }
+    const gap = Math.round(rate * .45), lead = Math.round(rate * .25), total = lead + parts.reduce((s, f) => s + f.length + gap, 0);
+    const ac = new (window.AudioContext || window.webkitAudioContext)(), buf = ac.createBuffer(1, total, rate), d = buf.getChannelData(0); let o = lead;
+    parts.forEach(f => { d.set(f, o); o += f.length + gap; }); ac.close && ac.close();
+    voice = { buffer: buf, name: 'Suara AI Gemini', gen: true }; retime(); renderEditor(); redraw();
+    $('#ttsBar i').style.width = '100%'; $('#clearVoice').hidden = false; $('#dlVoice').hidden = false; $('#syncBox').hidden = false; $('#tapAuto').hidden = true;
+    $('#voiceSt').className = 'status ok'; $('#voiceSt').textContent = `Suara AI ${fmt(buf.duration)} siap dan sudah dicocokkan dengan teks. Klik Buat video.`;
+    st.className = 'status ok'; st.textContent = 'Selesai. Putar pratinjau untuk mendengarkan.';
+  } catch (e) { if (e.name === 'AbortError') { st.className = 'status'; st.textContent = 'Dihentikan.'; } else { st.className = 'status err'; st.textContent = e.message; } }
+  ttsBusy(false);
+};
+function wavBlob(buf) { const n = buf.length, sr = buf.sampleRate, d = buf.getChannelData(0), ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab); const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, d[i])) * 32767, true); return new Blob([ab], { type: 'audio/wav' }); }
+$('#dlVoice').onclick = () => { if (!voice) return; const a = document.createElement('a'); a.href = URL.createObjectURL(wavBlob(voice.buffer)); a.download = (project.title || 'suara').replace(/[^\w -]/g, '').trim().replace(/\s+/g, '-').toLowerCase() + '-suara.wav'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+ttsUi();
+
 
 // tap to sync
 let tapCtx = null, tapSrc = null, tapT0 = 0, taps = [];
@@ -1986,7 +2110,7 @@ $('#go').onclick = async () => {
   if (dlg) np.scenes.forEach((s, k) => { if (s.sp === undefined) s.sp = k % 2; });
   np.hero = dlg ? dlg[0].role : heroSel !== 'auto' ? heroSel : (np.hero || pickHero(idea));
   project = Object.assign(np, { tone, dur, style, example: false, format: dlg ? 'dialog' : 'narasi', cast: dlg || null });
-  voice = null; $('#syncBox').hidden = true; $('#voice').value = ''; $('#clearVoice').hidden = true; $('#voiceSt').className = 'status'; $('#voiceSt').textContent = 'Belum ada suara.';
+  voice = null; $('#syncBox').hidden = true; $('#voice').value = ''; $('#clearVoice').hidden = true; $('#dlVoice').hidden = true; $('#voiceSt').className = 'status'; $('#voiceSt').textContent = 'Belum ada suara.';
   save(); setStep('naskah', 'done'); retime(); setStep('adegan', 'done'); renderEditor(); setStep('caption', 'done'); seekScene(0); busy(false); $('#render').textContent = 'Buat video'; $('#saveBtn').hidden = true;
   st.className = 'status ok'; st.textContent = `Naskah siap: ${project.scenes.length} kalimat, video ${fmt(timing.dur)}${project.writer === 'claude' ? (wMode === 'gemini' ? ', ditulis AI Gemini' : ', ditulis AI di perangkat') : project.writer === 'sendiri' ? ', dari naskahmu' : ', ditulis otomatis'}${dlg ? ', model dialog' : ''}.` + (project.writer === 'template' && dur > 300 ? ' Untuk video panjang, cek naskahnya dan ubah kalimat yang terasa mirip.' : '') + (writeNote ? ' ' + writeNote : '') + (timing.dur > 300 ? ` Video ${fmt(timing.dur)} butuh waktu cukup lama untuk dibuat, biarkan tab ini terbuka.` : '');
   if ($('#auto').checked) { document.querySelector('.side').scrollIntoView({ behavior: 'smooth', block: 'start' }); startRender(); }
