@@ -51,7 +51,7 @@ if (DATA_DIR !== OLD_DATA) for (const f of ['db.json', 'secret.key']) {
   try { if (fs.existsSync(from) && !fs.existsSync(to)) { fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL); console.log(`Data lama dipindahkan: ${from} -> ${to}`); } } catch (e) { console.error('Gagal memindahkan data lama:', e.message); }
 }
 console.log('Folder data:', DATA_DIR);
-let db = { users: [], orders: [], settings: {}, smtp: null, resets: [] };
+let db = { users: [], orders: [], settings: {}, smtp: null, resets: [], payment: null };
 const EMPTY_DB = JSON.stringify(db);
 let loadedMtime = 0;
 // hosting (mis. cPanel/Passenger) bisa menjalankan beberapa proses sekaligus:
@@ -63,6 +63,22 @@ function syncDb() {
 }
 syncDb();
 const settings = () => Object.assign({}, DEFAULTS, db.settings || {});
+// ---------- pembayaran manual (transfer bank, e-wallet, QRIS); diubah dari panel admin ----------
+const DEFAULT_PAYMENT = {
+  qris: '00020101021126740025ID.CO.BANKNEOCOMMERCE.WWW011893600490594020286502120005700208970303UMI51550025ID.CO.BANKNEOCOMMERCE.WWW0215ID10232635252640303UMI5204541153033605502015802ID5916Aanjutawan Store6015PESISIR SELATAN6105256526233052230021176333788787056640703T0163046FED',
+  uniqueCode: true,
+  methods: [
+    { type: 'bank', name: 'Bank BCA', number: '0322399471', holder: 'Alrahmanto' },
+    { type: 'bank', name: 'Bank Jago', number: '100990716618', holder: 'Alrahmanto' },
+    { type: 'bank', name: 'SeaBank', number: '901185682746', holder: 'Alrahmanto' },
+    { type: 'bank', name: 'BNI', number: '2096622981', holder: 'Alrahmanto' },
+    { type: 'ewallet', name: 'GoPay', number: '082384898167', holder: 'Alrahmanto' },
+    { type: 'ewallet', name: 'GoPay', number: '085159809665', holder: 'Turiyah' },
+    { type: 'ewallet', name: 'DANA', number: '085805421635', holder: 'ALRAHMANTO' },
+    { type: 'ewallet', name: 'OVO', number: '082384898167', holder: 'Alrahmanto' },
+  ],
+};
+const payment = () => db.payment || DEFAULT_PAYMENT;
 let saving = Promise.resolve();
 function persist() {
   saving = saving.then(async () => {
@@ -186,7 +202,8 @@ app.use((req, res, next) => {
   next();
 });
 const jsonSmall = express.json({ limit: '200kb' }), jsonBig = express.json({ limit: '50mb' });
-app.use((req, res, next) => (req.path === '/api/admin/restore' ? jsonBig : jsonSmall)(req, res, next));
+const jsonMid = express.json({ limit: '5mb' });
+app.use((req, res, next) => (req.path === '/api/admin/restore' ? jsonBig : req.path === '/api/manual/confirm' ? jsonMid : jsonSmall)(req, res, next));
 // semua POST ke /api harus JSON (perlindungan dasar terhadap form lintas situs)
 app.use('/api', (req, res, next) => (req.method === 'POST' && !req.is('application/json') && req.path !== '/midtrans/notify') ? res.status(415).json({ error: 'Format tidak didukung.' }) : next());
 // halaman & data pribadi tidak boleh disimpan cache hosting/CDN (supaya halaman admin tidak tampil ke orang lain)
@@ -197,7 +214,7 @@ const needLogin = (req, res, next) => req.user ? next() : res.status(401).json({
 const needPaid = (req, res, next) => req.user && (req.user.paid || req.user.admin) ? next() : res.status(402).json({ error: 'Akses studio belum aktif.' });
 const needAdmin = (req, res, next) => req.user && req.user.admin ? next() : res.status(403).json({ error: 'Khusus admin.' });
 
-app.get('/api/config', (req, res) => { const st = settings(); res.json({ appName: CFG.appName, price: st.price, priceStrike: st.priceStrike, contactWa: st.contactWa, contactEmail: st.contactEmail, payment: CFG.midServerKey ? 'midtrans' : 'manual' }); });
+app.get('/api/config', (req, res) => { const st = settings(), pm = payment(); res.json({ manualPay: pm.methods.length > 0 || !!pm.qris, appName: CFG.appName, price: st.price, priceStrike: st.priceStrike, contactWa: st.contactWa, contactEmail: st.contactEmail, payment: CFG.midServerKey ? 'midtrans' : 'manual' }); });
 
 // ----- akun -----
 app.post('/api/register', async (req, res) => {
@@ -293,19 +310,62 @@ app.post('/api/midtrans/notify', express.json({ type: '*/*' }), async (req, res)
 app.post('/api/order-status', needLogin, async (req, res) => {
   const o = db.orders.find(x => x.id === String(req.body.order || '') && x.userId === req.user.id);
   if (!o) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
-  if (o.status === 'pending' && CFG.midServerKey) {
+  if (o.status === 'pending' && CFG.midServerKey && !o.manual) {
     try { const r = await fetch(`${MID().api}/v2/${o.id}/status`, { headers: { Accept: 'application/json', Authorization: 'Basic ' + Buffer.from(CFG.midServerKey + ':').toString('base64') } }); const n = await r.json(); if (n.order_id === o.id && Number(n.gross_amount) === Number(o.amount)) await markOrder(o.id, midStatus(n), n); } catch (e) { console.error(e); }
   }
   res.json({ status: o.status, user: publicUser(findUser(o.userId)) });
 });
+
+// ----- pembayaran manual -----
+const PROOF_DIR = path.join(DATA_DIR, 'proofs');
+const newOrderId = () => `AJA-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+const pubOrder = o => o && ({ id: o.id, amount: o.amount, code: o.code || 0, status: o.status, method: o.method || '', manual: !!o.manual, createdAt: o.createdAt, confirmedAt: o.confirmedAt || null, note: o.note || '' });
+const openManual = uid => db.orders.filter(o => o.userId === uid && o.manual && (o.status === 'pending' || o.status === 'review')).at(-1);
+// info cara bayar + pesanan manual yang sedang berjalan
+app.get('/api/pay-info', needLogin, (req, res) => {
+  const pm = payment(), st = settings();
+  res.json({ price: st.price, qris: pm.qris || '', methods: pm.methods, uniqueCode: pm.uniqueCode !== false, contactWa: st.contactWa, order: pubOrder(openManual(req.user.id)), lastRejected: pubOrder(db.orders.filter(o => o.userId === req.user.id && o.manual && o.status === 'failed').at(-1)), paid: !!req.user.paid });
+});
+// mulai bayar manual: buat pesanan dengan kode unik supaya admin mudah mencocokkan mutasi
+app.post('/api/manual/start', needLogin, async (req, res) => {
+  if (req.user.paid) return res.json({ already: true });
+  if (limited('mstart:' + req.user.id, 20, 36e5)) return res.status(429).json({ error: 'Terlalu banyak permintaan. Coba lagi nanti.' });
+  let o = openManual(req.user.id);
+  const price = settings().price;
+  if (!o || o.price !== price) {
+    if (o) o.status = 'failed', o.note = 'Diganti pesanan baru';
+    const useCode = payment().uniqueCode !== false, taken = new Set(db.orders.filter(x => x.manual && (x.status === 'pending' || x.status === 'review')).map(x => x.amount));
+    let code = 0; if (useCode) for (let i = 0; i < 200; i++) { code = 1 + crypto.randomInt(499); if (!taken.has(price + code)) break; }
+    o = { id: newOrderId(), userId: req.user.id, price, code, amount: price + code, status: 'pending', manual: true, createdAt: new Date().toISOString() };
+    db.orders.push(o); await persist();
+  }
+  res.json({ order: pubOrder(o) });
+});
+// pembeli menandai sudah bayar (opsional: metode, nama pengirim, foto bukti)
+app.post('/api/manual/confirm', needLogin, async (req, res) => {
+  if (limited('mconf:' + req.user.id, 10, 36e5)) return res.status(429).json({ error: 'Terlalu banyak permintaan. Coba lagi nanti.' });
+  const o = openManual(req.user.id); if (!o) return res.status(404).json({ error: 'Pesanan tidak ditemukan. Muat ulang halaman.' });
+  o.method = String(req.body.method || '').slice(0, 60); o.sender = String(req.body.sender || '').trim().slice(0, 80);
+  const proof = String(req.body.proof || ''), m = proof.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (proof && !m) return res.status(400).json({ error: 'Bukti harus berupa gambar.' });
+  if (m) { const buf = Buffer.from(m[2], 'base64'); if (buf.length > 3 * 1048576) return res.status(400).json({ error: 'Foto bukti terlalu besar (maksimal 3 MB).' }); fs.mkdirSync(PROOF_DIR, { recursive: true }); const f = `${o.id}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`; fs.writeFileSync(path.join(PROOF_DIR, f), buf); o.proof = f; }
+  o.status = 'review'; o.confirmedAt = new Date().toISOString(); await persist();
+  // kabari admin lewat email bila email sudah diatur
+  if (smtpReady()) { const admins = db.users.filter(u => u.admin).map(u => u.email); if (admins.length) mailer().sendMail({ from: mailFrom(), to: admins, subject: `Pembayaran baru menunggu dicek: ${AJ_rp(o.amount)}`, text: `${req.user.name} (${req.user.email}) menandai sudah membayar ${AJ_rp(o.amount)} lewat ${o.method || '-'}${o.sender ? ' atas nama ' + o.sender : ''}.\nPesanan: ${o.id}\n\nCek mutasi, lalu klik "Sudah masuk" di ${baseUrl(req)}/admin` }).catch(e => console.error('Email admin gagal:', e.message)); }
+  res.json({ order: pubOrder(o) });
+});
+// CRC16-CCITT (dipakai QRIS untuk memeriksa keutuhan kode)
+function crc16(str) { let c = 0xFFFF; for (const b of Buffer.from(str)) { c ^= b << 8; for (let i = 0; i < 8; i++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
+const AJ_rp = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
 
 // ----- admin -----
 app.get('/api/admin/summary', needAdmin, (req, res) => {
   const paid = db.users.filter(u => u.paid);
   res.json({
     users: db.users.map(u => ({ ...publicUser(u), paidAt: u.paidAt || null })).reverse(),
-    orders: db.orders.slice(-200).reverse().map(o => ({ ...o, email: findUser(o.userId)?.email || '' })),
-    stats: { users: db.users.length, paid: paid.length, revenue: db.orders.filter(o => o.status === 'paid').reduce((s, o) => s + o.amount, 0), pending: db.orders.filter(o => o.status === 'pending').length },
+    orders: db.orders.slice(-300).reverse().map(o => ({ ...o, email: findUser(o.userId)?.email || '', name: findUser(o.userId)?.name || '' })),
+    payment: payment(),
+    stats: { users: db.users.length, paid: paid.length, revenue: db.orders.filter(o => o.status === 'paid').reduce((s, o) => s + o.amount, 0), pending: db.orders.filter(o => o.status === 'pending').length, review: db.orders.filter(o => o.status === 'review').length },
     me: req.user.id,
     data: { dir: DATA_DIR, inApp: DATA_DIR === OLD_DATA, backups: backupList().slice(0, 5) },
     settings: settings(),
@@ -353,6 +413,25 @@ app.post('/api/admin/smtp-test', needAdmin, async (req, res) => {
     await mailer().sendMail({ from: mailFrom(), to: req.user.email, subject: `Tes email ${CFG.appName}`, text: `Pengaturan email ${CFG.appName} sudah benar. Email lupa kata sandi akan terkirim dari alamat ini.` });
     res.json({ ok: true, to: req.user.email });
   } catch (e) { res.status(502).json({ error: 'Gagal mengirim: ' + String(e.message || e).slice(0, 200) }); }
+});
+// konfirmasi pembayaran manual: "Sudah masuk" membuka akses, "Tolak" menandai gagal
+app.post('/api/admin/order', needAdmin, async (req, res) => {
+  const o = db.orders.find(x => x.id === String(req.body.id || '')); if (!o) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+  const act = String(req.body.action || '');
+  if (act === 'paid') { o.checkedBy = req.user.email; await markOrder(o.id, 'paid', { payment_type: o.method || 'manual' }); }
+  else if (act === 'reject') { o.status = 'failed'; o.note = String(req.body.note || 'Pembayaran belum ditemukan').slice(0, 200); o.updatedAt = new Date().toISOString(); o.checkedBy = req.user.email; await persist(); }
+  else return res.status(400).json({ error: 'Aksi tidak dikenal.' });
+  res.json({ order: o });
+});
+app.get('/api/admin/proof/:id', needAdmin, (req, res) => {
+  const o = db.orders.find(x => x.id === req.params.id); if (!o || !o.proof) return res.status(404).end();
+  res.sendFile(path.join(PROOF_DIR, path.basename(o.proof)));
+});
+app.post('/api/admin/payment', needAdmin, async (req, res) => {
+  const b = req.body || {}, qris = String(b.qris || '').trim();
+  if (qris && !(/^000201[\x20-\x7E]+6304[0-9A-F]{4}$/i.test(qris) && crc16(qris.slice(0, -4)) === qris.slice(-4).toUpperCase())) return res.status(400).json({ error: 'Kode QRIS tidak valid.' });
+  const methods = (Array.isArray(b.methods) ? b.methods : []).slice(0, 20).map(m => ({ type: m.type === 'ewallet' ? 'ewallet' : 'bank', name: String(m.name || '').trim().slice(0, 40), number: String(m.number || '').replace(/[^0-9 -]/g, '').trim().slice(0, 30), holder: String(m.holder || '').trim().slice(0, 60) })).filter(m => m.name && m.number);
+  db.payment = { qris, methods, uniqueCode: b.uniqueCode !== false }; await persist(); res.json({ payment: db.payment });
 });
 // unduh seluruh data (akun, pesanan, pengaturan) sebagai satu file JSON
 app.get('/api/admin/backup', needAdmin, (req, res) => {

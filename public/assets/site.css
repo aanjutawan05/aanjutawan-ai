@@ -112,8 +112,8 @@ footer .legal{border-top:1px solid rgba(255,255,255,.1);margin-top:32px;padding-
 .tabs button{flex:1;border:0;background:transparent;font:600 15px var(--text);padding:10px;border-radius:9px;cursor:pointer;color:var(--muted)}
 .tabs button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.06)}
 label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
-input{width:100%;font:16px var(--text);padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
-input:focus{outline:2px solid var(--accent);border-color:transparent}
+input,select,textarea{width:100%;font:16px var(--text);padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:transparent}
 .msg{min-height:1.4em;font-size:14px;margin:12px 0 0;color:var(--muted)}
 .msg.err{color:#c8102e}.msg.ok{color:var(--ok)}
 .status-pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:6px 14px;font-weight:600;font-size:14px}

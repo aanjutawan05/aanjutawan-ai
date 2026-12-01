@@ -27,6 +27,22 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
 .setact{grid-column:1/-1;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .setact .msg{margin:0}
 @media (max-width:760px){.setgrid{grid-template-columns:minmax(0,1fr)}}
+.rv{display:grid;gap:12px}
+.rvc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;background:#fff;border:2px solid #ffb020;border-radius:18px;padding:14px 16px}
+.rvc .amt{font:800 24px var(--display)}
+.rvc .who{font-size:14px;color:var(--muted);line-height:1.5}
+.rvc .who b{color:var(--ink);font-size:15px}
+.rvc img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.rvc .noimg{width:64px;height:64px;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-size:11px;color:var(--muted);text-align:center}
+.rvc .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.rvc .ok{background:#16a34a;color:#fff;border-color:#16a34a}
+@media (max-width:700px){.rvc{grid-template-columns:auto minmax(0,1fr)}.rvc .acts{grid-column:1/-1;justify-content:stretch}.rvc .acts button{flex:1}}
+.empty{color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:18px;padding:18px;margin:0}
+.pmrow{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
+.pmrow select,.pmrow input{margin:0}
+@media (max-width:760px){.pmrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.badge-st{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--soft)}
+.badge-st.review{background:#fff3d6;color:#8a5a00}.badge-st.paid{background:#dcfce7;color:#166534}.badge-st.failed{background:#fde2e8;color:#9f1239}
 </style>
 </head>
 <body>
@@ -36,7 +52,9 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
 </div></nav>
 <main class="page"><div class="wrap">
   <h1 style="font-size:34px">Ringkasan</h1>
-  <div class="stats"><div class="stat"><span>Pengguna</span><b id="sUsers">0</b></div><div class="stat"><span>Akses aktif</span><b id="sPaid">0</b></div><div class="stat"><span>Pendapatan</span><b id="sRev">Rp0</b></div><div class="stat"><span>Pesanan menunggu</span><b id="sPending">0</b></div></div>
+  <div class="stats"><div class="stat"><span>Pengguna</span><b id="sUsers">0</b></div><div class="stat"><span>Akses aktif</span><b id="sPaid">0</b></div><div class="stat"><span>Pendapatan</span><b id="sRev">Rp0</b></div><div class="stat"><span>Perlu dicek</span><b id="sPending">0</b></div></div>
+  <div class="head"><h2>Pembayaran perlu dicek</h2></div>
+  <div class="rv" id="review"></div>
   <div class="head"><h2>Pengaturan</h2></div>
   <form id="setForm" class="setgrid" novalidate>
     <div><label for="fPrice">Harga akses (Rp)</label><input id="fPrice" type="number" min="1000" step="1000" required></div>
@@ -44,6 +62,19 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
     <div><label for="fWa">WhatsApp admin</label><input id="fWa" inputmode="tel" placeholder="081234567890"></div>
     <div><label for="fEmail">Email kontak</label><input id="fEmail" type="email" placeholder="halo@domainkamu.com"></div>
     <div class="setact"><button class="btn btn-primary" id="fSave">Simpan pengaturan</button><span class="msg" id="setMsg"></span></div>
+  </form>
+  <div class="head"><h2>Rekening &amp; QRIS</h2></div>
+  <form id="payForm" class="setgrid" novalidate autocomplete="off">
+    <div class="setact" style="display:block">
+      <p style="color:var(--muted);font-size:14px;margin:0 0 10px">Ditampilkan ke pembeli di halaman Akun saat klik Bayar sekarang.</p>
+      <label for="qCode" style="margin-top:0">QRIS</label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><label class="btn btn-ghost" style="margin:0;cursor:pointer">Unggah gambar QRIS<input type="file" id="qFile" accept="image/*" hidden></label><span id="qInfo" class="msg" style="margin:0"></span></div>
+      <textarea id="qCode" rows="2" placeholder="Atau tempel kode QRIS (diawali 000201...)" style="margin-top:8px;font-family:monospace;font-size:12px"></textarea>
+      <label class="check" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="qUnique" style="width:auto;margin:0">Tambahkan kode unik 3 digit di nominal (mempermudah mencocokkan transfer)</label>
+      <label style="margin-top:14px">Rekening bank dan e-wallet</label>
+      <div id="pmRows"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px"><button type="button" class="btn btn-ghost" id="pmAdd">+ Tambah rekening</button><button class="btn btn-primary" id="pmSave">Simpan pembayaran</button><span class="msg" id="pmMsg"></span></div>
+    </div>
   </form>
   <div class="head"><h2>Data &amp; backup</h2></div>
   <div class="setgrid">
@@ -73,14 +104,15 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
   <p class="msg" id="msg"></p>
 </div></main>
 <script src="/assets/site.js"></script>
+<script src="/vendor/jsQR.js"></script>
 <script>
 {
   const $ = s => document.querySelector(s), d = s => s ? new Date(s).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '';
   const td = (t) => { const e = document.createElement('td'); e.textContent = t; return e; };
   let data = null;
-  async function load() { const r = await fetch('/api/admin/summary'); if (!r.ok) { location.href = '/masuk?next=/admin'; return; } data = await r.json(); fillSettings(); fillSmtp(); fillData(); draw(); }
+  async function load() { const r = await fetch('/api/admin/summary'); if (!r.ok) { location.href = '/masuk?next=/admin'; return; } data = await r.json(); fillSettings(); fillSmtp(); fillData(); if (!payDirty) fillPay(); draw(); }
   function draw() {
-    const s = data.stats; $('#sUsers').textContent = s.users; $('#sPaid').textContent = s.paid; $('#sRev').textContent = AJ.rupiah(s.revenue); $('#sPending').textContent = s.pending;
+    const s = data.stats; $('#sUsers').textContent = s.users; $('#sPaid').textContent = s.paid; $('#sRev').textContent = AJ.rupiah(s.revenue); $('#sPending').textContent = s.review || 0;
     const q = $('#q').value.trim().toLowerCase(), tb = $('#users'); tb.textContent = '';
     data.users.filter(u => !q || (u.email + ' ' + u.name).toLowerCase().includes(q)).forEach(u => {
       const tr = document.createElement('tr'), act = document.createElement('td'), b = document.createElement('button');
@@ -91,7 +123,22 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
       if (!u.admin) act.append(b); act.append(rl); if (u.id !== data.me) act.append(ad); tr.append(td(u.name), td(u.email), td(d(u.createdAt)), td(u.admin ? 'Admin' : u.paid ? 'Aktif' : 'Belum bayar'), act); tb.append(tr);
     });
     const ob = $('#orders'); ob.textContent = '';
-    data.orders.forEach(o => { const tr = document.createElement('tr'); tr.append(td(o.id), td(o.email), td(AJ.rupiah(o.amount)), td({ paid: 'Lunas', pending: 'Menunggu', failed: 'Gagal' }[o.status] || o.status), td(o.paymentType || ''), td(d(o.updatedAt || o.createdAt))); ob.append(tr); });
+    const ST = { paid: 'Lunas', pending: 'Belum bayar', review: 'Perlu dicek', failed: 'Gagal/ditolak' };
+    data.orders.forEach(o => { const tr = document.createElement('tr'), st = document.createElement('td'), sp = document.createElement('span'); sp.className = 'badge-st ' + o.status; sp.textContent = ST[o.status] || o.status; st.append(sp); tr.append(td(o.id), td(o.email), td(AJ.rupiah(o.amount)), st, td(o.paymentType || o.method || (o.manual ? 'manual' : '')), td(d(o.updatedAt || o.confirmedAt || o.createdAt))); ob.append(tr); });
+    const rv = $('#review'); rv.textContent = ''; const list = data.orders.filter(o => o.status === 'review');
+    if (!list.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Tidak ada pembayaran yang menunggu dicek.'; rv.append(p); }
+    list.forEach(o => {
+      const c = document.createElement('div'); c.className = 'rvc';
+      const pic = o.proof ? Object.assign(document.createElement('a'), { href: '/api/admin/proof/' + o.id, target: '_blank', title: 'Lihat bukti' }) : Object.assign(document.createElement('div'), { className: 'noimg', textContent: 'tanpa bukti' });
+      if (o.proof) pic.append(Object.assign(document.createElement('img'), { src: '/api/admin/proof/' + o.id, alt: 'Bukti bayar' }));
+      const info = document.createElement('div'), amt = document.createElement('div'), who = document.createElement('div'); amt.className = 'amt'; amt.textContent = AJ.rupiah(o.amount); who.className = 'who';
+      const nm = document.createElement('b'); nm.textContent = `${o.name} · ${o.email}`; who.append(nm, document.createElement('br'), `Lewat ${o.method || '-'}${o.sender ? ' · pengirim: ' + o.sender : ''}`, document.createElement('br'), `${d(o.confirmedAt)} · ${o.id}`); info.append(amt, who);
+      const acts = document.createElement('div'), ok = document.createElement('button'), no = document.createElement('button'); acts.className = 'acts';
+      ok.className = 'btn ok'; ok.textContent = 'Sudah masuk, buka akses'; no.className = 'btn btn-ghost'; no.textContent = 'Tolak';
+      ok.onclick = async () => { if (!confirm2(ok)) return; try { await AJ.post('/api/admin/order', { id: o.id, action: 'paid' }); await load(); } catch (e) { $('#msg').textContent = e.message; } };
+      no.onclick = async () => { const note = prompt('Alasan ditolak (dikirim ke pembeli):', 'Pembayaran belum ditemukan di mutasi'); if (note === null) return; try { await AJ.post('/api/admin/order', { id: o.id, action: 'reject', note }); await load(); } catch (e) { $('#msg').textContent = e.message; } };
+      acts.append(ok, no); c.append(pic, info, acts); rv.append(c);
+    });
   }
   function fillSettings() { const c = data.settings; $('#fPrice').value = c.price; $('#fStrike').value = c.priceStrike || 0; $('#fWa').value = c.contactWa || ''; $('#fEmail').value = c.contactEmail || ''; }
   $('#setForm').onsubmit = async e => { e.preventDefault(); const m = $('#setMsg'); m.className = 'msg'; m.textContent = 'Menyimpan...'; try { const r = await AJ.post('/api/admin/settings', { price: $('#fPrice').value, priceStrike: $('#fStrike').value, contactWa: $('#fWa').value, contactEmail: $('#fEmail').value }); data.settings = r.settings; m.className = 'msg ok'; m.textContent = 'Tersimpan. Harga dan kontak di website sudah berubah.'; } catch (err) { m.className = 'msg err'; m.textContent = err.message; } };
@@ -110,6 +157,42 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
     m.className = 'msg'; m.textContent = 'Memulihkan...';
     try { const r = await AJ.post('/api/admin/restore', j); m.className = 'msg ok'; m.textContent = `Berhasil: ${r.users} pengguna, ${r.orders} pesanan.`; setTimeout(load, 800); } catch (err) { m.className = 'msg err'; m.textContent = err.message; }
   };
+  // ---------- rekening & QRIS ----------
+  let payDirty = false;
+  $('#payForm').oninput = () => { payDirty = true; };
+  function pmRow(m = { type: 'bank', name: '', number: '', holder: '' }) {
+    const r = document.createElement('div'); r.className = 'pmrow';
+    r.innerHTML = '<select aria-label="Jenis"><option value="bank">Bank</option><option value="ewallet">E-wallet</option></select><input placeholder="Nama (mis. Bank BCA)" aria-label="Nama bank atau e-wallet"><input placeholder="Nomor" inputmode="numeric" aria-label="Nomor"><input placeholder="Atas nama" aria-label="Atas nama"><button type="button" class="btn btn-ghost" aria-label="Hapus">Hapus</button>';
+    const [t, n, num, h] = r.querySelectorAll('select,input'); t.value = m.type; n.value = m.name; num.value = m.number; h.value = m.holder; r.querySelector('button').onclick = () => { r.remove(); payDirty = true; };
+    $('#pmRows').append(r);
+  }
+  function qrName(p) { let i = 0; while (i + 4 <= p.length) { const t = p.slice(i, i + 2), l = +p.slice(i + 2, i + 4); if (t === '59') return p.slice(i + 4, i + 4 + l); i += 4 + l; } return ''; }
+  function fillPay() { const p = data.payment || { methods: [] }; $('#qCode').value = p.qris || ''; $('#qUnique').checked = p.uniqueCode !== false; $('#pmRows').textContent = ''; p.methods.forEach(pmRow); $('#qInfo').textContent = p.qris ? 'QRIS aktif: ' + qrName(p.qris) : 'Belum ada QRIS'; }
+  $('#pmAdd').onclick = () => { pmRow(); payDirty = true; };
+  $('#qFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; const info = $('#qInfo'); info.className = 'msg'; info.textContent = 'Membaca QR...';
+    const img = await createImageBitmap(f); let found = null;
+    // QR bisa ada di bagian mana saja (mis. poster): coba gambar penuh lalu potongan-potongan
+    const tries = [[0, 0, img.width, img.height]], m = Math.min(img.width, img.height);
+    for (const fr of [0.45, 0.6, 0.35]) { const w = m * fr, st = w / 3; for (let y = 0; y + w <= img.height + 1; y += st) for (let x = 0; x + w <= img.width + 1; x += st) tries.push([x, y, w, w]); }
+    if ('BarcodeDetector' in window) try { const r = (await new BarcodeDetector({ formats: ['qr_code'] }).detect(img)).find(b => b.rawValue.startsWith('000201')); if (r) found = { data: r.rawValue }; } catch (e) {}
+    if (!found) for (const [x, y, w, h] of tries) {
+      const k = Math.min(1, 700 / Math.max(w, h)), cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+      const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(img, x, y, w, h, 0, 0, cv.width, cv.height);
+      const r = jsQR(c.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'dontInvert' });
+      if (r && r.data.startsWith('000201')) { found = r; break; }
+      await new Promise(z => setTimeout(z));
+    }
+    if (!found || !found.data.startsWith('000201')) { info.className = 'msg err'; info.textContent = 'QRIS tidak terbaca. Pakai gambar QRIS asli dari aplikasi bank/merchant (bukan poster yang dihias), atau potong bagian QR-nya saja.'; return; }
+    $('#qCode').value = found.data; payDirty = true; info.className = 'msg ok'; info.textContent = 'Terbaca: ' + qrName(found.data) + '. Klik Simpan pembayaran.';
+  };
+  $('#payForm').onsubmit = async e => {
+    e.preventDefault(); const m = $('#pmMsg'); m.className = 'msg'; m.textContent = 'Menyimpan...';
+    const methods = [...document.querySelectorAll('.pmrow')].map(r => { const [t, n, num, h] = r.querySelectorAll('select,input'); return { type: t.value, name: n.value, number: num.value, holder: h.value }; });
+    try { const r = await AJ.post('/api/admin/payment', { qris: $('#qCode').value.trim(), uniqueCode: $('#qUnique').checked, methods }); data.payment = r.payment; payDirty = false; fillPay(); m.className = 'msg ok'; m.textContent = 'Tersimpan.'; } catch (err) { m.className = 'msg err'; m.textContent = err.message; }
+  };
+  // daftar pembayaran diperbarui otomatis tanpa mengganggu isian formulir
+  setInterval(async () => { if (document.visibilityState !== 'visible') return; try { const r = await fetch('/api/admin/summary'); if (r.ok) { const j = await r.json(); data.users = j.users; data.orders = j.orders; data.stats = j.stats; draw(); } } catch (e) {} }, 20000);
   function confirm2(b) { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'Klik lagi untuk yakin'; setTimeout(() => { delete b.dataset.sure; draw(); }, 3000); return false; }
   $('#q').oninput = () => data && draw();
   load();

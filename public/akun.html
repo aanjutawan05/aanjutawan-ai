@@ -11,6 +11,34 @@
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap"></noscript>
 <link rel="stylesheet" href="/assets/site.css">
+<style>
+.pay{margin-top:22px;border:1px solid var(--line);border-radius:22px;padding:clamp(18px,3vw,28px);background:#fff}
+.pay h2{font:800 22px var(--display);margin:0 0 4px}
+.pay .sub2{color:var(--muted);margin:0 0 16px}
+.total{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--night);color:#fff;border-radius:16px;padding:16px 18px}
+.total span{color:rgba(255,255,255,.7);font-size:14px;display:block}
+.total b{font:800 clamp(28px,6vw,36px) var(--display);letter-spacing:-.01em}
+.total b i{font-style:normal;color:#ffb020}
+.cp{font:600 14px var(--text);border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+.total .cp{background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
+.ptabs{display:flex;gap:6px;background:var(--soft);border-radius:12px;padding:4px;margin:18px 0 14px}
+.ptabs button{flex:1;border:0;background:transparent;border-radius:9px;padding:10px;font:600 15px var(--text);cursor:pointer;color:var(--ink)}
+.ptabs button[aria-pressed=true]{background:var(--accent);color:#fff}
+.qrbox{display:grid;justify-items:center;gap:10px;text-align:center}
+.qrbox canvas{width:min(280px,72vw);height:auto;image-rendering:pixelated;border:10px solid #fff;border-radius:14px;box-shadow:0 0 0 1px var(--line)}
+.qrbox .mer{font-weight:700}
+.qrbox .hint{color:var(--muted);font-size:14px;margin:0;max-width:34em}
+.acc{display:grid;gap:10px}
+.acc div{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.acc b{display:block}.acc small{color:var(--muted)}
+.acc .num{font:700 18px var(--display);letter-spacing:.02em}
+.done{margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
+.done h3{font:700 18px var(--display);margin:0 0 4px}
+.review{display:flex;gap:14px;align-items:flex-start;background:color-mix(in srgb,#ffb020 14%,#fff);border:1px solid color-mix(in srgb,#ffb020 40%,#fff);border-radius:16px;padding:16px;margin-top:18px}
+.review .dot{flex:none;width:12px;height:12px;border-radius:50%;background:#ffb020;margin-top:6px;animation:pl 1.2s infinite}
+@keyframes pl{50%{opacity:.3}}
+.rej{background:color-mix(in srgb,var(--accent) 8%,#fff);border:1px solid color-mix(in srgb,var(--accent) 30%,#fff);border-radius:14px;padding:12px 14px;margin-top:14px;font-size:15px}
+</style>
 </head>
 <body>
 <nav class="nav"><div class="wrap">
@@ -24,9 +52,30 @@
     <div id="statusBox"></div>
     <div id="buyBox" hidden>
       <div class="price-box" style="margin-top:22px">
-        <div class="l"><span class="eyebrow">Akses penuh selamanya</span><div class="amount" id="price">Rp149.000</div><div class="strike" id="strike" hidden></div><p class="note">Sekali bayar lewat QRIS, e-wallet, transfer bank atau kartu.</p><button class="btn btn-primary" id="buy">Bayar sekarang</button><p class="msg" id="buyMsg" role="status" style="color:#fff"></p></div>
-        <div class="r"><ul class="ticks"><li>Penulis naskah otomatis dan AI gratis</li><li>108 gaya animasi</li><li>Durasi sampai 30 menit</li><li>Narasi dan dialog dua tokoh</li><li>MP4 tanpa watermark</li></ul></div>
+        <div class="l"><span class="eyebrow">Akses penuh selamanya</span><div class="amount" id="price">Rp149.000</div><div class="strike" id="strike" hidden></div><p class="note">Sekali bayar lewat QRIS, transfer bank, atau e-wallet.</p><button class="btn btn-primary" id="buy">Bayar sekarang</button> <button class="btn btn-light" id="buyManual" hidden style="margin-top:8px">Transfer / QRIS manual</button><p class="msg" id="buyMsg" role="status" style="color:#fff"></p></div>
+        <div class="r"><ul class="ticks"><li>Penulis naskah otomatis dan AI gratis</li><li>112 gaya animasi</li><li>Suara narasi otomatis</li><li>Durasi sampai 30 menit</li><li>Narasi dan dialog dua tokoh</li><li>MP4 tanpa watermark</li></ul></div>
       </div>
+    </div>
+    <div id="payBox" class="pay" hidden>
+      <h2>Cara bayar</h2>
+      <p class="sub2">Bayar lewat QRIS, transfer bank, atau e-wallet. Setelah admin mengecek pembayaranmu, akses studio langsung terbuka otomatis di halaman ini.</p>
+      <div id="rejNote" class="rej" hidden></div>
+      <div class="total"><div><span>Total yang dibayar</span><b id="payAmt">Rp0</b></div><button type="button" class="cp" id="cpAmt">Salin nominal</button></div>
+      <p id="codeNote" class="sub2" style="margin:10px 0 0;font-size:14px" hidden>Bayar <b>tepat sampai 3 digit terakhir</b>. Angka unik itu membantu admin mencocokkan pembayaranmu lebih cepat.</p>
+      <div class="ptabs" role="group" aria-label="Metode pembayaran"><button type="button" data-t="qris" aria-pressed="true">QRIS</button><button type="button" data-t="bank" aria-pressed="false">Transfer bank</button><button type="button" data-t="ewallet" aria-pressed="false">E-wallet</button></div>
+      <div id="tQris" class="qrbox"><div class="mer" id="qrMer"></div><canvas id="qr" width="10" height="10" aria-label="Kode QRIS"></canvas><p class="hint" id="qrHint">Scan dengan aplikasi bank atau e-wallet apa pun (GoPay, DANA, OVO, ShopeePay, m-banking). Nominal sudah terisi otomatis.</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button type="button" class="cp" id="qrSave">Simpan gambar QR</button><button type="button" class="cp" id="qrPlain">QR tanpa nominal</button></div></div>
+      <div id="tBank" class="acc" hidden></div>
+      <div id="tEwallet" class="acc" hidden></div>
+      <div id="doneBox" class="done">
+        <h3>Sudah bayar?</h3>
+        <p class="sub2">Isi data di bawah lalu klik tombolnya. Foto bukti tidak wajib, tapi membuat pengecekan lebih cepat.</p>
+        <label for="pMethod">Bayar lewat</label><select id="pMethod"></select>
+        <label for="pSender">Nama pengirim (sesuai rekening/e-wallet)</label><input id="pSender" maxlength="80" autocomplete="name">
+        <label for="pProof">Foto bukti bayar (opsional)</label><input id="pProof" type="file" accept="image/*">
+        <button class="btn btn-primary" style="width:100%;margin-top:18px" id="pDone">Saya sudah bayar</button>
+        <p class="msg" id="pMsg" role="status"></p>
+      </div>
+      <div id="reviewBox" class="review" hidden><span class="dot"></span><div><b>Pembayaranmu sedang dicek admin</b><p style="margin:4px 0 10px;color:#3b3742" id="reviewTxt"></p><a class="btn btn-ghost" id="waAdmin" target="_blank" rel="noopener" hidden>Kabari admin di WhatsApp</a></div></div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px"><a class="btn btn-primary" href="/studio" id="openStudio" hidden>Buka studio</a><a class="btn btn-ghost" href="/admin" id="adminLink" hidden>Panel admin</a><a class="btn btn-ghost" href="/panduan">Panduan</a><button class="btn btn-ghost" id="logout">Keluar</button></div>
     <details id="pwBox" style="margin-top:26px;border-top:1px solid var(--line);padding-top:18px">
@@ -43,6 +92,7 @@
 </div></main>
 <footer style="padding-block:28px"><div class="wrap"><div class="legal" style="border:0;margin:0;padding:0"><span>© <span id="year"></span> Aanjutawan Ai</span><span><a href="/syarat">Syarat layanan</a> · <a href="/privasi">Kebijakan privasi</a></span></div></div></footer>
 <script src="/assets/site.js"></script>
+<script src="/vendor/qrcode.js"></script>
 <script>
 {
   const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
@@ -52,16 +102,86 @@
     const active = u.paid || u.admin;
     $('#statusBox').innerHTML = ''; const pill = document.createElement('span'); pill.className = 'status-pill ' + (active ? 'on' : 'off'); pill.textContent = active ? 'Akses studio aktif' : 'Akses studio belum aktif'; $('#statusBox').append(pill);
     $('#buyBox').hidden = active; $('#openStudio').hidden = !active; $('#adminLink').hidden = !u.admin;
+    if (active) $('#payBox').hidden = true;
   }
   AJ.ready.then(a => {
     render(a.user);
+    // lanjutkan pesanan manual yang sedang berjalan
+    if (a.user && !a.user.paid && !a.user.admin) fetch('/api/pay-info').then(r => r.json()).then(j => { if (j.order) { info = j; $('#payBox').hidden = false; showPay(); } else if (j.lastRejected) { const r = j.lastRejected; $('#buyMsg').textContent = `Pembayaran ${AJ.rupiah(r.amount)} sebelumnya belum ditemukan admin${r.note ? ' (' + r.note + ')' : ''}. Klik Bayar sekarang untuk konfirmasi ulang, atau hubungi admin.`; } }).catch(() => {});
     const order = q.get('order') || q.get('order_id');
     if (order && a.user && !a.user.paid) { const m = $('#buyMsg'); m.textContent = 'Memeriksa pembayaran...'; let n = 0; const check = async () => { try { const r = await AJ.post('/api/order-status', { order }); if (r.status === 'paid') { render(r.user); return; } if (r.status === 'failed') { m.textContent = 'Pembayaran gagal atau dibatalkan. Silakan coba lagi.'; return; } } catch (e) {} if (++n < 20) setTimeout(check, 3000); else m.textContent = 'Pembayaran belum terkonfirmasi. Halaman ini akan aktif otomatis setelah pembayaran diterima.'; }; check(); }
   });
-  $('#buy').onclick = async () => {
+  // ---------- pembayaran ----------
+  let info = null, plainQr = false, poll = null;
+  const rp = AJ.rupiah;
+  function tlv(p) { const out = []; let i = 0; while (i + 4 <= p.length) { const t = p.slice(i, i + 2), l = +p.slice(i + 2, i + 4); out.push([t, p.slice(i + 4, i + 4 + l)]); i += 4 + l; } return out; }
+  function crc16(s) { let c = 0xFFFF; for (const b of new TextEncoder().encode(s)) { c ^= b << 8; for (let k = 0; k < 8; k++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
+  // QRIS statis -> dinamis dengan nominal (tag 54), kode pemeriksa dihitung ulang
+  function qrisAmount(p, amt) {
+    const f = tlv(p).filter(([t]) => t !== '63' && t !== '54' && t !== '55' && t !== '56' && t !== '57').map(([t, v]) => t === '01' ? [t, '12'] : [t, v]);
+    const a = String(Math.round(amt)), at = f.findIndex(([t]) => +t > 54); f.splice(at < 0 ? f.length : at, 0, ['54', a]);
+    const body = f.map(([t, v]) => t + String(v.length).padStart(2, '0') + v).join('') + '6304'; return body + crc16(body);
+  }
+  function drawQr() {
+    if (!info || !info.qris) return; const amt = info.order ? info.order.amount : info.price;
+    const data = plainQr ? info.qris : qrisAmount(info.qris, amt), q = qrcode(0, 'M'); q.addData(data); q.make();
+    const n = q.getModuleCount(), px = 8, cv = $('#qr'); cv.width = cv.height = n * px + 32; const c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) c.fillRect(16 + k * px, 16 + r * px, px, px);
+    $('#qrPlain').textContent = plainQr ? 'QR dengan nominal' : 'QR tanpa nominal';
+    $('#qrHint').textContent = plainQr ? `Scan lalu ketik nominal ${rp(amt)} secara manual.` : 'Scan dengan aplikasi bank atau e-wallet apa pun (GoPay, DANA, OVO, ShopeePay, m-banking). Nominal sudah terisi otomatis. Kalau aplikasimu menolak, pakai "QR tanpa nominal".';
+  }
+  const copy = async (t, b) => { try { await navigator.clipboard.writeText(t); } catch (e) { const x = document.createElement('textarea'); x.value = t; document.body.append(x); x.select(); document.execCommand('copy'); x.remove(); } const o = b.textContent; b.textContent = 'Tersalin'; setTimeout(() => b.textContent = o, 1400); };
+  function accList(box, type) {
+    box.textContent = ''; const list = info.methods.filter(m => m.type === type);
+    if (!list.length) { const p = document.createElement('p'); p.className = 'sub2'; p.textContent = 'Belum ada.'; box.append(p); }
+    list.forEach(m => { const d = document.createElement('div'), l = document.createElement('div'), b = document.createElement('button'); l.style.cssText = 'border:0;padding:0;display:block';
+      const nm = document.createElement('b'), num = document.createElement('span'), hd = document.createElement('small'); nm.textContent = m.name; num.className = 'num'; num.textContent = m.number; hd.textContent = 'a.n. ' + m.holder; l.append(nm, num, document.createElement('br'), hd);
+      b.type = 'button'; b.className = 'cp'; b.textContent = 'Salin nomor'; b.onclick = () => copy(m.number.replace(/\D/g, ''), b); d.append(l, b); box.append(d); });
+  }
+  function showPay() {
+    const o = info.order, amt = o ? o.amount : info.price, str = rp(amt);
+    const b = $('#payAmt'); b.textContent = ''; if (o && o.code) { b.append(str.slice(0, -3)); const i = document.createElement('i'); i.textContent = str.slice(-3); b.append(i); } else b.textContent = str;
+    $('#codeNote').hidden = !(o && o.code);
+    $('#qrMer').textContent = info.qris ? (tlv(info.qris).find(([t]) => t === '59') || [, ''])[1] : '';
+    accList($('#tBank'), 'bank'); accList($('#tEwallet'), 'ewallet');
+    const sel = $('#pMethod'); if (!sel.options.length) { const opts = (info.qris ? ['QRIS'] : []).concat(info.methods.map(m => `${m.name} ${m.number} (${m.holder})`)); opts.forEach(t => sel.append(new Option(t, t))); }
+    if (!info.qris) { document.querySelector('.ptabs [data-t="qris"]').hidden = true; tab(info.methods.some(m => m.type === 'bank') ? 'bank' : 'ewallet'); } else drawQr();
+    const rej = info.lastRejected; $('#rejNote').hidden = !(rej && (!o || o.status === 'pending')); if (rej) $('#rejNote').textContent = `Pembayaran ${rp(rej.amount)} sebelumnya belum ditemukan oleh admin${rej.note ? ' (' + rej.note + ')' : ''}. Kalau kamu sudah membayar, kirim konfirmasi lagi atau hubungi admin.`;
+    const inReview = o && o.status === 'review'; $('#doneBox').hidden = inReview; $('#reviewBox').hidden = !inReview;
+    if (inReview) {
+      $('#reviewTxt').textContent = `Nominal ${str} lewat ${o.method || '-'}. Biasanya selesai dalam beberapa menit sampai beberapa jam pada jam kerja. Kamu boleh menutup halaman ini; akses tetap aktif otomatis setelah dicek.`;
+      if (info.contactWa) { const w = $('#waAdmin'); w.hidden = false; w.href = AJ.waLink(info.contactWa, `Halo admin, saya sudah bayar akses Aanjutawan Ai sebesar ${str} lewat ${o.method || '-'}. Nomor pesanan: ${o.id}. Email akun: ${AJ.user.email}.`); }
+      if (!poll) poll = setInterval(refresh, 8000);
+    }
+  }
+  function tab(t) { document.querySelectorAll('.ptabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === t))); $('#tQris').hidden = t !== 'qris'; $('#tBank').hidden = t !== 'bank'; $('#tEwallet').hidden = t !== 'ewallet'; }
+  document.querySelectorAll('.ptabs button').forEach(b => b.onclick = () => tab(b.dataset.t));
+  async function refresh() {
+    try { const r = await fetch('/api/pay-info'); if (!r.ok) return; const j = await r.json();
+      if (j.paid) { clearInterval(poll); poll = null; $('#payBox').hidden = true; const me = await (await fetch('/api/me')).json(); render(me.user); $('#hello').scrollIntoView({ behavior: 'smooth' }); return; }
+      const was = info && info.order && info.order.status; info = j; if (was !== (j.order && j.order.status) || !poll) showPay(); } catch (e) {}
+  }
+  async function openPay() {
     const m = $('#buyMsg'); m.textContent = 'Menyiapkan pembayaran...'; $('#buy').disabled = true;
-    try { const r = await AJ.post('/api/checkout', {}); if (r.redirect) { location.href = r.redirect; return; } if (r.already) { location.reload(); return; } if (r.manual) { m.textContent = r.contactWa ? 'Pembayaran otomatis belum aktif. Hubungi admin di WhatsApp ' + r.contactWa + ' untuk aktivasi.' : 'Pembayaran otomatis belum aktif. Hubungi admin untuk aktivasi.'; if (r.contactWa) { const l = document.createElement('a'); l.className = 'btn btn-light'; l.style.marginTop = '12px'; l.href = AJ.waLink(r.contactWa); l.rel = 'noopener'; l.target = '_blank'; l.textContent = 'Chat admin di WhatsApp'; m.append(document.createElement('br'), l); } } }
-    catch (e) { m.textContent = e.message; } $('#buy').disabled = false;
+    try {
+      if (AJ.config.payment === 'midtrans' && !openPay.manual) { const r = await AJ.post('/api/checkout', {}); if (r.redirect) { location.href = r.redirect; return; } if (r.already) { location.reload(); return; } }
+      const s0 = await AJ.post('/api/manual/start', {}); if (s0.already) { location.reload(); return; }
+      info = await (await fetch('/api/pay-info')).json(); $('#payBox').hidden = false; showPay(); m.textContent = ''; $('#payBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) { m.textContent = e.message; } $('#buy').disabled = false;
+  }
+  $('#buy').onclick = () => openPay();
+  $('#buyManual').onclick = () => { openPay.manual = true; openPay(); };
+  AJ.ready.then(a => { $('#buyManual').hidden = (a.config || {}).payment !== 'midtrans'; });
+  $('#cpAmt').onclick = e => copy(String(info.order ? info.order.amount : info.price), e.currentTarget);
+  $('#qrPlain').onclick = () => { plainQr = !plainQr; drawQr(); };
+  $('#qrSave').onclick = () => { const a = document.createElement('a'); a.download = 'qris-aanjutawan.png'; a.href = $('#qr').toDataURL('image/png'); a.click(); };
+  async function shrink(file) { const img = await createImageBitmap(file), k = Math.min(1, 1400 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', .82); }
+  $('#pDone').onclick = async () => {
+    const m = $('#pMsg'); m.className = 'msg'; m.textContent = 'Mengirim...'; $('#pDone').disabled = true;
+    try { const f = $('#pProof').files[0]; let proof = ''; if (f) { if (!f.type.startsWith('image/')) throw new Error('Bukti harus berupa foto atau screenshot.'); proof = await shrink(f); }
+      await AJ.post('/api/manual/confirm', { method: $('#pMethod').value, sender: $('#pSender').value, proof }); m.textContent = ''; await refresh(); info && showPay(); $('#reviewBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    catch (e) { m.className = 'msg err'; m.textContent = e.message; } $('#pDone').disabled = false;
   };
   $('#pwForm').onsubmit = async e => {
     e.preventDefault(); const m = $('#pwMsg'); m.className = 'msg'; m.textContent = 'Menyimpan...'; $('#pwSave').disabled = true;
