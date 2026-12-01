@@ -74,6 +74,17 @@ Setelah ada perubahan di GitHub: cPanel, klik **Update from Remote** di menu Git
 
 Halaman `/panduan` berisi video tutorial bernarasi bahasa Indonesia (versi layar lebar 16:9 dan versi HP 9:16, bisa diunduh untuk promosi di Reels) dan langkah bergambar: daftar, membuat video, menambah suara, mengedit naskah, unggah ke Instagram, penulis AI, dan tanya jawab. Link-nya ada di menu beranda, halaman akun, dan studio. File video dan gambarnya ada di `public/assets/panduan/`.
 
+## Pembayaran manual (QRIS, transfer bank, e-wallet)
+
+- Tanpa Midtrans, pembeli melihat QRIS (nominal terisi otomatis), daftar rekening bank dan e-wallet, plus **kode unik 3 digit** di nominal supaya mudah dicocokkan dengan mutasi.
+- Pembeli klik **Saya sudah bayar** (boleh melampirkan foto bukti). Admin mendapat daftar **Pembayaran perlu dicek** di `/admin`; klik **Sudah masuk, buka akses** dan akses pembeli langsung aktif. Kalau email SMTP diatur, admin juga dikirimi email.
+- Rekening, e-wallet dan QRIS diubah di `/admin` bagian **Rekening & QRIS** (QRIS bisa diunggah dari gambar QR asli).
+- Kalau Midtrans diisi, pembeli bisa memilih bayar otomatis atau manual.
+
+## Suara narasi otomatis
+
+Studio bisa membuat suara narasi dengan Gemini TTS memakai API key Gemini gratis milik pengguna (tidak ada biaya di server). Nada otomatis mengikuti gaya bahasa dan emosi tiap kalimat; mode dialog memakai dua suara. Suara juga bisa diunggah dari ElevenLabs, Google AI Studio atau rekaman sendiri.
+
 ## Data pelanggan dan update
 
 - Data disimpan di folder **`aanjutawan-ai-data`** di folder utama akun hosting (di luar folder aplikasi), jadi update atau deploy ulang dari GitHub tidak menghapusnya. Lokasi persisnya tampil di `/admin` bagian **Data & backup**. Bisa diganti dengan variabel `DATA_DIR`.
@@ -120,6 +131,7 @@ Pembuatan video cepat (lebih cepat dari durasi video) memakai WebCodecs: Chrome,
 
 ## Lisensi pihak ketiga
 
+- `qrcode-generator` (MIT) dan `jsQR` (Apache-2.0) di `public/vendor` untuk QRIS
 - `mp4-muxer` (public/vendor) - MIT, lihat `public/vendor/mp4-muxer.LICENSE`
 - `express`, `nodemailer` - MIT
 - Suara narasi video panduan dibuat dengan model suara open-source Piper `id_ID-news_tts` (sherpa-onnx)

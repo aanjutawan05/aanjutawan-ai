@@ -469,7 +469,7 @@ const waNumber = n => String(n || '').replace(/\D/g, '').replace(/^0/, '62');
 const SOCIAL = [['Instagram', 'https://www.instagram.com/aanjutawan05']];
 const fileCache = new Map();
 const readPublic = f => { const p = path.join(ROOT, 'public', f), m = fs.statSync(p).mtimeMs, c = fileCache.get(p); if (c && c.m === m) return c.t; const t = fs.readFileSync(p, 'utf8'); fileCache.set(p, { m, t }); return t; };
-const DESC = 'Pembuat video Reels otomatis di browser untuk kreator, UMKM dan pebisnis online di Indonesia. Satu ide jadi naskah, adegan, musik, teks, caption Instagram dan video MP4 1080×1920 siap upload. 108 gaya animasi, durasi 1 sampai 30 menit, bayar sekali.';
+const DESC = 'Pembuat video Reels otomatis di browser untuk kreator, UMKM dan pebisnis online di Indonesia. Satu ide jadi naskah, adegan, musik, teks, caption Instagram dan video MP4 1080×1920 siap upload. 112 gaya animasi, durasi 1 sampai 30 menit, bayar sekali.';
 function jsonLd(req) {
   const st = settings(), base = siteUrl(req), org = { '@type': 'Organization', '@id': `${base}/#org`, name: CFG.appName, url: `${base}/`, logo: `${base}/assets/favicon.svg`, description: DESC, areaServed: 'ID', sameAs: SOCIAL.map(([, u]) => u) };
   const cp = { '@type': 'ContactPoint', contactType: 'customer support', availableLanguage: ['id'] };
@@ -506,11 +506,12 @@ function llmsTxt(req) {
 ${CFG.appName} adalah aplikasi web berbahasa Indonesia. Pengguna menulis satu ide atau menempel naskah sendiri, memilih gaya animasi dan durasi, lalu studio di browser menulis naskah, menyusun adegan, menambahkan musik, teks dan caption Instagram, dan merender video MP4 tanpa watermark. Tidak perlu memasang aplikasi.
 
 ## Fitur
-- Naskah otomatis (penulis bawaan, AI di perangkat lewat WebGPU, atau Gemini dengan API key milik pengguna), 9 gaya bahasa
-- 108 gaya animasi dalam 16 kategori (stickman, cat air, ukiyo-e, papan kapur, wayang, manga, RPG piksel, voxel, dll.)
+- Naskah otomatis (penulis bawaan, AI di perangkat lewat WebGPU, atau Gemini dengan API key milik pengguna), 10 gaya bahasa
+- 112 gaya animasi dalam 16 kategori (stickman, cat air, ukiyo-e, papan kapur, wayang, manga, RPG piksel, voxel, dll.)
 - Durasi 1, 2, 3, 5, 10, 15, 20 dan 30 menit
 - Narasi satu narator atau dialog dua tokoh
-- Sinkron otomatis dengan file suara (ElevenLabs atau rekaman sendiri)
+- Suara narasi otomatis (Gemini TTS, narasi atau dialog) atau sinkron dengan file suara (ElevenLabs, Google AI Studio, rekaman sendiri)
+- Prompt video AI per adegan untuk Kling/Veo (3D ala Pixar, drama, Minecraft, anime, clay)
 - Video MP4 1080×1920 untuk Instagram Reels, TikTok dan YouTube Shorts, plus caption dan hashtag
 - Video dan naskah yang dibuat adalah milik pengguna
 

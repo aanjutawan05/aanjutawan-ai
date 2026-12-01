@@ -172,6 +172,7 @@ button:disabled{opacity:.5;cursor:default}
       <div class="field"><span class="lab" id="styleLab">Gaya animasi: <span id="styleName" style="color:var(--accent)"></span></span>
         <div class="chips" id="styleCats"></div>
         <div class="styles" role="radiogroup" aria-labelledby="styleLab" id="styles"></div></div>
+      <div class="field"><label for="capStyle">Teks di video</label><select id="capStyle"><option value="">Ikuti gaya animasi</option><option value="tebal">Caption tebal (putih, garis hitam, 2-3 kata)</option><option value="tanpa">Tanpa teks</option></select></div>
       <label class="check"><input type="checkbox" id="auto" checked>Langsung buat video setelah naskah jadi</label>
       <div class="row"><button class="go" id="go">Buat otomatis</button><button id="stop" hidden>Berhenti</button></div>
       <ol class="pipe" id="pipe"><li data-k="naskah">Naskah</li><li data-k="adegan">Adegan</li><li data-k="caption">Caption</li><li data-k="musik">Musik</li><li data-k="video">Video</li></ol>
@@ -233,6 +234,16 @@ button:disabled{opacity:.5;cursor:default}
       <div class="row"><button id="copyCaption">Salin caption</button><span class="status" id="copyCapSt"></span></div>
     </section>
 
+    <section class="panel" id="pvPanel">
+      <h2>Prompt video AI <span class="badge" style="background:var(--bg)">Kling, Veo, Seedance</span></h2>
+      <p class="hint">Mau versi 3D ala Pixar, film drama realistis, atau dunia Minecraft yang dibuat AI video? Pilih gayanya, lalu salin prompt per adegan ke generator video AI. Gabungkan klipnya dengan suara dari bagian Suara narasi.</p>
+      <div class="grid2"><div class="field"><label for="pvStyle">Gaya video AI</label><select id="pvStyle"><option value="pixar">3D ala Pixar</option><option value="drama">Film drama realistis</option><option value="minecraft">Dunia Minecraft (blok)</option><option value="anime">Anime</option><option value="clay">Clay / stop-motion</option></select></div>
+      <div class="field"><label for="pvClip">Panjang tiap klip</label><select id="pvClip"><option value="5">5 detik</option><option value="8" selected>8 detik</option><option value="10">10 detik</option></select></div></div>
+      <div class="row"><button class="go" id="pvGo" type="button">Buat prompt</button><button type="button" id="pvCopy" hidden>Salin semua</button><span class="status" id="pvSt"></span></div>
+      <textarea id="pvOut" rows="12" readonly hidden></textarea>
+      <div class="row" id="pvLinks" hidden><a class="xl" href="https://klingai.com/" target="_blank" rel="noopener">Buka Kling <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg></a><a class="xl" href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener">Buka Google Flow (Veo) <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg></a></div>
+    </section>
+
   </div>
 
   <aside class="side">
@@ -260,11 +271,11 @@ const el = (tag, props = {}, kids = []) => { const e = document.createElement(ta
 const fmt = s => { s = Math.max(0, s); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
 
 // ================= options =================
-const TONES = { gosip: 'Ngobrol santai ala gosip', motivasi: 'Motivasi', haru: 'Haru dan menyentuh', edukasi: 'Edukasi / fakta', lucu: 'Lucu dan santai', cerita: 'Bercerita', religi: 'Religi Islami', bisnis: 'Bisnis dan jualan', parenting: 'Parenting' };
+const TONES = { gosip: 'Ngobrol santai ala gosip', motivasi: 'Motivasi', haru: 'Haru dan menyentuh', edukasi: 'Edukasi / fakta', lucu: 'Lucu dan santai', cerita: 'Bercerita', religi: 'Religi Islami', bisnis: 'Bisnis dan jualan', parenting: 'Parenting' , dunia: 'Cerita "Di dunia ini"'};
 const HEROES = { auto: 'Pilih otomatis', pria: 'Pria', wanita: 'Wanita', hijab: 'Wanita berhijab', anak: 'Anak', kakek: 'Kakek', nenek: 'Nenek' };
 const MOODS = { tenang: 'tenang', senang: 'senang', sedih: 'sedih', semangat: 'semangat', kaget: 'kaget', bingung: 'bingung' };
 const VISUALS = { jam: 'jam', uang: 'uang', hati: 'hati', rumah: 'rumah', keluarga: 'keluarga', buku: 'buku', hp: 'HP', bintang: 'bintang', gunung: 'gunung', pohon: 'tanaman tumbuh', tanya: 'tanda tanya', piala: 'piala', matahari: 'matahari', hujan: 'awan hujan', lampu: 'lampu ide', target: 'target', bulan: 'bulan dan bintang', jalan: 'jalan' };
-const STYLES = { stick: 'Stickman', garis: 'Garis minimalis', angkasa: 'Luar angkasa', kinetik: 'Teks kinetik', grafik: 'Grafik angka', peta: 'Peta rute', voxel: 'Kotak-kotak', lowpoly: 'Low poly retro', gadget: 'Bongkar gadget' };
+const STYLES = { stick: 'Stickman', garis: 'Garis minimalis', angkasa: 'Luar angkasa', kinetik: 'Teks kinetik', grafik: 'Grafik angka', peta: 'Peta rute', voxel: 'Kotak-kotak', lowpoly: 'Low poly retro', gadget: 'Bongkar gadget', pohon: 'Pohon garis', whatif: 'Kartun 3D "Bagaimana jika"', diorama: 'Diorama 3D', editorial: 'Editorial' };
 const DURS = [60, 120, 180, 300, 600, 900, 1200, 1800];
 const IDEAS = ['Kenapa menabung sejak muda itu penting', 'Orang tua yang makin jarang minta apa-apa', 'Cara berhenti menunda pekerjaan', 'Fakta unik tentang tidur siang'];
 
@@ -1383,6 +1394,147 @@ Object.entries(SL_FN).forEach(([id, [fn, fx, ov, cap]]) => { const S = SL['l-' +
 
 const CAPS = { white: ['#ffffff', '#111111', 'Sora', 800, true], yellowbox: ['#111111', '#FFC21A', 'Inter', 700, false, 'box'], serif: ['#f4eee0', '#111111', 'Playfair Display', 700, false], serifdark: ['#2a2018', '#f6efe2', 'Playfair Display', 700, false], hand: ['#1d1a17', '#ffffff', 'Caveat', 700, false], chalk: ['#f2f0e6', '#1c2c25', 'Caveat', 700, false], marker: ['#1B1C20', '#ffffff', 'Permanent Marker', 400, false], crayon: ['#ffffff', '#3a2a20', 'Caveat', 700, false], type: ['#111111', '#ffffff', 'Sora', 800, false], mono: ['#ffffff', '#000000', 'VT323', 400, true], crt: ['#66ff99', '#001a08', 'VT323', 400, true], vhs: ['#ffffff', '#000000', 'VT323', 400, true], bebas: ['#ffffff', '#111111', 'Bebas Neue', 400, true], swiss: ['#111111', '#EAE9E5', 'Sora', 800, false], pop: ['#141414', '#ffffff', 'Bebas Neue', 400, true], manga: ['#121212', '#ffffff', 'Sora', 800, false], pixel: ['#ffffff', '#000000', '"Press Start 2P"', 400, true], riso: ['#FF48B0', '#F4EEE2', 'Sora', 800, true], red: ['#d2201f', '#f6ecd8', 'Playfair Display', 700, false], none: null };
 
+// ================= gaya tambahan: pohon garis, kartun 3D, diorama 3D, editorial =================
+// Pohon garis: satu titik putih tumbuh jadi pohon garis tipis yang terus bercabang dari adegan ke adegan
+function drawPohon(c, sc, i, lt, t) {
+  const FG = '#f5f5f0', depth = 7, m = sc.mood; c.save(); c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  const g = Math.min(depth, 1.1 + i * .85 + ease(clamp(lt / 2.6)) * .95), full = g >= depth;
+  const z = 1.22 - .26 * (g / depth); c.translate(540, 1500); c.scale(z, z); c.translate(-540, -1500);
+  const tips = [], droop = m === 'sedih' ? .1 : 0;
+  c.lineCap = 'round'; c.strokeStyle = FG;
+  const br = (x, y, a, len, d, id) => {
+    const q = clamp(g - d); if (q <= 0) return;
+    const sway = Math.sin(t * .7 + d * .9 + id * .13) * .012 * d, aa = a + sway + (a > 0 ? droop : a < 0 ? -droop : 0) * d * .3;
+    const x2 = x + Math.sin(aa) * len * q, y2 = y - Math.cos(aa) * len * q;
+    c.lineWidth = Math.max(1.6, 4.2 - d * .45); c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke();
+    if (q < 1 || d === depth - 1) { tips.push([x2, y2, q >= 1]); return; }
+    const R = rng(id * 31 + 7), sp = .3 + R() * .22;
+    br(x2, y2, aa - sp, len * (.72 + R() * .08), d + 1, id * 2 + 1); br(x2, y2, aa + sp, len * (.72 + R() * .08), d + 1, id * 2 + 2);
+  };
+  br(540, 1480, 0, 250, 0, 0);
+  c.fillStyle = FG; circ(c, 540, 1480, 12); c.fill();
+  tips.forEach(([x, y, done], k) => { const glow = done ? .55 + .45 * Math.sin(t * 2.4 + k) : .3; c.save(); c.globalAlpha = glow * .35; circ(c, x, y, 13); c.fill(); c.globalAlpha = Math.min(1, glow + .2); circ(c, x, y, done ? 5 : 4); c.fill(); c.restore(); });
+  if (lt < 1.4 || m === 'kaget') { const q = (m === 'kaget' ? (lt * .8) % 1 : lt / 1.4); c.save(); c.globalAlpha = (1 - q) * .8; c.lineWidth = 2; circ(c, 540, 1480, 20 + q * 520); c.stroke(); c.restore(); }
+  if (full || m === 'semangat' || m === 'senang') { const R = rng(i * 5 + 3); for (let k = 0; k < 26; k++) { const tp = tips[Math.floor(R() * tips.length)]; if (!tp) break; const ph = (t * .6 + R()) % 1, a = R() * TAU, d = ph * 90; c.save(); c.globalAlpha = (1 - ph) * .8; c.fillStyle = FG; circ(c, tp[0] + Math.cos(a) * d, tp[1] + Math.sin(a) * d - ph * 40, 2.2); c.fill(); c.restore(); } }
+  c.restore();
+  const kw = keyWord(sc.text); if (kw) { c.save(); c.globalAlpha = clamp((lt - .3) / .6) * .9; txt(c, kw, 540, 300, 52, FG, null, 0, 'Inter', 300); c.restore(); }
+}
+
+// Kartun 3D "bagaimana jika": tokoh 3D dari bola dan kapsul berbayang, langit studio biru, tumbukan slow-motion
+function ball3(c, x, y, r, col, sh = .45) { const g = c.createRadialGradient(x - r * .35, y - r * .42, r * .08, x, y, r * 1.02); g.addColorStop(0, mix(col, '#ffffff', .55)); g.addColorStop(.5, col); g.addColorStop(1, mix(col, '#000000', sh)); c.fillStyle = g; circ(c, x, y, r); c.fill(); }
+function cap3(c, x1, y1, x2, y2, r, col) { const a = Math.atan2(y2 - y1, x2 - x1) + Math.PI / 2, dx = Math.cos(a) * r, dy = Math.sin(a) * r; const g = c.createLinearGradient(x1 - dx, y1 - dy, x1 + dx, y1 + dy); g.addColorStop(0, mix(col, '#ffffff', .35)); g.addColorStop(.45, col); g.addColorStop(1, mix(col, '#000000', .45)); c.strokeStyle = g; c.lineWidth = r * 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+const TOON3 = { pria: ['#3d7bf2', '#2a2f45', '#3b2a20'], wanita: ['#ff6f91', '#33304a', '#5a3524'], hijab: ['#2fb38a', '#35314b', '#8f5fd0'], anak: ['#ffb020', '#3a4a7a', '#3b2a20'], kakek: ['#8a7a6a', '#40404c', '#d9d9d9'], nenek: ['#b06fd0', '#40404c', '#e0e0e0'] };
+function toon3(c, x, y, s, o) {
+  const [shirt, pants, hair] = TOON3[o.role] || TOON3.pria, skin = '#f3c39e', k = s / 700 * (o.role === 'anak' ? .78 : 1), m = o.mood, tt = o.t;
+  c.save(); c.translate(x, y); c.scale(o.flip || 1, 1);
+  c.save(); c.globalAlpha = .22; c.fillStyle = '#1a3550'; c.beginPath(); c.ellipse(0, 0, 150 * k, 30 * k, 0, 0, TAU); c.fill(); c.restore();
+  let hop = m === 'senang' || m === 'semangat' ? Math.abs(Math.sin(tt * 5)) * 40 * k : Math.sin(tt * 2) * 4 * k; c.translate(0, -hop);
+  cap3(c, -40 * k, -260 * k, -46 * k, -30 * k, 30 * k, pants); cap3(c, 40 * k, -260 * k, 46 * k, -30 * k, 30 * k, pants);
+  ball3(c, -50 * k, -22 * k, 32 * k, '#30303a'); ball3(c, 50 * k, -22 * k, 32 * k, '#30303a');
+  const up = m === 'semangat' || m === 'senang' ? -1 : m === 'kaget' ? -.6 : 0, sw = Math.sin(tt * 3) * .15;
+  cap3(c, -88 * k, -470 * k, -150 * k, (-300 + up * 260) * k + sw * 40 * k, 26 * k, shirt); cap3(c, 88 * k, -470 * k, 150 * k, (-300 + up * 260) * k - sw * 40 * k, 26 * k, shirt);
+  ball3(c, -150 * k, (-300 + up * 260) * k + sw * 40 * k, 24 * k, skin, .3); ball3(c, 150 * k, (-300 + up * 260) * k - sw * 40 * k, 24 * k, skin, .3);
+  const g = c.createLinearGradient(-110 * k, 0, 110 * k, 0); g.addColorStop(0, mix(shirt, '#ffffff', .3)); g.addColorStop(.5, shirt); g.addColorStop(1, mix(shirt, '#000000', .4)); c.fillStyle = g; rr(c, -105 * k, -520 * k, 210 * k, 290 * k, 90 * k); c.fill();
+  ball3(c, 0, -640 * k, 150 * k, skin, .32);
+  if (o.role === 'hijab') { c.fillStyle = hair; c.beginPath(); c.arc(0, -650 * k, 162 * k, Math.PI * .95, Math.PI * 2.05); c.lineTo(150 * k, -560 * k); c.quadraticCurveTo(0, -470 * k, -150 * k, -560 * k); c.closePath(); c.fill(); ball3(c, 0, -640 * k, 118 * k, skin, .3); }
+  else { const hg = c.createRadialGradient(-40 * k, -760 * k, 10 * k, 0, -700 * k, 170 * k); hg.addColorStop(0, mix(hair, '#ffffff', .25)); hg.addColorStop(1, mix(hair, '#000000', .35)); c.fillStyle = hg; c.beginPath(); c.arc(0, -655 * k, 156 * k, Math.PI * 1.02, Math.PI * 1.98); c.quadraticCurveTo(80 * k, -690 * k, -40 * k, -680 * k); c.quadraticCurveTo(-120 * k, -660 * k, -152 * k, -640 * k); c.closePath(); c.fill(); if (o.role === 'wanita' || o.role === 'nenek') { ball3(c, -150 * k, -590 * k, 50 * k, hair, .4); ball3(c, 150 * k, -590 * k, 50 * k, hair, .4); } }
+  const ey = -650 * k, blink = Math.sin(tt * 1.7) > .97 ? .15 : 1, eh = (m === 'kaget' ? 34 : 26) * k * blink;
+  [-52, 52].forEach(ex => { c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(ex * k, ey, 24 * k, eh, 0, 0, TAU); c.fill(); c.fillStyle = '#1b1b24'; c.beginPath(); c.ellipse(ex * k + 4 * k, ey + 3 * k, 12 * k, Math.max(2, 15 * k * blink), 0, 0, TAU); c.fill(); c.fillStyle = '#fff'; circ(c, ex * k + 8 * k, ey - 4 * k, 4 * k); c.fill(); });
+  c.strokeStyle = '#6b3424'; c.lineWidth = 9 * k; c.lineCap = 'round'; c.beginPath();
+  if (m === 'kaget') { c.fillStyle = '#6b3424'; c.ellipse(0, -565 * k, 22 * k, 30 * k, 0, 0, TAU); c.fill(); }
+  else if (m === 'sedih') { c.arc(0, -540 * k, 40 * k, Math.PI * 1.2, Math.PI * 1.8); c.stroke(); }
+  else if (m === 'bingung') { c.moveTo(-36 * k, -565 * k); c.quadraticCurveTo(0, -585 * k, 36 * k, -560 * k); c.stroke(); }
+  else { c.arc(0, -600 * k, 52 * k, Math.PI * .2, Math.PI * .8); c.stroke(); }
+  c.fillStyle = 'rgba(255,120,120,.25)'; circ(c, -95 * k, -590 * k, 22 * k); c.fill(); circ(c, 95 * k, -590 * k, 22 * k); c.fill();
+  c.restore();
+}
+function drawWhatif(c, sc, i, lt, t) {
+  const m = sc.mood, slow = m === 'kaget' || m === 'semangat';
+  const hit = 1.5, tt = !slow || lt < hit - .3 ? lt : lt < hit + .9 ? hit - .3 + (lt - (hit - .3)) * .3 : hit - .3 + 1.2 * .3 + (lt - hit - .9);
+  c.save();
+  const shake = slow && lt > hit && lt < hit + .5 ? (1 - (lt - hit) / .5) * 14 : 0, z = 1.04 + .06 * clamp(lt / 6);
+  c.translate(540 + Math.sin(t * .35) * 14 + (rng(Math.floor(lt * 60))() - .5) * shake, 960 + (rng(Math.floor(lt * 60) + 9)() - .5) * shake); c.scale(z, z); c.translate(-540, -960);
+  const sky = c.createLinearGradient(0, -200, 0, 1500); sky.addColorStop(0, m === 'sedih' ? '#7f9bb8' : '#4fa6ec'); sky.addColorStop(1, m === 'sedih' ? '#d6e0ea' : '#d4efff'); c.fillStyle = sky; c.fillRect(-200, -200, W + 400, H + 400);
+  const fl = c.createRadialGradient(540, 1420, 60, 540, 1420, 900); fl.addColorStop(0, '#ffffff'); fl.addColorStop(.6, '#e3f1fb'); fl.addColorStop(1, 'rgba(227,241,251,0)'); c.fillStyle = fl; c.beginPath(); c.ellipse(540, 1430, 900, 330, 0, 0, TAU); c.fill();
+  c.fillStyle = '#e6f3fc'; c.fillRect(-200, 1440, W + 400, H);
+  const cs = castOf(), sp = sc.sp ? 1 : 0;
+  const pv = sc.visual || 'bintang', pop = back(clamp((lt - .2) / .5));
+  if (pop > 0 && !slow) { const fy = 640 + Math.sin(t * 1.6) * 18; c.save(); c.globalAlpha = .18; c.fillStyle = '#1a3550'; c.beginPath(); c.ellipse(820, 1440, 120 * pop, 22 * pop, 0, 0, TAU); c.fill(); c.restore(); icon(c, pv, 820, fy, .75 * pop, t, lt); }
+  if (cs) [1 - sp, sp].forEach(k => toon3(c, k ? 740 : 330, 1440 + (k === sp ? 20 : 0), k === sp ? 720 : 660, { role: castRole(k), mood: k === sp ? m : 'tenang', t: tt + k, flip: k ? -1 : 1 }));
+  else toon3(c, slow ? 470 : 400, 1450, 760, { role: project.hero || 'pria', mood: lt > hit || !slow ? m : 'tenang', t: tt });
+  if (slow) {
+    const fx = 760, fy = 1120, q = clamp(tt / (hit - .1));
+    if (q < 1) { const bx = lerp(1180, fx, q), by = lerp(-150, fy, q * q); c.save(); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 18; c.beginPath(); c.moveTo(bx + 120, by - 160); c.lineTo(bx, by); c.stroke(); c.restore(); ball3(c, bx, by, 70, '#ff5a3c', .5); }
+    else {
+      const e = lt - hit; for (let r = 0; r < 4; r++) { const qq = clamp((e * .9 - r * .18)); if (qq <= 0 || qq >= 1) continue; c.save(); c.globalAlpha = (1 - qq) * .55; c.strokeStyle = '#e8262e'; c.lineWidth = 26 * (1 - qq) + 4; c.beginPath(); c.ellipse(fx, fy + 40, 60 + qq * 760, 20 + qq * 260, 0, 0, TAU); c.stroke(); c.restore(); }
+      const R = rng(i * 17 + 4); for (let k = 0; k < 18; k++) { const a = -Math.PI * (.1 + R() * .8), v = 300 + R() * 600, d = Math.min(e, 2.2); const x = fx + Math.cos(a) * v * d, y = fy + Math.sin(a) * v * d + 520 * d * d; if (y < 1460) ball3(c, x, y, 10 + R() * 16, R() > .5 ? '#ff7a4c' : '#9aa7b8'); }
+      if (e < .25) { c.save(); c.globalAlpha = (1 - e / .25) * .55; c.fillStyle = '#ffffff'; c.fillRect(-200, -200, W + 400, H + 400); c.restore(); }
+      c.save(); c.globalAlpha = clamp(.35 - e * .15) ; c.fillStyle = '#e8262e'; c.fillRect(-200, -200, W + 400, H + 400); c.restore();
+    }
+  } else if (m === 'sedih') { const R = rng(i * 3 + 1); [[400, 300, 90], [520, 260, 120], [650, 300, 95]].forEach(([x, y, r]) => ball3(c, x, y + Math.sin(t) * 6, r, '#8994a6', .35)); c.save(); c.globalAlpha = .5; for (let k = 0; k < 40; k++) { const rx = 330 + R() * 420, ry = 360 + (R() * 900 + t * 650) % 900; seg(c, rx, ry, rx - 6, ry + 34, 4, '#ffffff'); } c.restore(); }
+  else if (m === 'senang') { const R = rng(i * 7 + 2), cols = ['#ff5a7a', '#ffd23f', '#4fc3f7', '#6fcf7f']; for (let k = 0; k < 34; k++) { const x = R() * W, y = ((R() * 1500 + t * 380) % 1500) - 100, a = t * 3 + k; c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = cols[k % 4]; c.fillRect(-10, -6, 20, 12); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(-10, 2, 20, 4); c.restore(); } }
+  else if (m === 'bingung') { for (let k = 0; k < 3; k++) { const a = t * 1.2 + k * TAU / 3, x = 400 + Math.cos(a) * 200, y = 640 + Math.sin(a) * 50; c.save(); c.shadowColor = 'rgba(0,0,0,.3)'; c.shadowOffsetY = 8; c.shadowBlur = 8; txt(c, '?', x, y, 120 + Math.sin(a) * 20, '#ffd23f', '#c27a00', 8); c.restore(); } }
+  c.restore();
+}
+
+// Diorama 3D: pulau kecil melayang dengan pohon, rumah, cuaca; tokoh 2D di atas dunia 3D
+const DIO_BG = { tenang: ['#ffe9d6', '#ffcfdc'], senang: ['#fff4c2', '#ffd29a'], sedih: ['#c9d3e6', '#93a5c4'], semangat: ['#ffd9c2', '#ff9f8a'], kaget: ['#e6dcff', '#b49dff'], bingung: ['#d7f2ec', '#9fdccd'] };
+function drawDiorama(c, sc, i, lt, t) {
+  const m = sc.mood, bg = DIO_BG[m] || DIO_BG.tenang; c.save();
+  const g0 = c.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, bg[0]); g0.addColorStop(1, bg[1]); c.fillStyle = g0; c.fillRect(0, 0, W, H);
+  const R0 = rng(i * 11 + 2); c.save(); c.globalAlpha = .5; for (let k = 0; k < 4; k++) { const x = ((R0() * 1400 + t * (10 + k * 5)) % 1500) - 200, y = 180 + R0() * 380; cloud(c, x, y, 40 + R0() * 30, '#ffffff', 0); } c.restore();
+  const z = 1 + .05 * clamp(lt / 6), bob = Math.sin(t * .9) * 10, cx = 540 + Math.sin(t * .25) * 24, cy = 1160 + bob, hw = 440, hh = 220, th = 170;
+  c.translate(540, 1100); c.scale(z, z); c.translate(-540, -1100);
+  const P = (u, v) => [cx + (u - v) * hw * .5, cy + (u + v) * hh * .5];
+  c.save(); c.globalAlpha = .18; c.fillStyle = '#3b2a4a'; c.beginPath(); c.ellipse(540, 1620, 380 - bob, 50, 0, 0, TAU); c.fill(); c.restore();
+  const poly = (pts, col) => { c.beginPath(); pts.forEach(([x, y], k) => k ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = col; c.fill(); };
+  const L = P(-1, 1), Bt = P(1, 1), Rt = P(1, -1), Tp = P(-1, -1);
+  poly([L, Bt, [Bt[0], Bt[1] + th], [L[0], L[1] + th]], '#b5774f'); poly([Bt, Rt, [Rt[0], Rt[1] + th], [Bt[0], Bt[1] + th]], '#8e5a3b');
+  [[.33, '#c48a5e'], [.66, '#a06a46']].forEach(([f, col]) => { c.strokeStyle = col; c.lineWidth = 4; c.beginPath(); c.moveTo(L[0], L[1] + th * f); c.lineTo(Bt[0], Bt[1] + th * f); c.lineTo(Rt[0], Rt[1] + th * f); c.stroke(); });
+  poly([Tp, Rt, Bt, L], m === 'sedih' ? '#7fae74' : '#8fd16a'); poly([Tp, Rt, P(1, -.86), P(-.86, -1)], 'rgba(255,255,255,.12)');
+  const pond = P(.45, .5); c.fillStyle = '#69c3f0'; c.beginPath(); c.ellipse(pond[0], pond[1], 90, 40, 0, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.ellipse(pond[0] - 20, pond[1] - 8, 30, 8, 0, 0, TAU); c.fill();
+  const items = [];
+  [[-.7, -.3], [-.55, .5], [.6, -.6], [.75, .2]].forEach(([u, v], k) => items.push({ u, v, d: (u + v), draw: () => { const [x, y] = P(u, v), s = 1 + (k % 2) * .2; c.fillStyle = '#7a4a2a'; c.fillRect(x - 9 * s, y - 60 * s, 18 * s, 60 * s); ball3(c, x, y - 110 * s + Math.sin(t * 1.5 + k) * 3, 62 * s, k % 2 ? '#4fb36a' : '#6cc65a', .35); } }));
+  items.push({ u: -.2, v: -.55, d: -.75, draw: () => { const [x, y] = P(-.2, -.55), w = 120, h = 110; poly([[x - w, y - h], [x, y - h + 50], [x, y + 50], [x - w, y]], '#fff1dc'); poly([[x, y - h + 50], [x + w, y - h], [x + w, y], [x, y + 50]], '#e8cfae'); poly([[x - w - 10, y - h], [x, y - h - 110], [x, y - h + 50]], '#e25b4a'); poly([[x, y - h - 110], [x + w + 10, y - h], [x, y - h + 50]], '#b8402f'); c.fillStyle = m === 'tenang' || m === 'sedih' ? '#ffd76a' : '#7fc6f0'; c.fillRect(x - 80, y - 60, 34, 34); c.fillStyle = '#8a5a3a'; c.fillRect(x + 40, y - 40, 30, 60);
+    if (m === 'semangat') { const fx = x + w + 10, fy = y - h; seg(c, fx, fy, fx, fy - 140, 6, '#5a4030'); c.beginPath(); c.moveTo(fx, fy - 140); for (let k = 0; k <= 8; k++) c.lineTo(fx + k * 11, fy - 140 + Math.sin(t * 6 + k * .7) * 6 + k * .5); c.lineTo(fx + 88, fy - 100 + Math.sin(t * 6 + 5.6) * 6); c.lineTo(fx, fy - 100); c.closePath(); c.fillStyle = '#ff4d4d'; c.fill(); } } });
+  const cs = castOf(), sp = sc.sp ? 1 : 0, walk = Math.sin(lt * .6) * .08;
+  const ppl = cs ? [[0, -.05 + walk, .32, 1 - sp], [1, .28, .05, sp]] : [[0, .05 + walk, .2, -1]];
+  ppl.forEach(([n, u, v, k]) => items.push({ u, v, d: u + v + .01, draw: () => { const [x, y] = P(u, v); c.save(); c.shadowColor = 'rgba(40,20,60,.35)'; c.shadowOffsetX = 10; c.shadowOffsetY = 6; stick(c, { x, y, s: 330, role: k < 0 ? (project.hero || 'pria') : castRole(k), mood: k < 0 || k === sp ? m : 'tenang', t: t + n, lt, col: k > 0 ? HERO_COL[1] : HERO_COL[0], col2: k > 0 ? '#1fbf8f' : '#7d5bd6', flip: n ? -1 : 1 }); c.restore(); } }));
+  items.sort((a, b) => a.d - b.d).forEach(it => it.draw());
+  const pop = back(clamp((lt - .25) / .5)); if (pop > 0) { const y = 470 + Math.sin(t * 1.4) * 14; c.save(); c.strokeStyle = 'rgba(80,60,90,.35)'; c.lineWidth = 3; c.setLineDash([8, 10]); c.beginPath(); c.moveTo(540, y + 110); c.lineTo(cx, cy - 120); c.stroke(); c.restore(); icon(c, sc.visual || 'bintang', 540, y, .62 * pop, t, lt); }
+  if (m === 'sedih') { ball3(c, 760, 330, 80, '#8b95a8', .3); ball3(c, 860, 310, 100, '#8b95a8', .3); ball3(c, 960, 340, 80, '#8b95a8', .3); const R = rng(i); c.save(); c.globalAlpha = .55; for (let k = 0; k < 30; k++) { const rx = 700 + R() * 320, ry = 380 + (R() * 800 + t * 600) % 800; seg(c, rx, ry, rx - 5, ry + 30, 3, '#ffffff'); } c.restore(); }
+  else if (m === 'senang') { ball3(c, 880, 300, 90, '#ffd23f', .2); for (let k = 0; k < 3; k++) { const bx = ((t * 60 + k * 230) % 1300) - 100, by = 420 + k * 50 + Math.sin(t * 3 + k) * 10; c.strokeStyle = '#4a3a5a'; c.lineWidth = 5; c.beginPath(); c.moveTo(bx - 16, by - 6 + Math.sin(t * 9 + k) * 6); c.lineTo(bx, by); c.lineTo(bx + 16, by - 6 + Math.sin(t * 9 + k) * 6); c.stroke(); } }
+  else if (m === 'kaget' && (lt % 1.6) < .18) { c.save(); c.globalAlpha = .6; c.fillStyle = '#ffffff'; c.fillRect(-100, -100, W + 200, H + 200); c.restore(); c.beginPath(); c.moveTo(820, 200); c.lineTo(760, 420); c.lineTo(820, 420); c.lineTo(740, 640); c.lineWidth = 12; c.strokeStyle = '#ffe14a'; c.stroke(); }
+  else if (m === 'bingung') { const [x, y] = P(.05, .2); txt(c, '?', x + 60, y - 430 + Math.sin(t * 2) * 10, 110, '#ffffff', '#5a3a7a', 10); }
+  c.restore();
+}
+
+// Editorial: latar terang, huruf hitam tebal tidak simetris, aksen kuning, kata muncul mengikuti suara
+const ED_THEME = [['#f3f1ec', '#111111', '#ffd400'], ['#ffffff', '#111111', '#ffcc00'], ['#111111', '#f6f4ef', '#ffd400'], ['#efece5', '#111111', '#ffe14d']];
+function drawEditorial(c, sc, i, lt, t, T, words) {
+  const [bg, fg, ac] = ED_THEME[i % 5 === 3 ? 2 : i % 2 ? 1 : i % 4 === 2 ? 3 : 0]; c.save(); c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  c.save(); c.globalAlpha = .07; c.strokeStyle = fg; c.lineWidth = 2; for (let x = 90; x < W; x += 150) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); } c.restore();
+  const num = (sc.text.match(/\d[\d.,]*/) || [])[0];
+  if (num) { c.save(); c.globalAlpha = .08; txt(c, num, 1040, 1520, 420, fg, null, 0, 'Sora', 800, 'right'); c.restore(); }
+  const rot = Math.sin(t * .4) * .05, cp = back(clamp((lt - .1) / .5));
+  c.save(); c.translate(820 + Math.sin(t * .6) * 14, 380); c.rotate(rot); c.globalAlpha = .9; c.strokeStyle = fg; c.lineWidth = 3; circ(c, 0, 0, 230 * cp); c.stroke(); c.restore();
+  if (cp > 0) { c.save(); c.shadowColor = 'rgba(0,0,0,.22)'; c.shadowBlur = 30; c.shadowOffsetY = 18; c.fillStyle = ac; circ(c, 820, 380, 170 * cp); c.fill(); c.restore(); icon(c, sc.visual || 'bintang', 820, 380, .62 * cp, t, lt); }
+  const bars = clamp((lt - .2) / .6); c.fillStyle = ac; c.fillRect(90, 250, 220 * ease(bars), 16); c.fillStyle = fg; c.globalAlpha = .6; txt(c, String(i + 1).padStart(2, '0'), 90, 320, 40, fg, null, 0, 'Inter', 600, 'left'); c.globalAlpha = 1;
+  const ws = sc.text.trim().split(/\s+/), kw = keyWord(sc.text); let size = 140, lines;
+  const wrap = sz => { c.font = `800 ${sz}px Sora, sans-serif`; const out = [[]]; let wd = 0; ws.forEach((w, k) => { const ww = c.measureText(w + ' ').width; if (wd + ww > 900 && out[out.length - 1].length) { out.push([]); wd = 0; } out[out.length - 1].push(k); wd += ww; }); return out; };
+  for (; size > 58; size -= 6) { lines = wrap(size); if (lines.length * size * 1.08 < 980) break; }
+  lines = wrap(size); const lh = size * 1.08, y0 = 1180 - (lines.length - 1) * lh / 2;
+  lines.forEach((ln, li) => {
+    let x = 90; const y = y0 + li * lh; c.font = `800 ${size}px Sora, sans-serif`;
+    ln.forEach(k => { const w = ws[k], ww = c.measureText(w).width, tw = words ? words[k] : null, up = tw ? eOut(clamp((T - tw.s + .05) / .25)) : eOut(clamp((lt - .15 - k * .06) / .3));
+      const isKw = kw && w.toLowerCase().replace(/[^\p{L}-]/gu, '') === kw;
+      if (isKw) { const q = ease(clamp((up - .3) / .7)); c.fillStyle = ac; c.fillRect(x - 10, y - size * .5, (ww + 20) * q, size * 1.0); }
+      if (up > 0) { c.save(); c.beginPath(); c.rect(x - 12, y - size * .62, ww + 24, size * 1.24); c.clip(); txt(c, w, x, y + (1 - up) * size * 1.4, size, isKw && fg !== '#111111' ? '#111111' : fg, null, 0, 'Sora', 800, 'left'); c.restore(); }
+      x += ww + c.measureText(' ').width; });
+  });
+  c.restore();
+}
+
 function drawStyle(c, style, sc, i, lt, t, T, words) {
   if (SL[style]) { const S = SL[style]; if (S.b === 'special') return drawStyle(c, S.v, sc, i, lt, t, T, words); return drawLib(c, S, sc, i, lt, t, T, words); }
   if (style === 'garis') drawGaris(c, sc, i, lt, t);
@@ -1393,6 +1545,10 @@ function drawStyle(c, style, sc, i, lt, t, T, words) {
   else if (style === 'voxel') drawVoxel(c, sc, i, lt, t);
   else if (style === 'lowpoly') drawLowpoly(c, sc, i, lt, t);
   else if (style === 'gadget') drawGadget(c, sc, i, lt, t);
+  else if (style === 'pohon') drawPohon(c, sc, i, lt, t);
+  else if (style === 'whatif') drawWhatif(c, sc, i, lt, t);
+  else if (style === 'diorama') drawDiorama(c, sc, i, lt, t);
+  else if (style === 'editorial') drawEditorial(c, sc, i, lt, t, T, words);
   else drawStickScene(c, sc, i, lt, t);
 }
 
@@ -1435,7 +1591,8 @@ function templateWrite(idea, tone, dur) {
     scenes.push({ text, mood, visual });
   }));
   if (scenes.length < n) { const close = scenes.splice(-2), mid = POOL.alasan.concat(POOL.solusi.slice(1), POOL.masalah, POOL.puncak); let r = 0; while (scenes.length < n - 2) { shuffle(mid).forEach(s => { if (scenes.length >= n - 2) return; let text = s.replace(/\{T\}/g, T); if (tone === 'gosip') text = gosipify(text, scenes.length, R); const low = text.toLowerCase(); scenes.push({ text, mood: (MOOD_RE.find(([re]) => re.test(low)) || [])[1] || 'tenang', visual: (VIS_RE.find(([re]) => re.test(low)) || [])[1] || ['lampu', 'jalan', 'pohon', 'bintang'][scenes.length % 4] }); }); if (++r > 8) break; } scenes.push(...close); }
-  const tags = ['#' + (T.split(' ').map(w => w.replace(/[^a-z0-9]/gi, '').toLowerCase()).filter(w => w.length > 3)[0] || 'renungan'), { gosip: '#ceritaseru', motivasi: '#motivasi', haru: '#renungan', edukasi: '#edukasi', lucu: '#relatable', cerita: '#cerita', religi: '#islami', bisnis: '#bisnis', parenting: '#parenting' }[tone], '#reelsindonesia'];
+  if (tone === 'dunia' && scenes.length > 2) { scenes[0] = Object.assign(scenes[0], { text: `Di dunia ini, ada satu aturan yang jarang orang sadari tentang ${T}.`, mood: 'bingung' }); scenes[scenes.length - 1] = Object.assign(scenes[scenes.length - 1], { text: 'Dan begitulah dunia ini bekerja. Kalau kamu hidup di sana, apa yang akan kamu lakukan?', mood: 'tenang' }); }
+  const tags = ['#' + (T.split(' ').map(w => w.replace(/[^a-z0-9]/gi, '').toLowerCase()).filter(w => w.length > 3)[0] || 'renungan'), { gosip: '#ceritaseru', motivasi: '#motivasi', haru: '#renungan', edukasi: '#edukasi', lucu: '#relatable', cerita: '#cerita', religi: '#islami', bisnis: '#bisnis', parenting: '#parenting', dunia: '#ceritafiksi' }[tone], '#reelsindonesia'];
   const caption = `${scenes[0].text}\n\n${scenes[1].text} ${scenes[2] ? scenes[2].text : ''}\n\nMenurutmu gimana? Tulis di komentar ya.\n\n${tags.join(' ')}`;
   return { title: T.charAt(0).toUpperCase() + T.slice(1), scenes, caption, writer: 'template' };
 }
@@ -1518,7 +1675,7 @@ if (wMode === 'local' && localModel && navigator.gpu) import('/vendor/web-llm.js
 // akun di bilah atas
 fetch('/api/me').then(r => r.json()).then(j => { if (!j.user) { location.href = '/masuk?next=/studio'; return; } $('#who').textContent = j.user.name; $('#adminLink').hidden = !j.user.admin; }).catch(() => {});
 $('#logout').onclick = async () => { await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); location.href = '/'; };
-const TONE_GUIDE = { gosip: 'Tulis seperti sedang bercerita atau bergosip ke teman dekat sambil ngopi: pakai sapaan dan kata seru yang wajar seperti "eh", "tau nggak sih", "jadi gini", "nah", "serius deh", "asli", kata santai seperti nggak, udah, aja, banget, gitu, bikin. Kalimat pendek dan mengalir, ada jeda dramatis, pertanyaan retoris, dan sedikit rasa penasaran supaya pendengar betah. Pakai aku dan kamu. Enak didengar saat dibacakan suara AI: hindari singkatan aneh, huruf kapital berlebihan, dan tanda baca berulang. Jangan menjelekkan, menuduh, atau menyebut nama orang sungguhan.' };
+const TONE_GUIDE = { gosip: 'Tulis seperti sedang bercerita atau bergosip ke teman dekat sambil ngopi: pakai sapaan dan kata seru yang wajar seperti "eh", "tau nggak sih", "jadi gini", "nah", "serius deh", "asli", kata santai seperti nggak, udah, aja, banget, gitu, bikin. Kalimat pendek dan mengalir, ada jeda dramatis, pertanyaan retoris, dan sedikit rasa penasaran supaya pendengar betah. Pakai aku dan kamu. Enak didengar saat dibacakan suara AI: hindari singkatan aneh, huruf kapital berlebihan, dan tanda baca berulang. Jangan menjelekkan, menuduh, atau menyebut nama orang sungguhan.' , dunia: 'Format cerita fiksi "Di dunia ini": kalimat pertama wajib diawali "Di dunia ini," lalu jelaskan satu aturan unik dunia tersebut yang berkaitan dengan topik. Lanjutkan dengan kisah satu tokoh yang hidup di dunia itu, kalimat pendek-pendek seperti narator video cerita, ketegangan naik pelan-pelan, dan tutup dengan kejutan atau pelajaran yang membuat penonton berpikir.'};
 function prompt(idea, tone, dur, hero, dlg) {
   const words = Math.round(dur * 2.3), n = Math.round(dur / (dlg ? 4.2 : 5.2));
   return `Kamu penulis naskah video Reels Instagram berbahasa Indonesia. Video animasi 9:16 dengan ${dlg ? 'dialog dua suara' : 'narasi suara'}.
@@ -1640,14 +1797,17 @@ const stage = $('#stage'), out = stage.getContext('2d');
 const capClean = s => s.toLowerCase().replace(/[-–—]/g, ' ').replace(/[^\p{L}\p{N}% ]/gu, '').replace(/\s+/g, ' ').trim();
 function drawCaption(c, T) {
   if (castOf()) drawSpeaker(c, T);
-  if (project.style === 'kinetik') return;
+  if (project.style === 'kinetik' || project.style === 'editorial' || project.cap === 'tanpa') return;
   const ch = timing.chunks.find(x => T >= x.s && T < x.e); if (!ch) return;
   const k = back(clamp((T - ch.s) / .12)), sc = .8 + .2 * k; c.save(); c.translate(540, 1580); c.scale(sc, sc);
+  // caption tebal: putih huruf besar, garis tepi hitam, bayangan tegas, 2-3 kata
+  if (project.cap === 'tebal') { const s2 = capClean(ch.text).toUpperCase(); let size = 92; c.font = `800 ${size}px Sora, sans-serif`; while (size > 56 && c.measureText(s2).width > 940) { size -= 4; c.font = `800 ${size}px Sora, sans-serif`; }
+    c.translate(0, -60); txt(c, s2, 9, 10, size, '#000000', '#000000', 20); txt(c, s2, 0, 0, size, '#ffffff', '#000000', 18); c.restore(); return; }
   const LS = SL[project.style];
   if (LS) { const cf = CAPS[LS.cap]; if (cf) { const s2 = cf[4] ? capClean(ch.text).toUpperCase() : capClean(ch.text), fam = cf[2], size = fam.includes('Press') ? 44 : fam === 'VT323' ? 86 : fam === 'Caveat' ? 90 : 70;
     if (cf[5] === 'box') { c.font = `${cf[3]} ${size}px ${fam}, sans-serif`; const w = c.measureText(s2).width + 50; c.fillStyle = cf[1]; c.fillRect(-w / 2, -size * .72, w, size * 1.44); txt(c, s2, 0, 0, size, cf[0], null, 0, fam, cf[3]); }
     else txt(c, s2, 0, 0, size, cf[0], cf[1], 12, fam, cf[3]); } c.restore(); return; }
-  if (project.style === 'garis') txt(c, capClean(ch.text), 0, 0, 62, '#f4f4f0', null, 0, 'Inter', 500);
+  if (project.style === 'garis' || project.style === 'pohon') txt(c, capClean(ch.text), 0, 0, 62, '#f4f4f0', null, 0, 'Inter', project.style === 'pohon' ? 300 : 500);
   else if (project.style === 'lowpoly') txt(c, capClean(ch.text), 0, 0, 64, '#ffe14a', '#000000', 9, 'Sora', 700);
   else if (project.style === 'voxel') txt(c, capClean(ch.text).toUpperCase(), 0, 0, 46, '#ffffff', '#1a1a1a', 12, '"Press Start 2P"', 400);
   else { c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 16; c.shadowOffsetY = 6; txt(c, capClean(ch.text).toUpperCase(), 0, 0, 76, '#ffffff', project.style === 'angkasa' ? '#1b1446' : INK, 14); c.shadowColor = 'transparent'; txt(c, capClean(ch.text).toUpperCase(), 0, 0, 76, '#ffffff', null, 0); }
@@ -1909,6 +2069,31 @@ $('#copyFull2').onclick = () => copy(fullText(), $('#copyFull2St'));
 $('#copyCaption').onclick = () => copy($('#caption').value, $('#copyCapSt'));
 
 // voice upload
+
+// ================= prompt video AI (3D Pixar, drama, Minecraft, anime, clay) =================
+const PV_STYLE = { pixar: 'Pixar-style 3D animated film still, soft global illumination, rounded stylized proportions, expressive faces, detailed textures', drama: 'cinematic live-action short drama, realistic Indonesian actors, natural skin tones, shallow depth of field, 35mm film look', minecraft: 'Minecraft-style blocky voxel world, cubic characters and blocks, crisp game render', anime: 'Japanese anime style, clean cel shading, vibrant colors, detailed painted background', clay: 'claymation stop-motion style, handmade clay characters, fingerprint textures, miniature handcrafted set' };
+const PV_ROLE = { pria: 'a young Indonesian man with short black hair, blue hoodie', wanita: 'a young Indonesian woman with long dark hair, pink cardigan', hijab: 'a young Indonesian woman wearing a teal hijab and modest outfit', anak: 'a cheerful Indonesian kid, yellow t-shirt', kakek: 'a kind Indonesian grandfather with gray hair, batik shirt', nenek: 'a kind Indonesian grandmother with a gray hair bun, batik blouse' };
+const PV_ACT = { tenang: 'standing calmly with a soft smile', senang: 'laughing happily with bright eyes and a little bounce', sedih: 'looking down sadly with slumped shoulders and teary eyes', semangat: 'pumping a fist with determination, energetic pose', kaget: 'gasping in surprise, wide eyes, hands on cheeks', bingung: 'scratching the head with a puzzled frown' };
+const PV_LIGHT = { tenang: 'soft warm afternoon light', senang: 'bright sunny colorful light', sedih: 'cool blue overcast light with light rain', semangat: 'golden hour rim light', kaget: 'dramatic high-contrast light', bingung: 'soft diffused light' };
+const PV_SET = { jam: 'in a cozy bedroom with a big wall clock', uang: 'at a small desk with coins and a piggy bank', hati: 'in a warm living room with soft fairy lights', rumah: 'in front of a simple Indonesian house', keluarga: 'in a family dining room', buku: 'in a quiet study corner full of books', hp: 'on a sofa holding a smartphone', bintang: 'on a rooftop under a starry sky', gunung: 'on a hill overlooking green mountains', pohon: 'in a garden next to a growing plant', tanya: 'in a small room with question marks drawn on a chalkboard', piala: 'on a stage holding a trophy', matahari: 'outdoors on a bright sunny street', hujan: 'by a window on a rainy day', lampu: 'at a desk with a glowing light bulb idea', target: 'at an archery range aiming at a target', bulan: 'on a balcony under the moon and stars', jalan: 'walking along a quiet village road' };
+const PV_SHOT = ['medium shot', 'close-up', 'wide establishing shot', 'over-the-shoulder shot', 'low-angle shot'], PV_CAM = ['slow push-in', 'gentle orbit around the character', 'static camera with subtle handheld motion', 'slow dolly to the left', 'slow tilt up'];
+function pvBuild() {
+  const st = $('#pvStyle').value, clip = +$('#pvClip').value, cs = castOf(), sty = PV_STYLE[st];
+  const people = cs ? cs.map((p, k) => ({ name: p.name || 'Tokoh ' + (k + 1), desc: PV_ROLE[p.role] || PV_ROLE.pria })) : [{ name: 'Tokoh utama', desc: PV_ROLE[project.hero] || PV_ROLE.pria }];
+  const L = [`JUDUL: ${project.title || 'Video'}`, `GAYA: ${$('#pvStyle').selectedOptions[0].textContent} · rasio 9:16 · tiap klip ${clip} detik`, '', 'LANGKAH 1 · LEMBAR KARAKTER (buat sekali sebagai gambar referensi, lalu pakai di setiap klip supaya wajah tokoh konsisten):'];
+  people.forEach(p => L.push(`- ${p.name}: ${sty}, character sheet of ${p.desc}, full body front view, side view and back view, neutral expression and smiling expression, plain light background, no text`));
+  L.push('', 'LANGKAH 2 · PROMPT PER ADEGAN (tempel ke generator video, lampirkan gambar karakter):');
+  let n = 0; project.scenes.forEach((sc, k) => { const t0 = timing && timing.scenes[k] ? fmt(timing.scenes[k].start) : ''; const who = cs ? people[sc.sp ? 1 : 0] : people[0], other = cs ? people[sc.sp ? 0 : 1] : null;
+    const act = PV_ACT[sc.mood] || PV_ACT.tenang, set = PV_SET[sc.visual] || 'in a cozy Indonesian home';
+    const prompt = `${sty}, vertical 9:16, ${PV_SHOT[k % 5]} of ${who.name} (${who.desc}) ${cs ? 'talking to ' + other.name + ', ' : ''}${act}, ${set}, ${PV_LIGHT[sc.mood] || PV_LIGHT.tenang}, ${PV_CAM[k % 5]}, ${clip} seconds, no text, no subtitles`;
+    n++; L.push('', `Adegan ${n}${t0 ? ' (mulai ' + t0 + ')' : ''} · emosi: ${MOODS[sc.mood] || sc.mood}`, `Prompt: ${prompt}`, `${cs ? who.name + ' berkata' : 'Narasi'}: "${sc.text.trim()}"`); });
+  L.push('', 'LANGKAH 3 · SUARA DAN PENYUNTINGAN:', '- Buat suara di bagian Suara narasi studio ini (Otomatis AI atau unggah dari ElevenLabs/Google AI Studio), lalu klik Unduh suara.', '- Susun klip sesuai urutan adegan di CapCut atau editor lain, tempel suaranya, dan sesuaikan panjang tiap klip dengan kalimatnya.', '- Tambahkan caption dari bagian Caption Instagram saat mengunggah.');
+  return L.join('\n');
+}
+$('#pvGo').onclick = () => { const o = $('#pvOut'); o.value = pvBuild(); o.hidden = false; $('#pvCopy').hidden = false; $('#pvLinks').hidden = false; $('#pvSt').className = 'status ok'; $('#pvSt').textContent = `${project.scenes.length} adegan siap.`; };
+$('#pvCopy').onclick = () => copy($('#pvOut').value, $('#pvSt'));
+$('#capStyle').value = project.cap || '';
+$('#capStyle').onchange = () => { project.cap = $('#capStyle').value; save(); stopPlay(); showStage(); redraw(); };
 $('#voice').onchange = async e => { $('#dlVoice').hidden = true;
   const f = e.target.files[0], st = $('#voiceSt'); if (!f) return; st.className = 'status'; st.textContent = 'Membaca suara...';
   try { const ac = new (window.AudioContext || window.webkitAudioContext)(); const b = await ac.decodeAudioData(await f.arrayBuffer()); ac.close && ac.close(); voice = { buffer: b, name: f.name }; retime(); renderEditor(); seekScene(0);
@@ -2059,7 +2244,7 @@ function autoTags(lines, tone, title) {
   const dflt = ['lampu', 'bintang', 'jalan', 'hati', 'matahari', 'pohon'];
   const scenes = lines.map((text, k) => { const low = text.toLowerCase(); return { text, mood: (MOOD_RE.find(([re]) => re.test(low)) || [])[1] || 'tenang', visual: (VIS_RE.find(([re]) => re.test(low)) || [])[1] || (k === 0 ? 'tanya' : dflt[k % dflt.length]) }; });
   const kw = keyWord(lines.join(' ')) || 'renungan';
-  const tags = ['#' + kw.replace(/[^a-z0-9]/gi, ''), { gosip: '#ceritaseru', motivasi: '#motivasi', haru: '#renungan', edukasi: '#edukasi', lucu: '#relatable', cerita: '#cerita', religi: '#islami', bisnis: '#bisnis', parenting: '#parenting' }[tone], '#reelsindonesia'];
+  const tags = ['#' + kw.replace(/[^a-z0-9]/gi, ''), { gosip: '#ceritaseru', motivasi: '#motivasi', haru: '#renungan', edukasi: '#edukasi', lucu: '#relatable', cerita: '#cerita', religi: '#islami', bisnis: '#bisnis', parenting: '#parenting', dunia: '#ceritafiksi' }[tone], '#reelsindonesia'];
   return { title: title || lines[0].split(/\s+/).slice(0, 6).join(' ').replace(/[,.?!]+$/, ''), scenes, caption: `${lines[0]}\n\n${lines[1] || ''}\n\nMenurutmu gimana? Tulis di komentar ya.\n\n${tags.join(' ')}`, writer: 'sendiri' };
 }
 function tagPrompt(lines, tone, hero) {
@@ -2109,7 +2294,7 @@ $('#go').onclick = async () => {
   if (dlg && parsed) np.scenes.forEach((s, k) => { s.sp = parsed.turns[k] ? parsed.turns[k].sp : k % 2; });
   if (dlg) np.scenes.forEach((s, k) => { if (s.sp === undefined) s.sp = k % 2; });
   np.hero = dlg ? dlg[0].role : heroSel !== 'auto' ? heroSel : (np.hero || pickHero(idea));
-  project = Object.assign(np, { tone, dur, style, example: false, format: dlg ? 'dialog' : 'narasi', cast: dlg || null });
+  project = Object.assign(np, { tone, dur, style, cap: $('#capStyle').value, example: false, format: dlg ? 'dialog' : 'narasi', cast: dlg || null });
   voice = null; $('#syncBox').hidden = true; $('#voice').value = ''; $('#clearVoice').hidden = true; $('#dlVoice').hidden = true; $('#voiceSt').className = 'status'; $('#voiceSt').textContent = 'Belum ada suara.';
   save(); setStep('naskah', 'done'); retime(); setStep('adegan', 'done'); renderEditor(); setStep('caption', 'done'); seekScene(0); busy(false); $('#render').textContent = 'Buat video'; $('#saveBtn').hidden = true;
   st.className = 'status ok'; st.textContent = `Naskah siap: ${project.scenes.length} kalimat, video ${fmt(timing.dur)}${project.writer === 'claude' ? (wMode === 'gemini' ? ', ditulis AI Gemini' : ', ditulis AI di perangkat') : project.writer === 'sendiri' ? ', dari naskahmu' : ', ditulis otomatis'}${dlg ? ', model dialog' : ''}.` + (project.writer === 'template' && dur > 300 ? ' Untuk video panjang, cek naskahnya dan ubah kalimat yang terasa mirip.' : '') + (writeNote ? ' ' + writeNote : '') + (timing.dur > 300 ? ` Video ${fmt(timing.dur)} butuh waktu cukup lama untuk dibuat, biarkan tab ini terbuka.` : '');
