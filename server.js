@@ -394,7 +394,7 @@ const DESC = 'Pembuat video Reels otomatis di browser untuk kreator, UMKM dan pe
 function jsonLd(req) {
   const st = settings(), base = siteUrl(req), org = { '@type': 'Organization', '@id': `${base}/#org`, name: CFG.appName, url: `${base}/`, logo: `${base}/assets/favicon.svg`, description: DESC, areaServed: 'ID', sameAs: SOCIAL.map(([, u]) => u) };
   const cp = { '@type': 'ContactPoint', contactType: 'customer support', availableLanguage: ['id'] };
-  if (st.contactWa) { cp.telephone = '+' + waNumber(st.contactWa); cp.url = `https://wa.me/${waNumber(st.contactWa)}`; }
+  if (st.contactWa) { cp.telephone = org.telephone = '+' + waNumber(st.contactWa); cp.url = `https://wa.me/${waNumber(st.contactWa)}`; }
   if (st.contactEmail) { cp.email = st.contactEmail; org.email = st.contactEmail; }
   if (st.contactWa || st.contactEmail) org.contactPoint = cp;
   return { '@context': 'https://schema.org', '@graph': [org,
