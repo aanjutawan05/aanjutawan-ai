@@ -386,11 +386,13 @@ app.get('/reset', page('reset.html'));
 const siteUrl = req => CFG.baseUrl || `${/^(localhost|127\.|\[::1\])/.test(req.get('host') || '') ? req.protocol : 'https'}://${req.get('host')}`;
 const PUBLIC_PAGES = [['/', 'index.html'], ['/panduan', 'panduan.html'], ['/syarat', 'syarat.html'], ['/privasi', 'privasi.html']];
 const waNumber = n => String(n || '').replace(/\D/g, '').replace(/^0/, '62');
+// profil media sosial resmi, dipakai di data terstruktur (sameAs) dan footer
+const SOCIAL = [['Instagram', 'https://www.instagram.com/aanjutawan05']];
 const fileCache = new Map();
 const readPublic = f => { const p = path.join(ROOT, 'public', f), m = fs.statSync(p).mtimeMs, c = fileCache.get(p); if (c && c.m === m) return c.t; const t = fs.readFileSync(p, 'utf8'); fileCache.set(p, { m, t }); return t; };
 const DESC = 'Pembuat video Reels otomatis di browser untuk kreator, UMKM dan pebisnis online di Indonesia. Satu ide jadi naskah, adegan, musik, teks, caption Instagram dan video MP4 1080×1920 siap upload. 108 gaya animasi, durasi 1 sampai 30 menit, bayar sekali.';
 function jsonLd(req) {
-  const st = settings(), base = siteUrl(req), org = { '@type': 'Organization', '@id': `${base}/#org`, name: CFG.appName, url: `${base}/`, logo: `${base}/assets/favicon.svg`, description: DESC, areaServed: 'ID' };
+  const st = settings(), base = siteUrl(req), org = { '@type': 'Organization', '@id': `${base}/#org`, name: CFG.appName, url: `${base}/`, logo: `${base}/assets/favicon.svg`, description: DESC, areaServed: 'ID', sameAs: SOCIAL.map(([, u]) => u) };
   const cp = { '@type': 'ContactPoint', contactType: 'customer support', availableLanguage: ['id'] };
   if (st.contactWa) { cp.telephone = '+' + waNumber(st.contactWa); cp.url = `https://wa.me/${waNumber(st.contactWa)}`; }
   if (st.contactEmail) { cp.email = st.contactEmail; org.email = st.contactEmail; }
@@ -410,13 +412,14 @@ function renderPublic(req, file, pathname) {
     const st = settings(), items = [];
     if (st.contactEmail) items.push(`<li><a href="mailto:${escHtml(st.contactEmail)}">${escHtml(st.contactEmail)}</a></li>`);
     if (st.contactWa) items.push(`<li><a href="https://wa.me/${waNumber(st.contactWa)}" rel="noopener">WhatsApp ${escHtml(st.contactWa)}</a></li>`, `<li><a href="tel:+${waNumber(st.contactWa)}">Telepon +${waNumber(st.contactWa)}</a></li>`);
+    for (const [n, u] of SOCIAL) items.push(`<li><a href="${escHtml(u)}" rel="me noopener" target="_blank">${escHtml(n)}</a></li>`);
     html = html.replace('<ul id="contactList">', `<ul id="contactList" data-ssr="1">${items.join('')}`).replace('<div class="amount" id="price">Rp149.000</div>', `<div class="amount" id="price">Rp${Number(st.price).toLocaleString('id-ID')}</div>`);
   }
   return html.replace('</head>', head + '</head>');
 }
 function llmsTxt(req) {
   const st = settings(), base = siteUrl(req), rp = n => 'Rp' + Number(n).toLocaleString('id-ID');
-  const contact = [st.contactWa && `- WhatsApp: ${st.contactWa} (https://wa.me/${waNumber(st.contactWa)})`, st.contactEmail && `- Email: ${st.contactEmail}`].filter(Boolean);
+  const contact = [st.contactWa && `- WhatsApp: ${st.contactWa} (https://wa.me/${waNumber(st.contactWa)})`, st.contactEmail && `- Email: ${st.contactEmail}`, ...SOCIAL.map(([n, u]) => `- ${n}: ${u}`)].filter(Boolean);
   return `# ${CFG.appName}
 
 > ${DESC}
