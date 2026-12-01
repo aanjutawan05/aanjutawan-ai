@@ -78,7 +78,7 @@ section{padding-block:clamp(56px,7vw,96px)}
 .price-box .l{padding:clamp(24px,4vw,44px);background:var(--night);color:#fff}
 .price-box .r{padding:clamp(24px,4vw,44px)}
 .price-box{container-type:inline-size}
-.price-box .amount{font:800 clamp(30px,6.2cqi,56px)/1 var(--display);margin:18px 0 6px;overflow-wrap:anywhere}
+.price-box .amount{font:800 clamp(26px,5.2cqi,56px)/1 var(--display);margin:18px 0 6px;white-space:nowrap}
 .price-box .strike{color:rgba(255,255,255,.55);text-decoration:line-through;font-size:18px}
 .price-box .note{color:rgba(255,255,255,.72);margin:0 0 26px}
 .ticks{list-style:none;padding:0;margin:0;display:grid;gap:12px}
