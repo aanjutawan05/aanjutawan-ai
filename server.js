@@ -33,7 +33,7 @@ const CFG = {
   midProduction: env('MIDTRANS_PRODUCTION', 'false') === 'true',
 };
 // harga dan kontak: diatur dari panel admin; nilai .env hanya dipakai sebagai awal
-const DEFAULTS = { price: Number(env('PRICE_IDR', '149000')), priceStrike: Number(env('PRICE_STRIKE_IDR', '0')), contactWa: env('CONTACT_WHATSAPP'), contactEmail: env('CONTACT_EMAIL') };
+const DEFAULTS = { price: Number(env('PRICE_IDR', '100000')), priceStrike: Number(env('PRICE_STRIKE_IDR', '400000')), contactWa: env('CONTACT_WHATSAPP'), contactEmail: env('CONTACT_EMAIL') };
 // ---------- penyimpanan sederhana (file JSON) ----------
 // Data pelanggan disimpan DI LUAR folder aplikasi (bawaan: ~/aanjutawan-ai-data),
 // supaya update atau deploy ulang dari GitHub tidak bisa menghapusnya. Bisa diganti lewat DATA_DIR.
@@ -492,7 +492,8 @@ function renderPublic(req, file, pathname) {
     if (st.contactEmail) items.push(`<li><a href="mailto:${escHtml(st.contactEmail)}">${escHtml(st.contactEmail)}</a></li>`);
     if (st.contactWa) items.push(`<li><a href="https://wa.me/${waNumber(st.contactWa)}" rel="noopener">WhatsApp ${escHtml(st.contactWa)}</a></li>`, `<li><a href="tel:+${waNumber(st.contactWa)}">Telepon +${waNumber(st.contactWa)}</a></li>`);
     for (const [n, u] of SOCIAL) items.push(`<li><a href="${escHtml(u)}" rel="me noopener" target="_blank">${escHtml(n)}</a></li>`);
-    html = html.replace('<ul id="contactList">', `<ul id="contactList" data-ssr="1">${items.join('')}`).replace('<div class="amount" id="price">Rp149.000</div>', `<div class="amount" id="price">Rp${Number(st.price).toLocaleString('id-ID')}</div>`);
+    html = html.replace('<ul id="contactList">', `<ul id="contactList" data-ssr="1">${items.join('')}`).replace('<div class="amount" id="price">Rp100.000</div>', `<div class="amount" id="price">Rp${Number(st.price).toLocaleString('id-ID')}</div>`)
+      .replace('<div class="strike" id="strike" hidden></div>', st.priceStrike > st.price ? `<div class="strike" id="strike">Rp${Number(st.priceStrike).toLocaleString('id-ID')}</div>` : '<div class="strike" id="strike" hidden></div>');
   }
   return html.replace('</head>', head + '</head>');
 }
