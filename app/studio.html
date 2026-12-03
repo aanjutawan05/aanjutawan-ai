@@ -55,6 +55,10 @@ textarea{resize:vertical}
 .chip:hover{border-color:var(--accent)}
 .chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:transparent}
 .sopt{position:relative;display:flex}
+.sopt.picked label{outline:3px solid var(--accent);outline-offset:-3px}
+.sopt.picked::after{content:attr(data-no);position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font:700 13px/24px Sora,sans-serif;text-align:center;pointer-events:none}
+#mixPool{margin-top:6px}
+#mixPool button{min-height:32px;padding:4px 10px;font-size:13px}
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
 .seg input,.styles input{position:absolute;opacity:0;pointer-events:none}
 .seg label{text-align:center;padding:10px 4px;cursor:pointer;font-weight:600;white-space:nowrap;border-left:1px solid var(--line)}
@@ -177,6 +181,8 @@ button:disabled{opacity:.5;cursor:default}
       <div class="field" id="durField"><span class="lab" id="durLab">Durasi</span>
         <div class="seg" role="radiogroup" aria-labelledby="durLab" id="dur"></div></div>
       <div class="field"><span class="lab" id="styleLab">Gaya animasi: <span id="styleName" style="color:var(--accent)"></span></span>
+        <div class="tabs" id="mixTabs" role="group" aria-label="Cara memakai gaya"><button type="button" class="tab" data-m="off" aria-pressed="true">Satu gaya</button><button type="button" class="tab" data-m="auto" aria-pressed="false">Campur otomatis</button><button type="button" class="tab" data-m="pilih" aria-pressed="false">Campur pilihan</button></div>
+        <p class="hint" id="mixHint" style="margin:6px 0 0"></p><div class="row" id="mixPool" hidden></div>
         <div class="chips" id="styleCats"></div>
         <div class="styles" role="radiogroup" aria-labelledby="styleLab" id="styles"></div></div>
       <div class="field"><label for="capStyle">Teks di video</label><select id="capStyle"><option value="">Ikuti gaya animasi</option><option value="tebal">Caption tebal (putih, garis hitam, 2-3 kata)</option><option value="tanpa">Tanpa teks</option></select></div>
@@ -1813,6 +1819,96 @@ function drawEditorial(c, sc, i, lt, t, T, words) {
   c.restore();
 }
 
+// ================= sutradara gaya: campur beberapa gaya mengikuti isi naskah =================
+// Naskah dibaca per kalimat, temanya dinilai (angka, sejarah, haru, teknologi ...), kalimat dikelompokkan jadi babak,
+// tiap babak mendapat gaya yang cocok dengan temanya, gerak kamera sendiri, dan transisi sinematik ke babak berikutnya.
+const TEMA = [
+  ['angka', /\d|persen|juta|ribu|miliar|statistik|\bdata\b|naik|turun|grafik|survei|riset|rata-rata/, ['grafik', 'l-dataviz', 'l-data-physical', 'l-iso-infographic', 'l-hardcore-info', 'l-countdown', 'l-spreadsheet', 'l-swiss-motion']],
+  ['uang', /uang|gaji|tabung|bisnis|jualan|harga|rupiah|investasi|cicilan|utang|hemat|omzet|untung|rugi|duit|belanja/, ['grafik', 'l-dataviz', 'l-pop-art', 'l-art-deco', 'l-dark-keynote', 'l-iso-infographic', 'l-silkscreen-poster', 'editorial']],
+  ['teknologi', /\bhp\b|internet|aplikasi|\bai\b|robot|komputer|laptop|digital|online|medsos|instagram|tiktok|teknologi|wifi|\bgame\b|layar|notif/, ['l-hologram-hud', 'l-living-screencast', 'l-desktop-flythrough', 'l-circuit-board', 'l-ascii-crt', 'l-one-bit-dither', 'l-dark-keynote', 'gadget']],
+  ['sejarah', /dulu|zaman|sejarah|kerajaan|tahun 1[0-9]|kenangan|kuno|masa lalu|nenek moyang|merdeka|pahlawan|legenda/, ['l-newsreel', 'l-silent-film', 'l-vintage-collage', 'l-woodcut', 'l-engraving', 'l-comic-history', 'l-shadow-puppet', 'l-ukiyoe', 'l-scratch-film']],
+  ['tempat', /\bjalan\b|kota|desa|perjalanan|pergi|pulang|merantau|\bpeta\b|negara|pulau|wisata|lokasi|kampung/, ['peta', 'l-map-explainer', 'l-transit-map', 'l-tilt-shift', 'l-isometric-picture-book', 'diorama', 'l-lowpoly-island', 'l-urban-sketch']],
+  ['haru', /sedih|nangis|menangis|rindu|kangen|\bibu\b|ayah|orang tua|keluarga|cinta|sayang|maaf|kehilangan|sendiri|sepi|pelukan|peluk/, ['l-watercolor', 'l-impasto', 'l-ink-wash', 'l-paper-lantern', 'l-double-exposure', 'l-colored-pencil', 'l-firefly-pointillism', 'stick']],
+  ['jelas', /karena|\bcara\b|langkah|tips|pertama|kedua|ketiga|jadi gini|artinya|contoh|misalnya|belajar|penjelasan|alasan|rumus/, ['l-whiteboard', 'l-chalkboard', 'l-sketchnote', 'l-ipad-sketch', 'l-marker-paper', 'l-blueprint', 'l-instruction-manual', 'l-stick-explainer']],
+  ['lucu', /lucu|ketawa|ngakak|haha|santai|gosip|\beh\b|tau nggak|wkwk|kocak|heboh|nyebelin|kesel/, ['l-rubber-hose', 'l-midcentury-toon', 'l-scifi-toon', 'l-manga-panels', 'l-cel-anime-80s', 'l-pixel-rpg', 'l-microgame', 'l-crayon-book']],
+  ['misteri', /ternyata|rahasia|misteri|fakta|diam-diam|curiga|aneh|tersembunyi|bukti|selidik|jarang orang|nggak banyak yang tahu/, ['l-visual-investigation', 'l-security-xray', 'l-microscope', 'l-thermal-camera', 'l-dark-documentary', 'l-archive-lighttable', 'l-lidar-survey', 'l-backrooms']],
+  ['semangat', /semangat|berhasil|sukses|mimpi|impian|tujuan|menang|juara|bangkit|jangan menyerah|mulai|kamu bisa|percaya/, ['kinetik', 'editorial', 'l-text-flash-cuts', 'l-swiss-motion', 'l-bauhaus-shapes', 'l-neon-tubes', 'l-pictogram-motion', 'pohon']],
+  ['religi', /allah|\bdoa\b|sholat|salat|syukur|ibadah|masjid|tuhan|iman|berkah|ramadan|puasa|quran|hijrah/, ['l-gilded-illumination', 'l-stained-glass', 'l-firefly-pointillism', 'l-ink-wash', 'l-paper-lantern', 'garis']],
+  ['alam', /gunung|\blaut\b|pantai|hutan|sungai|hujan|langit|bintang|bulan|matahari|bumi|\balam\b|bunga/, ['l-watercolor', 'l-lowpoly-island', 'angkasa', 'l-flow-field', 'l-ukiyoe', 'lowpoly', 'l-crayon-world']],
+  ['anak', /\banak|bayi|sekolah|mainan|bocah|\badik/, ['l-paper-popup', 'l-brick-toy', 'l-crayon-book', 'l-isometric-picture-book', 'l-memphis-diorama', 'whatif', 'voxel']],
+  ['kerja', /kerja|kantor|karyawan|\bbos\b|rapat|deadline|proyek|karier|lembur/, ['l-dark-keynote', 'l-iso-infographic', 'editorial', 'l-briefing-board', 'l-assembly-line-diagram', 'whatif']],
+  ['bahaya', /bahaya|awas|risiko|kecelakaan|penyakit|darurat|kematian|tabrakan|kebakaran/, ['l-security-xray', 'l-thermal-camera', 'l-satellite-briefing', 'l-dark-documentary', 'whatif', 'l-news-package']],
+];
+const TEMA_NAMA = { angka: 'data', uang: 'uang', teknologi: 'teknologi', sejarah: 'kenangan', tempat: 'perjalanan', haru: 'haru', jelas: 'penjelasan', lucu: 'santai', misteri: 'fakta', semangat: 'semangat', religi: 'religi', alam: 'alam', anak: 'anak', kerja: 'kerja', bahaya: 'bahaya' };
+const HOOK_STYLES = ['kinetik', 'editorial', 'l-text-flash-cuts', 'whatif', 'l-caption-news', 'l-spy-titles'];
+const TONE_TEMA = { edukasi: 'jelas', gosip: 'lucu', lucu: 'lucu', religi: 'religi', bisnis: 'uang', haru: 'haru', motivasi: 'semangat', parenting: 'anak', cerita: 'haru', dunia: 'misteri' };
+const MOOD_TEMA = { sedih: 'haru', kaget: 'misteri', semangat: 'semangat', bingung: 'jelas' };
+const TRANS = ['iris', 'sapu', 'dorong', 'glitch', 'kilat', 'zoom', 'sobek', 'tinta'];
+const KAMERA = ['dorong', 'geser', 'angkat', 'miring', 'mundur'];
+const catOfStyle = k => (SL[k] ? SL[k].cat : 'Dasar');
+const mixOn = () => project.mix && (project.mix.mode === 'auto' || (project.mix.mode === 'pilih' && (project.mix.pool || []).length >= 2));
+let mixMemo = { key: '', plan: null };
+function sceneTema(sc, i, n) {
+  const low = sc.text.toLowerCase(), score = {};
+  TEMA.forEach(([k, re]) => { const m = low.match(new RegExp(re.source, 'g')); if (m) score[k] = m.length * 2; });
+  const mt = MOOD_TEMA[sc.mood]; if (mt) score[mt] = (score[mt] || 0) + 1;
+  const tt = TONE_TEMA[project.tone]; if (tt) score[tt] = (score[tt] || 0) + .6;
+  const best = Object.entries(score).sort((a, b) => b[1] - a[1])[0];
+  return best ? best[0] : (tt || 'semangat');
+}
+function mixPlan() {
+  if (!mixOn()) return null;
+  const n = project.scenes.length, pool = project.mix.mode === 'pilih' ? project.mix.pool.filter(k => ALL_STYLES[k]) : null;
+  const key = JSON.stringify([project.mix, project.tone, project.title, project.scenes.map(s => [s.text.length, s.text.slice(0, 12), s.mood, s.gaya || ''])]);
+  if (mixMemo.key === key) return mixMemo.plan;
+  const R = rng(hash(project.title + '|' + n)), tema = project.scenes.map((sc, i) => sceneTema(sc, i, n));
+  const actLen = n <= 8 ? 2 : n <= 20 ? 3 : 4, style = [], actStart = [], trans = [], cam = [], actTema = [];
+  const used = [], lastCats = [];
+  const pick = (th, first) => {
+    let cand = first && !pool ? HOOK_STYLES.concat((TEMA.find(t => t[0] === th) || [, , []])[2]) : (TEMA.find(t => t[0] === th) || [, , []])[2].slice();
+    if (pool) { const m = pool.filter(k => cand.includes(k)); cand = m.length ? m : pool.slice(); }
+    cand = cand.filter(k => ALL_STYLES[k]); if (!cand.length) cand = pool ? pool.slice() : ['stick'];
+    let c2 = cand.filter(k => !used.slice(-3).includes(k) && (pool || !lastCats.slice(-1).includes(catOfStyle(k))));
+    if (!c2.length) c2 = cand.filter(k => k !== used[used.length - 1]); if (!c2.length) c2 = cand;
+    const k = c2[Math.floor(R() * c2.length)]; used.push(k); lastCats.push(catOfStyle(k)); return k;
+  };
+  let cur = null, len = 0, act = -1; const actOf = [];
+  for (let i = 0; i < n; i++) {
+    const own = project.scenes[i].gaya && ALL_STYLES[project.scenes[i].gaya] ? project.scenes[i].gaya : null, prevOwn = i > 0 && project.scenes[i - 1].gaya && ALL_STYLES[project.scenes[i - 1].gaya];
+    const brk = i === 0 || !!own || !!prevOwn || len >= actLen || (len >= 2 && tema[i] !== actTema[act]);
+    if (brk) { act++; len = 0; actTema[act] = tema[i]; cur = own || pick(tema[i], i === 0); trans[act] = TRANS[Math.floor(R() * TRANS.length)]; cam[act] = KAMERA[Math.floor(R() * KAMERA.length)]; }
+    style[i] = own || cur; actStart[i] = brk; actOf[i] = act; len++;
+  }
+  const plan = { style, actStart, trans, cam, act: actOf, tema: actTema };
+  mixMemo = { key, plan }; return plan;
+}
+const styleAt = i => { const p = mixPlan(); return p ? p.style[i] || project.style : project.style; };
+// gerak kamera per babak (hanya saat campur gaya); diskala sedikit supaya tepi tidak terlihat
+function mixCamera(c, kind, lt, dur) {
+  const q = clamp(lt / Math.max(1, dur)), e = ease(q); c.translate(540, 960);
+  if (kind === 'dorong') c.scale(1.03 + .07 * e, 1.03 + .07 * e);
+  else if (kind === 'mundur') c.scale(1.1 - .07 * e, 1.1 - .07 * e);
+  else if (kind === 'geser') { c.scale(1.1, 1.1); c.translate(-38 + 76 * e, 0); }
+  else if (kind === 'angkat') { c.scale(1.1, 1.1); c.translate(0, 50 - 100 * e); }
+  else if (kind === 'miring') { c.scale(1.1, 1.1); c.rotate(-.025 + .05 * e); }
+  c.translate(-540, -960);
+}
+const BUF = [0, 1].map(() => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; return cv; });
+// transisi antar gaya: A = adegan lama, B = adegan baru, q = 0..1
+function mixTransition(c, A, B, kind, q, seed) {
+  const e = ease(q); c.save();
+  if (kind === 'iris') { c.drawImage(A, 0, 0); c.beginPath(); c.arc(540, 960, e * 1150, 0, TAU); c.clip(); c.drawImage(B, 0, 0); c.restore(); c.save(); if (q < 1) { c.beginPath(); c.arc(540, 960, e * 1150, 0, TAU); c.lineWidth = 14; c.strokeStyle = 'rgba(255,255,255,.8)'; c.stroke(); } }
+  else if (kind === 'sapu') { c.drawImage(A, 0, 0); const x = -400 + e * 1900; c.beginPath(); c.moveTo(-10, -10); c.lineTo(x + 400, -10); c.lineTo(x - 400, H + 10); c.lineTo(-10, H + 10); c.closePath(); c.clip(); c.drawImage(B, 0, 0); }
+  else if (kind === 'dorong') { c.drawImage(A, 0, -e * H); c.drawImage(B, 0, H - e * H); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, H - e * H - 8, W, 8); }
+  else if (kind === 'glitch') { const src = q < .5 ? A : B, R = rng(seed + Math.floor(q * 24)); c.drawImage(src, 0, 0); for (let k = 0; k < 14; k++) { const y = R() * H, h = 20 + R() * 120, dx = (R() - .5) * 160 * Math.sin(Math.PI * q); c.drawImage(R() < .5 ? A : B, 0, y, W, h, dx, y, W, h); }
+    c.globalCompositeOperation = 'screen'; c.globalAlpha = .35 * Math.sin(Math.PI * q); c.fillStyle = '#ff2a6d'; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over'; }
+  else if (kind === 'kilat') { c.drawImage(A, 0, 0); c.globalAlpha = e; c.drawImage(B, 0, 0); c.globalAlpha = Math.sin(Math.PI * q) * .85; c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); }
+  else if (kind === 'zoom') { c.save(); c.globalAlpha = 1 - e; c.translate(540, 960); c.scale(1 + e * .7, 1 + e * .7); c.drawImage(A, -540, -960); c.restore(); c.globalAlpha = e; c.translate(540, 960); const z = .82 + .18 * e; c.scale(z, z); c.drawImage(B, -540, -960); }
+  else if (kind === 'sobek') { c.drawImage(A, 0, 0); const y = H - e * (H + 160), R = rng(seed); c.beginPath(); c.moveTo(-10, H + 10); c.lineTo(-10, y); for (let x = 0; x <= W + 40; x += 40) c.lineTo(x, y + (R() - .5) * 60); c.lineTo(W + 10, H + 10); c.closePath(); c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 30; c.fillStyle = '#f4efe3'; c.fill(); c.restore(); c.clip(); c.drawImage(B, 0, 0); }
+  else if (kind === 'tinta') { c.drawImage(A, 0, 0); const R = rng(seed); c.beginPath(); for (let k = 0; k < 9; k++) { const x = R() * W, y = R() * H, r = e * (380 + R() * 420); c.moveTo(x + r, y); c.arc(x, y, Math.max(.1, r), 0, TAU); } c.clip(); c.drawImage(B, 0, 0); }
+  c.restore();
+}
+
 function drawStyle(c, style, sc, i, lt, t, T, words) {
   if (SL[style]) { const S = SL[style]; if (S.b === 'special') return drawStyle(c, S.v, sc, i, lt, t, T, words); return drawLib(c, S, sc, i, lt, t, T, words); }
   if (style === 'garis') drawGaris(c, sc, i, lt, t);
@@ -2075,22 +2171,29 @@ function retime() { timing = (voice && (voice.taps && voice.taps.length === proj
 // ================= compositor =================
 const stage = $('#stage'), out = stage.getContext('2d');
 const capClean = s => s.toLowerCase().replace(/[-–—]/g, ' ').replace(/[^\p{L}\p{N}% ]/gu, '').replace(/\s+/g, ' ').trim();
-function drawCaption(c, T) {
+function drawCaption(c, T, st = project.style) {
   if (castOf()) drawSpeaker(c, T);
-  if (project.style === 'kinetik' || project.style === 'editorial' || project.cap === 'tanpa') return;
+  if (st === 'kinetik' || st === 'editorial' || project.cap === 'tanpa') return;
   const ch = timing.chunks.find(x => T >= x.s && T < x.e); if (!ch) return;
   const k = back(clamp((T - ch.s) / .12)), sc = .8 + .2 * k; c.save(); c.translate(540, 1580); c.scale(sc, sc);
   // caption tebal: putih huruf besar, garis tepi hitam, bayangan tegas, 2-3 kata
   if (project.cap === 'tebal') { const s2 = capClean(ch.text).toUpperCase(); let size = 92; c.font = `800 ${size}px Sora, sans-serif`; while (size > 56 && c.measureText(s2).width > 940) { size -= 4; c.font = `800 ${size}px Sora, sans-serif`; }
     c.translate(0, -60); txt(c, s2, 9, 10, size, '#000000', '#000000', 20); txt(c, s2, 0, 0, size, '#ffffff', '#000000', 18); c.restore(); return; }
-  const LS = SL[project.style];
+  const LS = SL[st];
   if (LS) { const cf = CAPS[LS.cap]; if (cf) { const s2 = cf[4] ? capClean(ch.text).toUpperCase() : capClean(ch.text), fam = cf[2], size = fam.includes('Press') ? 44 : fam === 'VT323' ? 86 : fam === 'Caveat' ? 90 : 70;
     if (cf[5] === 'box') { c.font = `${cf[3]} ${size}px ${fam}, sans-serif`; const w = c.measureText(s2).width + 50; c.fillStyle = cf[1]; c.fillRect(-w / 2, -size * .72, w, size * 1.44); txt(c, s2, 0, 0, size, cf[0], null, 0, fam, cf[3]); }
     else txt(c, s2, 0, 0, size, cf[0], cf[1], 12, fam, cf[3]); } c.restore(); return; }
-  if (project.style === 'garis' || project.style === 'pohon') txt(c, capClean(ch.text), 0, 0, 62, '#f4f4f0', null, 0, 'Inter', project.style === 'pohon' ? 300 : 500);
-  else if (project.style === 'lowpoly') txt(c, capClean(ch.text), 0, 0, 64, '#ffe14a', '#000000', 9, 'Sora', 700);
-  else if (project.style === 'voxel') txt(c, capClean(ch.text).toUpperCase(), 0, 0, 46, '#ffffff', '#1a1a1a', 12, '"Press Start 2P"', 400);
-  else { c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 16; c.shadowOffsetY = 6; txt(c, capClean(ch.text).toUpperCase(), 0, 0, 76, '#ffffff', project.style === 'angkasa' ? '#1b1446' : INK, 14); c.shadowColor = 'transparent'; txt(c, capClean(ch.text).toUpperCase(), 0, 0, 76, '#ffffff', null, 0); }
+  if (st === 'garis' || st === 'pohon') txt(c, capClean(ch.text), 0, 0, 62, '#f4f4f0', null, 0, 'Inter', st === 'pohon' ? 300 : 500);
+  else if (st === 'lowpoly') txt(c, capClean(ch.text), 0, 0, 64, '#ffe14a', '#000000', 9, 'Sora', 700);
+  else if (st === 'voxel') txt(c, capClean(ch.text).toUpperCase(), 0, 0, 46, '#ffffff', '#1a1a1a', 12, '"Press Start 2P"', 400);
+  else { c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 16; c.shadowOffsetY = 6; txt(c, capClean(ch.text).toUpperCase(), 0, 0, 76, '#ffffff', st === 'angkasa' ? '#1b1446' : INK, 14); c.shadowColor = 'transparent'; txt(c, capClean(ch.text).toUpperCase(), 0, 0, 76, '#ffffff', null, 0); }
+  c.restore();
+}
+// satu adegan dengan gayanya sendiri; saat campur gaya, kamera bergerak sepanjang babak
+function drawScene(c, i, lt, T) {
+  const plan = mixPlan(), S = timing.scenes, sc = project.scenes[i]; c.save();
+  if (plan) { let a = i, b = i; while (a > 0 && plan.act[a - 1] === plan.act[i]) a--; while (b < S.length - 1 && plan.act[b + 1] === plan.act[i]) b++; mixCamera(c, plan.cam[plan.act[i]], S[i].start + lt - S[a].start, S[b].end - S[a].start); }
+  drawStyle(c, styleAt(i), sc, i, lt, T, T, timing.words.filter(w => w.sc === i));
   c.restore();
 }
 function renderAt(T) {
@@ -2098,13 +2201,21 @@ function renderAt(T) {
   const S = timing.scenes; let i = S.findIndex(s => T >= s.start && T < s.end); if (i < 0) i = S.length - 1;
   const s = S[i], lt = T - s.start, sc = project.scenes[i];
   out.setTransform(1, 0, 0, 1, 0, 0); out.globalAlpha = 1; out.fillStyle = '#000'; out.fillRect(0, 0, W, H);
-  const q = clamp(lt / .3), punch = i > 0 ? (1 - eOut(q)) : 0;
-  out.save(); out.translate(540, 960); out.scale(1 + punch * .12, 1 + punch * .12); out.rotate(punch * .02); out.translate(-540, -960);
-  const words = timing.words.filter(w => w.sc === i);
-  drawStyle(out, project.style, sc, i, lt, T, T, words);
-  out.restore();
-  if (punch > 0) { out.fillStyle = `rgba(255,255,255,${punch * .35})`; out.fillRect(0, 0, W, H); }
-  drawCaption(out, T);
+  const plan = mixPlan(), TR = .6;
+  if (plan && i > 0 && plan.act[i] !== plan.act[i - 1] && lt < TR) {
+    // transisi antar gaya: adegan lama dan baru digambar terpisah lalu dipadukan
+    const ca = BUF[0].getContext('2d'), cb = BUF[1].getContext('2d');
+    [ca, cb].forEach(x => { x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); });
+    drawScene(ca, i - 1, S[i - 1].end - S[i - 1].start + lt, T); drawScene(cb, i, lt, T);
+    mixTransition(out, BUF[0], BUF[1], plan.trans[plan.act[i]], lt / TR, i * 31 + 7);
+  } else {
+    const q = clamp(lt / .3), punch = i > 0 && (!plan || plan.act[i] === plan.act[i - 1]) ? (1 - eOut(q)) * (plan ? .5 : 1) : 0;
+    out.save(); out.translate(540, 960); out.scale(1 + punch * .12, 1 + punch * .12); out.rotate(punch * .02); out.translate(-540, -960);
+    drawScene(out, i, lt, T);
+    out.restore();
+    if (punch > 0) { out.fillStyle = `rgba(255,255,255,${punch * .35})`; out.fillRect(0, 0, W, H); }
+  }
+  drawCaption(out, T, styleAt(i));
   const fi = 1 - clamp(T / .35), fo = clamp((T - (timing.dur - .6)) / .6), f = Math.max(fi, fo); if (f > 0) { out.fillStyle = `rgba(0,0,0,${f})`; out.fillRect(0, 0, W, H); }
 }
 let still = 1.2;
@@ -2308,7 +2419,7 @@ const catOf = k => SL[k] ? SL[k].cat : 'Dasar';
 const CATS = ['Dasar'].concat([...new Set(SL_RAW.map(r => r[2]))]);
 const thumbs = {}, drawn = new Set();
 if (!ALL_STYLES[project.style]) project.style = 'stick';
-Object.entries(ALL_STYLES).forEach(([k, v]) => { const id = 'style-' + k; const r = el('input', { type: 'radio', name: 'style', id, value: k, checked: k === (project.style || 'stick') }); const cv = el('canvas', { width: 144, height: 256 }); thumbs[k] = cv; const box = el('div', { className: 'sopt' }, [r, el('label', { htmlFor: id }, [cv, el('span', { textContent: v })])]); box.dataset.cat = catOf(k); $('#styles').append(box); r.onchange = () => { project.style = k; save(); $('#styleName').textContent = v; stopPlay(); showStage(); redraw(); }; });
+Object.entries(ALL_STYLES).forEach(([k, v]) => { const id = 'style-' + k; const r = el('input', { type: 'radio', name: 'style', id, value: k, checked: k === (project.style || 'stick') }); const cv = el('canvas', { width: 144, height: 256 }); thumbs[k] = cv; const box = el('div', { className: 'sopt' }, [r, el('label', { htmlFor: id }, [cv, el('span', { textContent: v })])]); box.dataset.cat = catOf(k); $('#styles').append(box); r.onchange = () => { if (project.mix && project.mix.mode === 'pilih') { togglePool(k); return; } if (project.mix && project.mix.mode === 'auto') { project.mix.mode = 'off'; } project.style = k; save(); $('#styleName').textContent = v; mixUi(); stopPlay(); showStage(); redraw(); }; });
 const DEMO = { text: 'mulai dari langkah kecil hari ini', mood: 'semangat', visual: 'target' };
 let curCat = catOf(project.style || 'stick');
 function showCat(cat) { curCat = cat; document.querySelectorAll('#styleCats .chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cat === cat))); document.querySelectorAll('#styles .sopt').forEach(d => { d.hidden = d.dataset.cat !== cat; }); drawThumbs(); }
@@ -2329,12 +2440,13 @@ function renderEditor() {
     const mood = opt(el('select', { id: 'mood-' + i }), MOODS, sc.mood); mood.setAttribute('aria-label', 'Mood'); mood.onchange = () => { sc.mood = mood.value; save(); seekScene(i); };
     const vis = opt(el('select', { id: 'vis-' + i }), VISUALS, sc.visual); vis.setAttribute('aria-label', 'Gambar'); vis.onchange = () => { sc.visual = vis.value; save(); seekScene(i); };
     const akLabel = Object.fromEntries(Object.entries(AKSI).map(([k, v]) => [k, k === 'auto' ? 'Gerakan: otomatis (' + (AKSI[autoAct(sc, i)] || '').toLowerCase() + ')' : 'Gerakan: ' + v.toLowerCase()]));
+    let gy = null; if (mixOn()) { const plan = mixPlan(), auto = plan ? plan.style[i] : ''; gy = opt(el('select', { id: 'gaya-' + i }), Object.assign({ '': 'Gaya: otomatis (' + (ALL_STYLES[sc.gaya ? '' : auto] || ALL_STYLES[auto] || '') + ')' }, Object.fromEntries(Object.entries(ALL_STYLES).map(([k, v]) => ['' + k, 'Gaya: ' + v]))), sc.gaya || ''); gy.setAttribute('aria-label', 'Gaya kalimat ini'); gy.onchange = () => { sc.gaya = gy.value; save(); mixMemo.key = ''; renderEditor(); seekScene(i); }; }
     const ak = opt(el('select', { id: 'aksi-' + i }), akLabel, sc.aksi || 'auto'); ak.setAttribute('aria-label', 'Gerakan tokoh'); ak.onchange = () => { sc.aksi = ak.value; save(); seekScene(i); };
     const del = el('button', { type: 'button', textContent: 'Hapus' }); del.onclick = () => { if (project.scenes.length < 3) return; project.scenes.splice(i, 1); save(); retime(); renderEditor(); redraw(); };
     const see = el('button', { type: 'button', textContent: 'Lihat' }); see.onclick = () => seekScene(i);
     const cs = castOf(); let spk = null; if (cs) { spk = opt(el('select', { id: 'spk-' + i }), { 0: cs[0].name || 'Tokoh 1', 1: cs[1].name || 'Tokoh 2' }, String(sc.sp ? 1 : 0)); spk.setAttribute('aria-label', 'Pembicara'); spk.onchange = () => { sc.sp = +spk.value; save(); count(); seekScene(i); }; }
     const tm = el('span', { className: 't', textContent: timing && timing.scenes[i] ? fmt(timing.scenes[i].start) : '' });
-    box.append(el('div', { className: 'scene' }, [el('div', { className: 'head' }, [el('b', { textContent: 'Kalimat ' + (i + 1) }), tm, see, del]), ta, el('div', { className: 'opts' }, spk ? [spk, ak, mood, vis] : [ak, mood, vis])]));
+    box.append(el('div', { className: 'scene' }, [el('div', { className: 'head' }, [el('b', { textContent: 'Kalimat ' + (i + 1) }), tm, see, del]), ta, el('div', { className: 'opts' }, (spk ? [spk, ak, mood, vis] : [ak, mood, vis]).concat(gy ? [gy] : []))]));
     see.style.marginLeft = 'auto'; del.style.marginLeft = '0';
   });
   count();
@@ -2396,6 +2508,22 @@ function pvBuild() {
 }
 $('#pvGo').onclick = () => { const o = $('#pvOut'); o.value = pvBuild(); o.hidden = false; $('#pvCopy').hidden = false; $('#pvLinks').hidden = false; $('#pvSt').className = 'status ok'; $('#pvSt').textContent = `${project.scenes.length} adegan siap.`; };
 $('#pvCopy').onclick = () => copy($('#pvOut').value, $('#pvSt'));
+// ---------- campur gaya: tab dan daftar gaya pilihan ----------
+if (!project.mix) project.mix = { mode: 'off', pool: [] };
+function mixUi() {
+  const m = project.mix.mode, pool = project.mix.pool;
+  document.querySelectorAll('#mixTabs .tab').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
+  $('#mixHint').textContent = m === 'auto' ? 'Sutradara memilih gaya untuk tiap babak (2 sampai 4 kalimat) sesuai isi naskah: data jadi infografis, kenangan jadi film lama, haru jadi lukisan, penjelasan jadi papan tulis, dan seterusnya, dengan transisi dan gerak kamera berbeda. Gaya tiap kalimat bisa diganti di Naskah dan adegan.'
+    : m === 'pilih' ? `Klik 2 sampai 8 gaya di bawah (${pool.length} dipilih). Sutradara membaginya ke tiap babak sesuai isi naskah.` : 'Satu gaya untuk seluruh video. Pilih "Campur" supaya gayanya berganti mengikuti isi naskah.';
+  $('#styleCats').hidden = m === 'auto'; $('#styles').hidden = m === 'auto';
+  const pb = $('#mixPool'); pb.hidden = m !== 'pilih' || !pool.length; pb.textContent = '';
+  pool.forEach((k, n) => { const b = el('button', { type: 'button', textContent: `${n + 1}. ${ALL_STYLES[k] || k} ✕` }); b.onclick = () => togglePool(k); pb.append(b); });
+  document.querySelectorAll('#styles .sopt').forEach(d => { const k = d.querySelector('input').value, n = pool.indexOf(k); d.classList.toggle('picked', m === 'pilih' && n >= 0); if (n >= 0) d.dataset.no = n + 1; });
+  $('#styleName').textContent = m === 'auto' ? 'Campur otomatis' : m === 'pilih' ? `Campur ${pool.length} gaya` : (ALL_STYLES[project.style] || 'Stickman');
+}
+function togglePool(k) { const pool = project.mix.pool, n = pool.indexOf(k); if (n >= 0) pool.splice(n, 1); else if (pool.length < 8) pool.push(k); save(); mixMemo.key = ''; mixUi(); renderEditor(); stopPlay(); showStage(); redraw(); }
+document.querySelectorAll('#mixTabs .tab').forEach(b => b.onclick = () => { project.mix.mode = b.dataset.m; if (b.dataset.m === 'pilih' && !project.mix.pool.length && project.style) project.mix.pool = [project.style]; save(); mixMemo.key = ''; mixUi(); renderEditor(); stopPlay(); showStage(); redraw(); });
+mixUi();
 $('#capStyle').value = project.cap || '';
 $('#capStyle').onchange = () => { project.cap = $('#capStyle').value; save(); stopPlay(); showStage(); redraw(); };
 $('#voice').onchange = async e => { $('#dlVoice').hidden = true;
@@ -2599,7 +2727,7 @@ $('#go').onclick = async () => {
   if (dlg && parsed) np.scenes.forEach((s, k) => { s.sp = parsed.turns[k] ? parsed.turns[k].sp : k % 2; });
   if (dlg) np.scenes.forEach((s, k) => { if (s.sp === undefined) s.sp = k % 2; });
   np.hero = dlg ? dlg[0].role : heroSel !== 'auto' ? heroSel : (np.hero || pickHero(idea));
-  project = Object.assign(np, { tone, dur, style, cap: $('#capStyle').value, idea: ownMode ? '' : String($('#idea').value || '').slice(0, 300), example: false, format: dlg ? 'dialog' : 'narasi', cast: dlg || null });
+  project = Object.assign(np, { tone, dur, style, mix: project.mix, cap: $('#capStyle').value, idea: ownMode ? '' : String($('#idea').value || '').slice(0, 300), example: false, format: dlg ? 'dialog' : 'narasi', cast: dlg || null });
   voice = null; $('#syncBox').hidden = true; $('#voice').value = ''; $('#clearVoice').hidden = true; $('#dlVoice').hidden = true; $('#voiceSt').className = 'status'; $('#voiceSt').textContent = 'Belum ada suara.';
   save(); setStep('naskah', 'done'); retime(); setStep('adegan', 'done'); renderEditor(); setStep('caption', 'done'); seekScene(0); busy(false); $('#render').textContent = 'Buat video'; $('#saveBtn').hidden = true;
   st.className = 'status ok'; st.textContent = `Naskah siap: ${project.scenes.length} kalimat, video ${fmt(timing.dur)}${project.writer === 'claude' ? (wMode === 'gemini' ? ', ditulis AI Gemini' : ', ditulis AI di perangkat') : project.writer === 'sendiri' ? ', dari naskahmu' : ', ditulis otomatis'}${dlg ? ', model dialog' : ''}.` + (project.writer === 'template' && dur > 300 ? ' Untuk video panjang, cek naskahnya dan ubah kalimat yang terasa mirip.' : '') + (writeNote ? ' ' + writeNote : '') + (timing.dur > 300 ? ` Video ${fmt(timing.dur)} butuh waktu cukup lama untuk dibuat, biarkan tab ini terbuka.` : '');

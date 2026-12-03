@@ -81,6 +81,10 @@ Halaman `/panduan` berisi video tutorial bernarasi bahasa Indonesia (versi layar
 - Rekening, e-wallet dan QRIS diubah di `/admin` bagian **Rekening & QRIS** (QRIS bisa diunggah dari gambar QR asli).
 - Kalau Midtrans diisi, pembeli bisa memilih bayar otomatis atau manual.
 
+## Campur gaya (sutradara gaya)
+
+Di pilihan gaya ada tab **Satu gaya**, **Campur otomatis**, dan **Campur pilihan** (2 sampai 8 gaya). Naskah dibaca per kalimat dan dinilai temanya (data, uang, teknologi, kenangan, perjalanan, haru, penjelasan, santai, fakta, semangat, religi, alam, anak, kerja, bahaya). Kalimat dikelompokkan menjadi babak berisi 2 sampai 4 kalimat. Tiap babak mendapat gaya yang cocok dengan temanya (kategori tidak berulang berturut-turut), gerak kamera sendiri (dorong, mundur, geser, angkat, miring), dan transisi ke babak berikutnya (iris, sapu, dorong, glitch, kilat, zoom, sobek kertas, tinta). Gaya tiap kalimat bisa diganti manual di Naskah dan adegan.
+
 ## Tokoh dan gerakan otomatis
 
 - **Tokoh mengikuti cerita:** studio membaca ide dan naskah, lalu memilih tokohnya (ibu, ayah, bayi, anak, kakek, nenek, guru, dokter, pasangan, teman) beserta pakaian yang cocok (kantor, dokter, guru, seragam sekolah, jaket kampus, ojol, petani, koki, polisi, pedagang, olahraga, baju muslim). Penulis AI juga mengirim daftar tokoh. Semua bisa diubah di **Tokoh di video**.
