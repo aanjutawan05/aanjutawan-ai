@@ -81,6 +81,12 @@ Halaman `/panduan` berisi video tutorial bernarasi bahasa Indonesia (versi layar
 - Rekening, e-wallet dan QRIS diubah di `/admin` bagian **Rekening & QRIS** (QRIS bisa diunggah dari gambar QR asli).
 - Kalau Midtrans diisi, pembeli bisa memilih bayar otomatis atau manual.
 
+## Tokoh dan gerakan otomatis
+
+- **Tokoh mengikuti cerita:** studio membaca ide dan naskah, lalu memilih tokohnya (ibu, ayah, bayi, anak, kakek, nenek, guru, dokter, pasangan, teman) beserta pakaian yang cocok (kantor, dokter, guru, seragam sekolah, jaket kampus, ojol, petani, koki, polisi, pedagang, olahraga, baju muslim). Penulis AI juga mengirim daftar tokoh. Semua bisa diubah di **Tokoh di video**.
+- **Gerakan mengikuti kalimat:** 24 gerakan (berjalan datang, berlari, duduk, tidur, menangis, tertawa, berpikir, menunjuk, main HP, membaca, makan, kerja di laptop, berpelukan, melambai, melompat, semangat, sedih, terjatuh, berdoa, menari, mengangkat beban, menghitung uang, kaget, bicara), dipilih dari isi kalimat atau oleh penulis AI, dan bisa diganti per kalimat.
+- **Gerak luwes:** kerangka bersendi dengan langkah kaki yang menapak, gerak susulan pada kepala dan tangan, perpindahan antar gerakan yang dibaurkan, tokoh baru berjalan masuk ke adegan, dan mulut bergerak saat kata diucapkan. Dipakai oleh gaya Stickman, gaya ilustrasi, Kartun 3D, dan Diorama.
+
 ## Suara narasi otomatis
 
 Studio bisa membuat suara narasi dengan Gemini TTS memakai API key Gemini gratis milik pengguna (tidak ada biaya di server). Nada otomatis mengikuti gaya bahasa dan emosi tiap kalimat; mode dialog memakai dua suara. Suara juga bisa diunggah dari ElevenLabs, Google AI Studio atau rekaman sendiri.

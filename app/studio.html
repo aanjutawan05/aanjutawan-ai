@@ -95,6 +95,13 @@ button:disabled{opacity:.5;cursor:default}
 .scene .head button{margin-left:auto;min-height:32px;padding:4px 12px;font-size:13px}
 .scene .opts{display:flex;flex-wrap:wrap;gap:8px}
 .scene .opts select{width:auto;font-size:14px;padding:6px 8px}
+.cast{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--bg)}
+.cast .who{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cast .who input{flex:1 1 110px;width:auto;font-size:14px;padding:6px 8px;min-height:36px}
+.cast .who select{width:auto;font-size:14px;padding:6px 8px}
+.cast .who .dot{width:14px;height:14px;border-radius:50%;flex:none}
+.cast .who button,.cast .acts button{min-height:34px;padding:4px 12px;font-size:13px}
+.cast .acts{display:flex;gap:8px;flex-wrap:wrap}
 .side{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);display:flex;flex-direction:column;gap:12px}
 .phone{background:#0d0c10;border-radius:34px;padding:11px;box-shadow:0 0 0 1px var(--line)}
 .phone canvas,.phone video{display:block;width:100%;aspect-ratio:9/16;border-radius:24px;background:#000}
@@ -196,6 +203,7 @@ button:disabled{opacity:.5;cursor:default}
       <h2>Naskah dan adegan <span class="badge" id="exampleBadge">Contoh</span></h2>
       <p class="hint">Semua bisa diubah. Setelah mengubah, klik Buat video lagi di bawah pratinjau.</p>
       <div class="field"><label for="title">Judul</label><input type="text" id="title"></div>
+      <div class="field"><span class="lab">Tokoh di video <span class="hint" style="font-weight:400">· dipilih otomatis dari cerita, bisa diubah</span></span><div class="cast" id="castBox"></div></div>
       <div class="row"><span class="lab" style="flex:1">Kalimat</span><span class="hint" id="count"></span></div>
       <div class="scenes" id="scenes"></div>
       <div class="row"><button id="copyScript">Salin naskah</button><span class="status" id="copyScriptSt"></span></div>
@@ -318,81 +326,358 @@ function icon(c, name, x, y, s, t, lt) {
   c.restore();
 }
 
+// ================= mesin aktor =================
+// Tokoh dipilih dari isi cerita, gerakan dipilih dari isi kalimat. Setiap tokoh punya kerangka bersendi
+// (pinggul, badan, kepala, lengan atas/bawah, paha/betis) yang digerakkan pose demi pose, dibaurkan halus
+// antar kalimat, dengan langkah kaki yang menapak (fase langkah mengikuti jarak tempuh) dan gerak susulan.
+const PERAN = { pria: 'Pria', wanita: 'Wanita', hijab: 'Wanita berhijab', anak: 'Anak', bayi: 'Bayi', kakek: 'Kakek', nenek: 'Nenek' };
+const PAKAIAN = { biasa: 'Kasual', kantor: 'Kantor', dokter: 'Dokter', guru: 'Guru', pelajar: 'Seragam sekolah', mahasiswa: 'Jaket kampus', ojol: 'Ojek online', petani: 'Petani', koki: 'Koki', polisi: 'Polisi', pedagang: 'Pedagang', olahraga: 'Olahraga', muslim: 'Baju muslim' };
+const AKSI = { auto: 'Gerakan otomatis', bicara: 'Bicara', jalan: 'Berjalan datang', lari: 'Berlari', duduk: 'Duduk', tidur: 'Tidur', menangis: 'Menangis', tertawa: 'Tertawa', pikir: 'Berpikir', tunjuk: 'Menunjuk', telepon: 'Main HP', baca: 'Membaca', makan: 'Makan/minum', kerja: 'Kerja di laptop', peluk: 'Berpelukan', lambai: 'Melambai', lompat: 'Melompat senang', semangat: 'Semangat', sedih: 'Sedih', jatuh: 'Terjatuh', doa: 'Berdoa', menari: 'Menari', angkat: 'Mengangkat beban', uang: 'Menghitung uang', kaget: 'Kaget' };
+const ROLE_BODY = { pria: { hair: 'short' }, wanita: { hair: 'long' }, hijab: { hair: 'hijab' }, anak: { hair: 'short', kid: .72 }, bayi: { hair: 'baby', kid: .55, baby: 1 }, kakek: { hair: 'white', old: 1 }, nenek: { hair: 'bun', old: 1 } };
+const OUTFIT = { // warna atasan, warna bawahan, topi, aksesori
+  biasa: [null, '#3a4058', null, null], kantor: ['#f2f2f0', '#2f3446', null, 'dasi'], dokter: ['#5aa0d8', '#3a4058', null, 'jas'], guru: ['#9a5a2a', '#2f3446', null, 'batik'],
+  pelajar: ['#ffffff', '#b8322e', null, 'dasi'], mahasiswa: ['#2a5aa8', '#30343f', null, 'ransel'], ojol: ['#17a34a', '#2b2f3a', 'helm', 'jaket'], petani: ['#7f8f4a', '#4a3a2a', 'caping', null],
+  koki: ['#ffffff', '#2b2f3a', 'chef', 'celemek'], polisi: ['#7a6340', '#4a3a26', 'topi', null], pedagang: ['#e8743a', '#3a4058', null, 'celemek'], olahraga: ['#ff4f6d', '#2b2f3a', 'ikat', null], muslim: ['#f4f1e8', '#3a3a44', 'peci', null] };
+const KW = w => new RegExp('\\b(' + w + ')(nya|ku|mu|lah)?\\b');
+const TOKOH_KW = [
+  [KW('bayi'), { peran: 'bayi', nama: 'Bayi' }], [KW('ibu|mama|bunda|emak|umi|mamah'), { peran: 'wanita', nama: 'Ibu' }], [KW('ayah|bapak|papa|abah|abi|papah'), { peran: 'pria', nama: 'Ayah', kumis: 1 }],
+  [KW('kakek|opa'), { peran: 'kakek', nama: 'Kakek' }], [KW('nenek|oma'), { peran: 'nenek', nama: 'Nenek' }], [KW('anak|adik|adek|bocah|si kecil'), { peran: 'anak', nama: 'Adik' }],
+  [KW('istri'), { peran: 'wanita', nama: 'Istri' }], [KW('suami'), { peran: 'pria', nama: 'Suami' }], [KW('pacar|doi|gebetan|kekasih'), { peran: 'lawan', nama: 'Doi' }],
+  [KW('guru|dosen'), { peran: 'lawan', nama: 'Guru', pakaian: 'guru' }], [KW('dokter|perawat|suster'), { peran: 'lawan', nama: 'Dokter', pakaian: 'dokter' }],
+  [KW('bos|atasan|manajer'), { peran: 'pria', nama: 'Bos', pakaian: 'kantor' }], [KW('polisi'), { peran: 'pria', nama: 'Polisi', pakaian: 'polisi' }],
+  [KW('pembeli|pelanggan|customer'), { peran: 'lawan', nama: 'Pembeli' }], [KW('teman|sahabat|bestie|kawan|temen'), { peran: 'sama', nama: 'Teman' }]];
+const SETTING_KW = [[/\b(ojol|ojek|driver|orderan)\b/, 'ojol'], [/(petani|sawah|panen|ladang|bertani)/, 'petani'], [/(\bkoki|\bchef|resep|memasak|masakan)/, 'koki'], [/\b(kuliah|kampus|mahasiswa|skripsi|dosen)\b/, 'mahasiswa'],
+  [/\b(sekolah|siswa|pelajar|murid|ujian sekolah)\b/, 'pelajar'], [/\b(kantor|karyawan|meeting|rapat|deadline|lembur|atasan|bos)\b/, 'kantor'], [/(jualan|dagang|warung|\btoko|usaha|omzet|pembeli|pasar)/, 'pedagang'],
+  [/\b(olahraga|gym|diet|fitness|lari pagi)\b/, 'olahraga'], [/\b(sholat|salat|masjid|ramadan|puasa|pengajian|lebaran)\b/, 'muslim']];
+const AKSI_KW = [['peluk', /\b(peluk|memeluk|dekap|rangkul)/], ['menangis', /(nangis|menangis|air mata|tersedu|patah hati)/], ['tertawa', /(ketawa|tertawa|ngakak|lucu banget|haha)/],
+  ['tidur', /\b(tidur|ngantuk|begadang|terlelap|mimpi)/], ['duduk', /\b(duduk|rebahan|nongkrong)/],
+  ['lari', /\b(lari|berlari|kejar|buru-buru|terburu|telat|ngebut|kabur)/], ['jalan', /\b(jalan|berjalan|melangkah|pergi|pulang|berangkat|menuju|perjalanan|merantau|datang ke)/], ['jatuh', /\b(jatuh|terjatuh|gagal|terpeleset|bangkrut|ditolak|putus asa|hancur)/], ['doa', /\b(doa|berdoa|ibadah|sholat|salat|bersyukur|syukur|allah|tuhan|aamiin|amin)\b/],
+  ['telepon', /\b(telepon|telpon|hp|handphone|ponsel|chat|whatsapp|wa|notif|scroll|medsos|instagram|tiktok)\b/], ['kerja', /\b(laptop|ngetik|kerja|bekerja|kantor|lembur|deadline|meeting|rapat)/],
+  ['baca', /\b(baca|membaca|buku|belajar|ujian|skripsi|catatan)/], ['makan', /\b(makan|lapar|nasi|kopi|minum|ngopi|sarapan|jajan|teh)\b/],
+  ['uang', /\b(uang|gaji|tabung|menabung|tabungan|bayar|hemat|belanja|harga|rupiah|duit|cicilan|utang|hutang|nabung)/], ['menari', /\b(joget|menari|pesta|rayakan|merayakan)/],
+  ['lompat', /\b(berhasil|menang|sukses|lulus|hore|yes|akhirnya|juara|gajian)\b/], ['angkat', /\b(angkat|mengangkat|beban|berjuang|mendaki|kerja keras|perjuangan)/],
+  ['duduk', /\b(santai|istirahat|menunggu|nunggu)/], ['lambai', /\b(halo|hai|dadah|sampai jumpa|selamat datang|kenalan|menyapa)\b/],
+  ['tunjuk', /\b(lihat|perhatikan|nih|ini dia|coba deh|ingat)\b/], ['pikir', /\b(pikir|berpikir|bingung|bertanya|kenapa|gimana|mikir|ide|apakah|mungkin)\b/]];
+const ROLE_COL = { pria: '#4f7cff', wanita: '#ff6fa3', hijab: '#1fbf8f', anak: '#ff9f1a', bayi: '#ffd23f', kakek: '#8a7a6a', nenek: '#b06fd0' };
+const MOOD_AKSI = { tenang: 'bicara', senang: 'bicara', sedih: 'sedih', semangat: 'semangat', kaget: 'kaget', bingung: 'pikir' };
+
+// ---------- tokoh dari cerita ----------
+function storyText() { return ((project.title || '') + ' ' + (project.idea || '') + ' ' + project.scenes.map(s => s.text).join(' ')).toLowerCase(); }
+function buildActors() {
+  const txt = storyText(), cs = castOf(), set = (SETTING_KW.find(([re]) => re.test(txt)) || [])[1] || (project.tone === 'religi' ? 'muslim' : 'biasa');
+  const opp = r => r === 'wanita' || r === 'hijab' || r === 'nenek' ? 'pria' : 'wanita';
+  const ai = Array.isArray(project.aiActors) ? project.aiActors : [];
+  if (cs) return cs.map((p, k) => ({ nama: p.name || 'Tokoh ' + (k + 1), peran: p.role || (k ? 'pria' : 'wanita'), pakaian: (ai[k] && ai[k].pakaian) || set, col: ROLE_COL[p.role] || SPK_COL[k], kw: null }));
+  if (ai.length) { const a = ai.map((x, k) => ({ ...x, peran: k === 0 && project.hero && project.hero !== 'auto' ? project.hero : x.peran, col: ROLE_COL[x.peran] || HERO_COL[k % 4], kw: k ? '\\b' + x.nama.toLowerCase().replace(/[^a-z0-9 ]/g, '') + '\\b' : null }));
+    if (a.length === 1) a.push({ nama: 'Teman', peran: BUDDY[a[0].peran] || 'wanita', pakaian: a[0].pakaian, col: HERO_COL[1], kw: null, extra: 1 }); return a; }
+  let hero = project.hero && project.hero !== 'auto' ? project.hero : (project.tone === 'parenting' ? 'wanita' : project.tone === 'religi' ? 'hijab' : 'pria');
+  const a = [{ nama: 'Aku', peran: hero, pakaian: set, col: ROLE_COL[hero], kw: null }];
+  const hits = TOKOH_KW.map(([re, d]) => ({ re, d, n: (txt.match(new RegExp(re.source, 'g')) || []).length })).filter(h => h.n).sort((x, y) => y.n - x.n);
+  // cerita tentang seseorang (ibu, ayah, petani...): dialah tokoh utamanya, bukan "aku" yang bercerita
+  const firstPerson = (txt.match(/\b(aku|saya|gue|gw)\b/g) || []).length, top = hits[0], fit = (r, h) => r === h || (r === 'wanita' && h === 'hijab') || (r === 'kakek' && h === 'pria') || (r === 'nenek' && h === 'wanita');
+  if (top && !['lawan', 'sama'].includes(top.d.peran) && top.d.peran !== 'bayi' && firstPerson < top.n * 2 && (!project.hero || project.hero === 'auto' || fit(top.d.peran, hero) || fit(hero, top.d.peran))) {
+    a[0] = { nama: top.d.nama, peran: project.hero && project.hero !== 'auto' && fit(top.d.peran, hero) ? hero : top.d.peran, pakaian: top.d.pakaian || set, col: ROLE_COL[top.d.peran], kw: top.re.source, kumis: top.d.kumis }; hits.shift(); }
+  for (const h of hits) { if (a.length >= 3) break; let r = h.d.peran; if (r === 'lawan') r = opp(a[0].peran); if (r === 'sama') r = a[0].peran === 'hijab' ? 'wanita' : a[0].peran;
+    if (project.tone === 'parenting' && h.d.nama === 'Ibu' && (hero === 'wanita' || hero === 'hijab') && a[0].nama === 'Aku') { a[0].nama = 'Ibu'; a[0].kw = h.re.source; continue; }
+    if (a.some(x => x.nama === h.d.nama)) continue;
+    a.push({ nama: h.d.nama, peran: r, pakaian: h.d.pakaian || (r === 'anak' || r === 'bayi' ? (set === 'pelajar' ? 'pelajar' : 'biasa') : h.d.peran === 'sama' || h.d.nama === 'Ayah' || h.d.nama === 'Suami' || h.d.nama === 'Istri' ? (set === 'ojol' ? 'biasa' : set) : 'biasa'), col: ROLE_COL[r], kw: h.re.source, kumis: h.d.kumis }); }
+  if (a.length === 1) a.push({ nama: 'Teman', peran: BUDDY[hero] || 'wanita', pakaian: set, col: ROLE_COL[BUDDY[hero] || 'wanita'], kw: null, extra: 1 });
+  return a;
+}
+function actors() {
+  const key = JSON.stringify([project.hero, project.tone, project.format, project.cast, project.aiActors, project.title, project.scenes.length, project.scenes.slice(0, 40).map(s => s.text.length)]);
+  if (!project.actors || (!project.actorsManual && project._ak !== key)) { project.actors = buildActors(); project._ak = key; }
+  return project.actors;
+}
+const actMemo = new Map();
+function autoAct(sc, i) {
+  const k = sc.text + '|' + sc.mood + '|' + i; if (actMemo.has(k)) return actMemo.get(k);
+  const low = sc.text.toLowerCase(); let a = (AKSI_KW.find(([, re]) => re.test(low)) || [])[0] || MOOD_AKSI[sc.mood] || 'bicara';
+  if (a === 'peluk' && actors().length < 2) a = 'lambai';
+  // variasi: jangan 3 kalimat berturut-turut dengan gerakan sama
+  if (i >= 2 && project.scenes[i - 1] && project.scenes[i - 2]) { const p1 = sceneAct(project.scenes[i - 1], i - 1), p2 = sceneAct(project.scenes[i - 2], i - 2);
+    if (p1 === a && p2 === a) { const alt = ['bicara', 'tunjuk', 'pikir', 'lambai', 'semangat', 'jalan'].filter(x => x !== a); a = sc.mood === 'sedih' ? (a === 'sedih' ? 'duduk' : 'sedih') : alt[(i * 7) % alt.length]; } }
+  actMemo.set(k, a); if (actMemo.size > 4000) actMemo.clear(); return a;
+}
+const sceneAct = (sc, i) => sc.aksi && sc.aksi !== 'auto' && AKSI[sc.aksi] ? sc.aksi : autoAct(sc, i);
+// siapa yang tampil di kalimat ini: tokoh utama (atau pembicara), plus tokoh lain yang disebut
+function scenePeople(sc, i) {
+  const A = actors(), cs = castOf();
+  if (cs) return { main: sc.sp ? 1 : 0, list: [0, 1] };
+  const low = sc.text.toLowerCase(), act = sceneAct(sc, i), out = [0];
+  A.forEach((a, k) => { if (k && out.length < 2 && a.kw && new RegExp(a.kw).test(low)) out.push(k); });
+  if (out.length < 2 && (act === 'peluk' || sc.visual === 'keluarga')) out.push(1);
+  return { main: 0, list: out.filter(k => A[k]) };
+}
+
+// ---------- pose ----------
+// Sudut dalam radian di "ruang menghadap": 0 = lurus ke bawah, positif = berputar ke depan (arah tokoh menghadap).
+// A/AE = lengan depan (atas/siku), B/BE = lengan belakang, HF/KF & HB/KB = paha/lutut kaki depan & belakang.
+const POSE0 = { lean: 0, ry: 0, ht: 0, hy: 0, look: 0, A: .25, AE: .25, B: -.25, BE: .2, HF: .08, KF: .06, HB: -.08, KB: .06, sit: 0, lie: 0, sq: 1, air: 0 };
+const PK = Object.keys(POSE0);
+const wave = (t, f, ph = 0) => Math.sin(TAU * f * t + ph);
+function poseMix(p, q, w) { const o = {}; PK.forEach(k => { o[k] = p[k] + (q[k] - p[k]) * w; }); o.item = w > .5 ? q.item : p.item; o.face = w > .5 ? q.face : p.face; o.zz = w > .5 ? q.zz : p.zz; return o; }
+function idle(t, seed) { const b = wave(t, .28, seed), br = wave(t, .3, seed * 2); return { ...POSE0, lean: .02 * b, ht: .05 * wave(t, .17, seed), ry: .004 * br, A: .22 + .04 * br, B: -.22 - .04 * br, HF: .08 + .03 * b, HB: -.08 + .03 * b, look: .3 * wave(t, .11, seed) }; }
+// gestur bicara: beberapa variasi supaya tidak berulang
+function talkPose(t, seed, mood, v) {
+  const p = idle(t, seed), g = wave(t, .9, seed), g2 = wave(t, 1.7, seed + 1);
+  if (v === 0) { p.A = .9 + .35 * g; p.AE = .9 + .25 * g2; }
+  else if (v === 1) { p.A = .7 + .3 * g; p.AE = 1.2 + .2 * g2; p.B = -.7 - .3 * wave(t, .9, seed + 2); p.BE = -1.1; }
+  else if (v === 2) { p.A = 1.25 + .2 * g; p.AE = .4 + .3 * g2; p.lean = .06; }
+  else { p.A = .5 + .25 * g; p.AE = 1.6; p.ht = .12 * g; }
+  if (mood === 'senang') { p.ry += .02 * Math.max(0, wave(t, 2.2, seed)); p.ht += .06 * g; }
+  p.hy = .012 * wave(t, 2.4, seed); return p;
+}
+function poseFor(act, ctx) {
+  const { t, lt, dur, seed, mood, phase, moving, run } = ctx; let p;
+  // langkah: fase dari jarak tempuh, jadi kaki tidak meluncur
+  const walk = (ph, amp, kn, lean, bounce) => { const s = Math.sin(TAU * ph), c2 = Math.cos(TAU * ph);
+    return { ...POSE0, HF: amp * s, HB: -amp * s, KF: .08 + kn * Math.max(0, c2), KB: .08 + kn * Math.max(0, -c2), A: .1 - amp * 1.05 * s, AE: (run ? 1.4 : .35) + .2 * Math.max(0, -s), B: -.05 + amp * 1.05 * s, BE: (run ? 1.4 : .35) + .2 * Math.max(0, s),
+      lean, ry: bounce * (Math.abs(Math.sin(TAU * ph)) - .5), ht: -.04 * c2, hy: .01 * Math.abs(s) }; };
+  if (moving) p = walk(phase, run ? .78 : .42, run ? 1.15 : .6, run ? .24 : .07, run ? .05 : .018);
+  switch (moving ? '' : act) {
+    case 'lari': p = { ...idle(t, seed), lean: .32, A: .3, AE: 1.6, B: -.2, BE: 1.5, KF: .5, KB: .5, HF: .45, HB: -.15, ry: .02 * wave(t, 2.6), ht: .1 }; p.face = 'capek'; break; // ngos-ngosan setelah lari
+    case 'jalan': p = talkPose(t, seed, mood, 1); break;
+    case 'duduk': case 'kerja': case 'baca': case 'makan': {
+      p = { ...idle(t, seed), sit: 1, HF: 1.45, KF: 1.5, HB: 1.35, KB: 1.45, lean: -.04 };
+      if (act === 'kerja') { const k = Math.abs(wave(t, 4.5)); p.A = 1.0; p.AE = .55 + .1 * k; p.B = 1.0; p.BE = .5 + .1 * Math.abs(wave(t, 4.5, 1.6)); p.lean = .12; p.ht = .12; p.item = 'laptop'; }
+      else if (act === 'baca') { p.A = .75; p.AE = 1.2; p.B = .85; p.BE = 1.15; p.ht = .2 + .03 * wave(t, .25); p.lean = .08; p.item = 'buku'; }
+      else if (act === 'makan') { const m = (lt * .55) % 1, up = m < .3 ? ease(m / .3) : m < .45 ? 1 : 1 - ease((m - .45) / .3); p.A = .5 + 1.1 * up; p.AE = 1.1 + .9 * up; p.B = .7; p.BE = 1.3; p.ht = -.06 * up; p.item = 'makan'; p.face = up > .8 ? 'kunyah' : null; }
+      else { p.A = .5; p.AE = 1.0; p.B = -.35 + .1 * wave(t, .3); p.BE = .5; }
+      break; }
+    case 'tidur': p = { ...POSE0, lie: 1, A: .1, AE: .4, B: -.1, BE: .3, HF: .1, KF: .2, HB: -.05, KB: .2, ry: .006 * wave(t, .22) }; p.face = 'tidur'; p.zz = 1; break;
+    case 'menangis': { const sob = Math.abs(wave(t, 2.3)); p = { ...idle(t, seed), lean: .2, ht: .25, hy: .02 * sob, A: 2.1, AE: 2.0, B: -2.1, BE: -2.0, ry: .01 * sob }; p.face = 'nangis'; break; }
+    case 'tertawa': { const h = wave(t, 4.2); p = { ...idle(t, seed), lean: -.1 + .05 * h, ht: -.15 + .06 * h, A: .5, AE: 1.6, B: -.5, BE: -1.7, ry: .012 * Math.abs(h) }; p.face = 'tawa'; break; }
+    case 'pikir': p = { ...idle(t, seed), A: .9, AE: 2.3, B: .55, BE: 1.25, ht: -.14 + .05 * wave(t, .3), look: .8 }; p.face = 'pikir'; break;
+    case 'tunjuk': { const q = ease(clamp((lt - .2) / .5)); p = talkPose(t, seed, mood, 0); p.A = .3 + 1.25 * q; p.AE = .1 + .05 * wave(t, 1.2); p.lean = .07 * q; p.look = 1; p.item = q > .8 ? 'tunjuk' : null; break; }
+    case 'telepon': { p = { ...idle(t, seed), A: .55, AE: 1.55, B: -.2, BE: .3, ht: .22, look: 0 }; const tap = Math.abs(wave(t, 3.5)); p.B = .45; p.BE = 1.3 + .08 * tap; p.item = 'hp'; p.face = Math.floor(t / 3) % 2 ? 'senyum' : null; break; }
+    case 'peluk': { p = { ...idle(t, seed), A: 1.5, AE: 1.3, B: 1.3, BE: 1.4, lean: .1, ht: .15 }; p.face = 'damai'; break; }
+    case 'lambai': { p = idle(t, seed); const w = wave(t, 2.6); p.A = 2.7; p.AE = .45 + .45 * w; p.ht = .08 * w; p.face = 'senyum'; break; }
+    case 'lompat': { const j = (lt * 1.25) % 1, air = j < .55 ? Math.sin(Math.PI * j / .55) : 0, crouch = j >= .55 ? Math.sin(Math.PI * (j - .55) / .45) : 0;
+      p = { ...POSE0, air: air * .28, sq: 1 + .12 * air - .14 * crouch, KF: .2 + 1.0 * crouch + .5 * air, KB: .2 + 1.0 * crouch + .5 * air, HF: .3 * crouch + .4 * air, HB: -.1 + .2 * air, A: 2.6 - 1.0 * crouch, AE: .3, B: -2.6 + 1.0 * crouch, BE: -.3, lean: .1 * crouch }; p.face = 'tawa'; break; }
+    case 'semangat': { const f = Math.abs(wave(t, 1.3)); p = idle(t, seed); p.A = 2.35 + .5 * f; p.AE = -.15 + .55 * (1 - f); p.B = -.55; p.BE = 1.6; p.ry += .025 * f; p.lean = -.05 + .04 * f; p.face = 'semangat'; break; }
+    case 'sedih': p = { ...idle(t, seed), lean: .16, ht: .3, A: .05, AE: .05, B: -.05, BE: .05, ry: .01 }; p.face = 'sedih'; break;
+    case 'jatuh': { const q = clamp((lt - .5) / .55), qq = 1 - Math.pow(1 - q, 3);
+      p = poseMix({ ...talkPose(t, seed, mood, 1) }, { ...POSE0, HF: 1.5, KF: .15, HB: 1.3, KB: .35, lean: .4, ht: .45, A: -.3, AE: .2, B: -.6, BE: .2 }, qq); if (q > 0 && q < 1) p.lean += .5 * Math.sin(Math.PI * q); p.face = q > .3 ? 'sedih' : 'kaget'; break; }
+    case 'doa': p = { ...idle(t, seed), A: .95, AE: 1.95, B: .95, BE: 1.95, ht: .2, lean: .04, look: 0 }; p.face = 'damai'; p.item = 'doa'; break;
+    case 'menari': { const b = wave(t, 1.6), b2 = wave(t, 3.2); p = { ...POSE0, lean: .18 * b, ht: -.12 * b, ry: -.035 * Math.abs(b2), A: 1.6 + .9 * b, AE: .9 - .5 * b2, B: -1.6 + .9 * b, BE: -.9 - .5 * b2, HF: .25 + .2 * b, KF: .2 + .25 * Math.max(0, b2), HB: -.25 + .2 * b, KB: .2 + .25 * Math.max(0, -b2) }; p.face = 'tawa'; break; }
+    case 'angkat': { const k = Math.abs(wave(t, .7)); p = { ...POSE0, A: 2.8, AE: .25, B: -2.8, BE: -.25, KF: .25 + .2 * k, KB: .25 + .2 * k, HF: .15, HB: -.15, ry: .02 * k, ht: -.08 }; p.face = 'tegang'; p.item = 'kotak'; break; }
+    case 'uang': { p = { ...idle(t, seed), A: .95, AE: 1.15, B: .7, BE: 1.25 + .25 * Math.abs(wave(t, 2.5)), ht: .22, look: 0 }; p.item = 'uang'; break; }
+    case 'kaget': { const q = clamp(lt / .25), sh = lt < 1.2 ? Math.sin(lt * 40) * (1 - lt / 1.2) : 0; p = { ...idle(t, seed), lean: -.18 * q + .03 * sh, A: .4 + 1.6 * q, AE: 1.3, B: -.4 - 1.6 * q, BE: -1.3, ry: .06 * Math.sin(Math.PI * clamp(lt / .35)), ht: -.1 }; p.face = 'kaget'; break; }
+    case 'dengar': p = idle(t, seed); p.hy = .012 * Math.max(0, wave(t, .7, seed)); p.ht = .1; p.A = .4; p.AE = 1.2; p.B = -.35; p.BE = .9; break;
+    case 'bicara': default: if (!moving) p = talkPose(t, seed, mood, (seed * 7 | 0) % 4); break;
+  }
+  return p;
+}
+// gerak susulan: kepala dan lengan bawah tertinggal sedikit dari badan
+function follow(p, q) { const o = { ...p }; o.ht += (q.lean - p.lean) * 1.2 + (q.ry - p.ry) * 2; o.AE += (q.A - p.A) * .7; o.BE += (q.B - p.B) * .7; return o; }
+
+// ---------- rute: tokoh berjalan masuk, berlari, saling mendekat ----------
+function blocking(act, k, n, lt, dur, s, x0, lead, prevAct) {
+  const f0 = n > 1 ? (k === 0 ? 1 : -1) : 1, speedW = s * .34, speedR = s * 1.05, stop = (d, v) => { const T1 = d / v, q = clamp(lt / T1), qe = 1 - Math.pow(1 - q, 2); return { q, qe }; };
+  if (act === 'jalan' && lead) { const d = Math.min(s * .7, speedW * Math.max(1.4, Math.min(3, dur * .6))), { q, qe } = stop(d, speedW); return { x: x0 - f0 * d * (1 - qe), f: f0, moving: q < 1, dist: d * qe, run: false }; }
+  if (act === 'lari' && lead) { const d = s * 1.15, { q, qe } = stop(d, speedR); return { x: x0 - f0 * d * (1 - qe), f: f0, moving: q < 1, dist: d * qe, run: true }; }
+  if (act === 'peluk' && n > 1) { const d = s * .16, q = clamp(lt / 1.3), qe = ease(q), tw = k === 0 ? 1 : -1; return { x: x0 + tw * d * qe, f: tw, moving: q > .02 && q < .97, dist: d * qe, run: false }; }
+  return { x: x0, f: f0, moving: false, dist: 0 };
+}
+
+// ---------- satu tokoh: pose + kerangka ----------
+function actorPose(act, ctx, ctxPrev) { return follow(poseFor(act, ctx), poseFor(act, ctxPrev)); }
+function solve(p, k, R) {
+  const kid = R.kid || 1, K = k * kid, thigh = K * .19, shin = K * .19, torso = K * (R.baby ? .2 : .25), hr = K * (R.baby ? .19 : R.kid ? .15 : .13), upper = K * .16, fore = K * .15;
+  const sinH = a => Math.sin(a), cosH = a => Math.cos(a);
+  const legEnd = (H, Kn) => { const kx = sinH(H) * thigh, ky = cosH(H) * thigh, a2 = H - Kn; return [kx, ky, kx + sinH(a2) * shin, ky + cosH(a2) * shin]; };
+  const LF = legEnd(p.HF, p.KF), LB = legEnd(p.HB, p.KB);
+  const hipY = -Math.max(LF[3], LB[3], thigh * .3) - p.ry * K - p.air * K; // kaki selalu menapak tanah
+  const hip = [0, hipY], lean = p.lean, ch = [hip[0] + Math.sin(lean) * torso * p.sq, hip[1] - Math.cos(lean) * torso * p.sq];
+  const hl = lean + p.ht * .6, head = [ch[0] + Math.sin(hl) * (hr * 1.05 + K * .03), ch[1] - Math.cos(hl) * (hr * 1.05 + K * .03) + p.hy * K];
+  const sh = [ch[0] - Math.sin(lean) * K * .02, ch[1] + Math.cos(lean) * K * .02];
+  const arm = (a, e) => { const ex = sh[0] + Math.sin(a + lean) * upper, ey = sh[1] + Math.cos(a + lean) * upper; return [ex, ey, ex + Math.sin(a + e + lean) * fore, ey + Math.cos(a + e + lean) * fore]; };
+  const AF = arm(p.A, p.AE), AB = arm(p.B, p.BE);
+  return { K, hr, hip, ch, head, sh, AF, AB, LF: LF.map((v, i) => v + (i % 2 ? hip[1] : hip[0])), LB: LB.map((v, i) => v + (i % 2 ? hip[1] : hip[0])) };
+}
+
+// ---------- wajah ----------
+function drawFace(c, hr, face, mood, mouthOpen, blink, lw, look, t, old) {
+  const ey = -hr * .02, ex = hr * .36, er = hr * .11, lx = look * hr * .08, m = face || mood;
+  c.fillStyle = INK; c.strokeStyle = INK; c.lineWidth = lw * .7; c.lineCap = 'round';
+  c.save(); c.globalAlpha = m === 'malu' || m === 'tawa' ? .55 : .35; c.fillStyle = '#ff7a9a'; c.beginPath(); c.ellipse(-hr * .55, hr * .3, hr * .16, hr * .09, 0, 0, TAU); c.ellipse(hr * .55, hr * .3, hr * .16, hr * .09, 0, 0, TAU); c.fill(); c.restore();
+  for (const sd of [-1, 1]) {
+    const x = sd * ex + lx;
+    if (m === 'tidur' || m === 'damai' || m === 'nangis') { c.beginPath(); if (m === 'nangis') { c.moveTo(x - er * 1.3, ey - er * .4); c.lineTo(x + er * 1.3, ey + er * .2 * sd); } else c.arc(x, ey - er * .2, er * 1.1, Math.PI * .15, Math.PI * .85); c.stroke(); }
+    else if (m === 'tawa' || m === 'senang' || m === 'senyum' || m === 'semangat' || blink) { c.beginPath(); c.arc(x, ey + er * .6, er * 1.1, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+    else if (m === 'kaget') { circ(c, x, ey, er * 1.7); fs(c, '#fff', lw * .6); circ(c, x + lx * .5, ey, er * .7); c.fillStyle = INK; c.fill(); }
+    else if (m === 'capek') { c.beginPath(); c.arc(x, ey, er * 1.2, 0, Math.PI); c.fill(); }
+    else if (m === 'pikir') { circ(c, x + hr * .06, ey - er * .9, er); c.fill(); }
+    else { circ(c, x, ey, er); c.fillStyle = INK; c.fill(); }
+    if (m === 'sedih' || m === 'nangis') seg(c, x - er * 1.6, ey - er * 2.4 - sd * er * .8, x + er * 1.6, ey - er * 2.4 + sd * er * .8, lw * .6);
+    if (m === 'semangat' || m === 'tegang') seg(c, x - er * 1.6, ey - er * 2.6 + sd * er * .8, x + er * 1.6, ey - er * 2.6 - sd * er * .8, lw * .6);
+    if ((m === 'bingung' || m === 'pikir') && sd > 0) seg(c, x - er * 1.4, ey - er * 3.4, x + er * 1.4, ey - er * 2.8, lw * .6);
+  }
+  if (old) { for (const sd of [-1, 1]) { circ(c, sd * ex, ey, er * 2.6); c.lineWidth = lw * .45; c.stroke(); } seg(c, -ex + er * 2.6, ey, ex - er * 2.6, ey, lw * .45); }
+  if (m === 'nangis') { c.save(); c.fillStyle = '#6fc3ff'; for (const sd of [-1, 1]) for (let q = 0; q < 3; q++) { const ph = (t * 1.6 + q / 3) % 1; c.globalAlpha = 1 - ph; c.beginPath(); c.ellipse(sd * ex * 1.05, ey + er * 1.5 + ph * hr * 1.2, er * .55, er * .85, 0, 0, TAU); c.fill(); } c.restore(); }
+  const my = hr * .42; c.lineWidth = lw * .7;
+  if (mouthOpen > .08) { c.beginPath(); c.ellipse(0, my + hr * .05, hr * .2, hr * (.04 + .15 * mouthOpen), 0, 0, TAU); fs(c, '#7a2638', lw * .6); }
+  else if (m === 'tawa' || m === 'nangis') { c.beginPath(); c.moveTo(-hr * .34, my - hr * .08); c.quadraticCurveTo(0, my + hr * (m === 'tawa' ? .5 : .3), hr * .34, my - hr * .08); if (m === 'nangis') c.quadraticCurveTo(0, my + hr * .02, -hr * .34, my - hr * .08); c.closePath(); fs(c, '#7a2638', lw * .6); }
+  else if (m === 'senang' || m === 'semangat' || m === 'senyum') { c.beginPath(); c.moveTo(-hr * .32, my - hr * .06); c.quadraticCurveTo(0, my + hr * .42, hr * .32, my - hr * .06); c.closePath(); fs(c, '#7a2638', lw * .6); }
+  else if (m === 'damai') { c.beginPath(); c.arc(0, my - hr * .05, hr * .18, Math.PI * .15, Math.PI * .85); c.stroke(); }
+  else if (m === 'sedih') { c.beginPath(); c.arc(0, my + hr * .2, hr * .22, Math.PI + .5, -.5); c.stroke(); }
+  else if (m === 'kaget' || m === 'capek') { c.beginPath(); c.ellipse(0, my + hr * .05, hr * .12, hr * (m === 'capek' ? .1 + .05 * Math.abs(Math.sin(t * 7)) : .16), 0, 0, TAU); fs(c, '#7a2638', lw * .6); }
+  else if (m === 'kunyah') { c.beginPath(); c.ellipse(hr * .1, my, hr * .16, hr * (.06 + .05 * Math.abs(Math.sin(t * 9))), 0, 0, TAU); fs(c, '#7a2638', lw * .6); }
+  else if (m === 'tegang') { rr(c, -hr * .24, my - hr * .06, hr * .48, hr * .14, hr * .05); fs(c, '#fff', lw * .5); }
+  else if (m === 'bingung' || m === 'pikir') { c.beginPath(); c.moveTo(-hr * .2, my + hr * .05); c.quadraticCurveTo(0, my - hr * .05, hr * .2, my + hr * .03); c.stroke(); }
+  else { c.beginPath(); c.arc(0, my - hr * .02, hr * .2, Math.PI * .2, Math.PI * .8); c.stroke(); }
+}
+// rambut, kerudung, topi
+function drawHead(c, hr, R, a, lw) {
+  const H = R.hair;
+  if (H === 'hijab') { c.beginPath(); c.moveTo(-hr * 1.25, hr * .2); c.quadraticCurveTo(-hr * 1.35, hr * 1.5, 0, hr * 1.75); c.quadraticCurveTo(hr * 1.35, hr * 1.5, hr * 1.25, hr * .2); c.arc(0, 0, hr * 1.25, 0, Math.PI, true); c.closePath(); fs(c, a.col2 || '#8f5fd0', lw * .9); }
+  if (H === 'long') { c.beginPath(); c.moveTo(-hr * 1.05, -hr * .2); c.quadraticCurveTo(-hr * 1.25, hr * .9, -hr * .8, hr * 1.25); c.lineTo(hr * .8, hr * 1.25); c.quadraticCurveTo(hr * 1.25, hr * .9, hr * 1.05, -hr * .2); c.closePath(); fs(c, '#3a2430', lw * .9); }
+  if (H === 'bun') { circ(c, hr * .1, -hr * 1.15, hr * .42); fs(c, '#d9d6de', lw * .9); }
+  if (H === 'hijab') { c.beginPath(); c.ellipse(0, hr * .06, hr * .86, hr * .92, 0, 0, TAU); fs(c, '#fff', lw * .9); }
+  else { circ(c, 0, 0, hr); fs(c, '#fff', lw * .9); }
+  if (H === 'baby') { c.beginPath(); c.moveTo(-hr * .1, -hr * .98); c.quadraticCurveTo(hr * .3, -hr * 1.35, hr * .15, -hr * .9); c.lineWidth = lw * .7; c.strokeStyle = INK; c.stroke(); }
+  else if (H !== 'hijab') { const hc = H === 'white' || H === 'bun' ? '#d9d6de' : H === 'long' ? '#3a2430' : '#26202c';
+    c.beginPath(); c.arc(0, 0, hr * 1.02, Math.PI + .35, -.35); c.quadraticCurveTo(hr * .3, -hr * .45, -hr * .2, -hr * .5); c.quadraticCurveTo(-hr * .7, -hr * .45, -hr * .95, -hr * .3); c.closePath(); fs(c, hc, lw * .9); }
+}
+function drawHat(c, hr, hat, lw) {
+  if (!hat) return;
+  if (hat === 'caping') { c.beginPath(); c.moveTo(-hr * 1.9, -hr * .35); c.lineTo(0, -hr * 1.55); c.lineTo(hr * 1.9, -hr * .35); c.closePath(); fs(c, '#e2c27a', lw * .8); seg(c, -hr * .9, -hr * .9, hr * .9, -hr * .9, lw * .4, '#b8964e'); }
+  else if (hat === 'helm') { c.beginPath(); c.arc(0, -hr * .1, hr * 1.12, Math.PI * 1.02, Math.PI * 1.98); c.closePath(); fs(c, '#17a34a', lw * .8); rr(c, -hr * .2, -hr * 1.15, hr * .4, hr * .25, hr * .08); c.fillStyle = '#0f7a36'; c.fill(); }
+  else if (hat === 'chef') { rr(c, -hr * .75, -hr * 1.05, hr * 1.5, hr * .45, hr * .1); fs(c, '#fff', lw * .7); [[-.45, -1.35], [0, -1.55], [.45, -1.35]].forEach(([x, y]) => { circ(c, hr * x, hr * y, hr * .42); fs(c, '#fff', lw * .7); }); }
+  else if (hat === 'topi') { c.beginPath(); c.ellipse(0, -hr * .82, hr * 1.05, hr * .3, 0, Math.PI, 0); fs(c, '#5a4628', lw * .7); rr(c, -hr * .2, -hr * 1.18, hr * 1.4, hr * .2, hr * .08); c.fillStyle = '#3a2c18'; c.fill(); circ(c, 0, -hr * .95, hr * .12); c.fillStyle = '#ffd23f'; c.fill(); }
+  else if (hat === 'ikat') { rr(c, -hr * 1.02, -hr * .62, hr * 2.04, hr * .22, hr * .1); fs(c, '#ff4f6d', lw * .5); }
+  else if (hat === 'peci') { rr(c, -hr * .78, -hr * 1.18, hr * 1.56, hr * .48, hr * .1); fs(c, '#1b1b24', lw * .5); }
+}
+// barang di tangan
+function drawItem(c, it, J, lw, t) {
+  const hf = [J.AF[2], J.AF[3]], hb = [J.AB[2], J.AB[3]], K = J.K;
+  if (it === 'hp') { c.save(); c.translate(hb[0], hb[1] - K * .02); c.rotate(-.25); rr(c, -K * .028, -K * .05, K * .056, K * .1, K * .01); fs(c, '#2b2f3a', lw * .5); rr(c, -K * .02, -K * .04, K * .04, K * .078, K * .006); c.fillStyle = '#9fe0ff'; c.fill(); c.restore(); }
+  else if (it === 'buku') { const mx = (hf[0] + hb[0]) / 2, my = (hf[1] + hb[1]) / 2 - K * .02; c.save(); c.translate(mx, my); c.rotate(-.15); c.beginPath(); c.moveTo(0, K * .02); c.lineTo(-K * .1, 0); c.lineTo(-K * .1, -K * .07); c.lineTo(0, -K * .05); c.lineTo(K * .1, -K * .07); c.lineTo(K * .1, 0); c.closePath(); fs(c, '#ffffff', lw * .6); seg(c, 0, -K * .05, 0, K * .02, lw * .4); c.restore(); }
+  else if (it === 'laptop') { const x = J.hip[0] + K * .12, y = J.hip[1] - K * .03; rr(c, x - K * .12, y, K * .24, K * .03, K * .008); fs(c, '#9aa3b5', lw * .5); c.beginPath(); c.moveTo(x - K * .11, y); c.lineTo(x - K * .14, y - K * .13); c.lineTo(x + K * .08, y - K * .13); c.lineTo(x + K * .11, y); c.closePath(); fs(c, '#3a4058', lw * .5); c.save(); c.globalAlpha = .7 + .3 * Math.sin(t * 2); c.fillStyle = '#8fd8ff'; c.fillRect(x - K * .1, y - K * .115, K * .17, K * .09); c.restore(); }
+  else if (it === 'makan') { c.beginPath(); c.ellipse(hb[0], hb[1] - K * .015, K * .06, K * .025, 0, 0, Math.PI); fs(c, '#ffffff', lw * .6); c.beginPath(); c.ellipse(hb[0], hb[1] - K * .015, K * .06, K * .012, 0, 0, TAU); c.fillStyle = '#f4d58a'; c.fill(); seg(c, hf[0], hf[1], hf[0] + K * .05, hf[1] - K * .04, lw * .5, '#9aa3b5'); }
+  else if (it === 'uang') { [[-.12, '#4cc38a'], [0, '#5fd39a'], [.12, '#7ad7a8']].forEach(([r, col]) => { c.save(); c.translate(hb[0], hb[1]); c.rotate(r - .3); rr(c, 0, -K * .025, K * .1, K * .05, K * .006); fs(c, col, lw * .4); c.restore(); }); c.save(); c.translate(hf[0], hf[1]); c.rotate(.4 + .2 * Math.sin(t * 5)); rr(c, 0, -K * .025, K * .1, K * .05, K * .006); fs(c, '#4cc38a', lw * .4); c.restore(); }
+  else if (it === 'kotak') { const mx = (hf[0] + hb[0]) / 2, my = Math.min(hf[1], hb[1]); rr(c, mx - K * .13, my - K * .17, K * .26, K * .17, K * .01); fs(c, '#d39d5f', lw * .7); seg(c, mx - K * .13, my - K * .1, mx + K * .13, my - K * .1, lw * .4, '#a87442'); }
+}
+function drawCostume(c, J, a, lw, front) {
+  const [hx, hy] = J.hip, [cx, cy] = J.ch, K = J.K, o = OUTFIT[a.pakaian] || OUTFIT.biasa, acc = o[3];
+  if (!front) { if (acc === 'ransel') { c.save(); c.translate((hx + cx) / 2 - K * .05, (hy + cy) / 2); rr(c, -K * .05, -K * .08, K * .08, K * .15, K * .02); fs(c, '#e2a23a', lw * .6); c.restore(); } return; }
+  const along = q => [hx + (cx - hx) * q, hy + (cy - hy) * q];
+  if (acc === 'dasi') { const [x1, y1] = along(.92), [x2, y2] = along(.5); c.beginPath(); c.moveTo(x1 - K * .012, y1); c.lineTo(x1 + K * .012, y1); c.lineTo(x2 + K * .02, y2); c.lineTo(x2, y2 + K * .03); c.lineTo(x2 - K * .02, y2); c.closePath(); fs(c, a.pakaian === 'pelajar' ? '#b8322e' : '#c8323a', lw * .35); }
+  else if (acc === 'jas') { c.beginPath(); c.moveTo(hx, hy + K * .02); c.lineTo(cx, cy); c.lineWidth = lw * 3.8; c.strokeStyle = INK; c.lineCap = 'round'; c.stroke(); c.lineWidth = lw * 2.9; c.strokeStyle = '#ffffff'; c.stroke(); c.lineWidth = lw * .9; c.strokeStyle = o[0]; c.stroke(); const [x, y] = along(.75); c.beginPath(); c.arc(x, y, K * .035, .2, Math.PI - .2); c.lineWidth = lw * .45; c.strokeStyle = '#2b2f3a'; c.stroke(); }
+  else if (acc === 'batik') { for (let q = .2; q < .95; q += .15) { const [x, y] = along(q); circ(c, x - K * .008, y, K * .007); c.fillStyle = '#ffd59a'; c.fill(); circ(c, x + K * .01, y + K * .03, K * .006); c.fill(); } }
+  else if (acc === 'jaket') { const [x1, y1] = along(.95), [x2, y2] = along(.05); seg(c, x1, y1, x2, y2, lw * .35, '#0b6b2e'); }
+  else if (acc === 'celemek') { const [x1, y1] = along(.55); c.beginPath(); c.moveTo(x1 - K * .035, y1); c.lineTo(x1 + K * .035, y1); c.lineTo(hx + K * .045, hy + K * .07); c.lineTo(hx - K * .045, hy + K * .07); c.closePath(); fs(c, '#ffffff', lw * .45); }
+}
+
+// ---------- kulit "stickman" ----------
+function skinStick(c, J, a, p, R, lw, face, mouth, blink, t, colOverride) {
+  const o = OUTFIT[a.pakaian] || OUTFIT.biasa, top = (a.pakaian && a.pakaian !== 'biasa' && o[0]) || colOverride || a.col || HERO_COL[0], K = J.K;
+  // kaki
+  [J.LB, J.LF].forEach((L, i) => { c.beginPath(); c.moveTo(J.hip[0] + (i ? 1 : -1) * K * .015, J.hip[1]); c.lineTo(L[0], L[1]); c.lineTo(L[2], L[3]); c.lineWidth = lw; c.strokeStyle = INK; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(); c.beginPath(); c.ellipse(L[2] + K * .022, L[3] - K * .008, K * .035, K * .018, 0, 0, TAU); c.fillStyle = INK; c.fill(); });
+  drawCostume(c, J, a, lw, false);
+  // lengan belakang di belakang badan
+  const armDraw = A => { c.beginPath(); c.moveTo(J.sh[0], J.sh[1]); c.lineTo(A[0], A[1]); c.lineTo(A[2], A[3]); c.lineWidth = lw; c.strokeStyle = INK; c.stroke(); circ(c, A[2], A[3], lw * .75); c.fillStyle = INK; c.fill(); };
+  armDraw(J.AB);
+  c.beginPath(); c.moveTo(J.ch[0], J.ch[1] - K * .02); c.lineTo(J.hip[0], J.hip[1] + K * .01); c.lineWidth = lw * 3.4; c.strokeStyle = INK; c.lineCap = 'round'; c.stroke(); c.lineWidth = lw * 2.2; c.strokeStyle = top; c.stroke();
+  drawCostume(c, J, a, lw, true);
+  armDraw(J.AF);
+  if (R.old && !p.sit && !p.lie) seg(c, K * .2, 0, K * .17, -K * .4, lw * .8, '#8a5a3c');
+  c.save(); c.translate(J.head[0], J.head[1]); c.rotate(p.lean + p.ht);
+  drawHead(c, J.hr, R, a, lw); drawFace(c, J.hr, face, p.mood, mouth, blink, lw, p.look, t, R.old);
+  if (a.kumis) { c.beginPath(); c.ellipse(-J.hr * .14, J.hr * .3, J.hr * .14, J.hr * .05, .2, 0, TAU); c.ellipse(J.hr * .14, J.hr * .3, J.hr * .14, J.hr * .05, -.2, 0, TAU); c.fillStyle = INK; c.fill(); }
+  drawHat(c, J.hr, o[2], lw);
+  c.restore();
+}
+// ---------- kulit kartun 3D ----------
+function skinToon(c, J, a, p, R, lw, face, mouth, blink, t) {
+  const o = OUTFIT[a.pakaian] || OUTFIT.biasa, shirt = o[0] || a.col || '#3d7bf2', pants = o[1], skin = '#f3c39e', K = J.K;
+  c.save(); c.globalAlpha = .22; c.fillStyle = '#1a3550'; c.beginPath(); c.ellipse(J.hip[0], 0, K * .2, K * .04, 0, 0, TAU); c.fill(); c.restore();
+  [J.LB, J.LF].forEach(L => { cap3(c, J.hip[0], J.hip[1], L[0], L[1], K * .045, pants); cap3(c, L[0], L[1], L[2], L[3], K * .042, pants); ball3(c, L[2] + K * .02, L[3] - K * .01, K * .045, '#30303a'); });
+  const arm = A => { cap3(c, J.sh[0], J.sh[1], A[0], A[1], K * .038, shirt); cap3(c, A[0], A[1], A[2], A[3], K * .034, shirt); ball3(c, A[2], A[3], K * .035, skin, .3); };
+  arm(J.AB);
+  c.save(); c.translate(J.hip[0], J.hip[1]); c.rotate(p.lean); const g = c.createLinearGradient(-K * .15, 0, K * .15, 0); g.addColorStop(0, mix(shirt, '#ffffff', .3)); g.addColorStop(.5, shirt); g.addColorStop(1, mix(shirt, '#000000', .4)); c.fillStyle = g; rr(c, -K * .14, -K * .3 * p.sq, K * .28, K * .34 * p.sq, K * .11); c.fill();
+  if (o[3] === 'dasi') { c.beginPath(); c.moveTo(-K * .02, -K * .27); c.lineTo(K * .02, -K * .27); c.lineTo(K * .03, -K * .1); c.lineTo(0, -K * .07); c.lineTo(-K * .03, -K * .1); c.closePath(); c.fillStyle = '#c8323a'; c.fill(); }
+  if (o[3] === 'jas') { c.fillStyle = 'rgba(255,255,255,.92)'; rr(c, -K * .15, -K * .31, K * .1, K * .36, K * .05); c.fill(); rr(c, K * .05, -K * .31, K * .1, K * .36, K * .05); c.fill(); }
+  if (o[3] === 'celemek') { c.fillStyle = '#ffffff'; rr(c, -K * .09, -K * .16, K * .18, K * .2, K * .03); c.fill(); }
+  c.restore();
+  arm(J.AF);
+  c.save(); c.translate(J.head[0], J.head[1]); c.rotate(p.lean + p.ht); const hr = J.hr * 1.15;
+  if (R.hair === 'hijab') { c.fillStyle = a.col2 || '#8f5fd0'; c.beginPath(); c.arc(0, -hr * .05, hr * 1.1, Math.PI * .95, Math.PI * 2.05); c.lineTo(hr * 1.05, hr * .7); c.quadraticCurveTo(0, hr * 1.5, -hr * 1.05, hr * .7); c.closePath(); c.fill(); }
+  ball3(c, 0, 0, hr, skin, .32);
+  if (R.hair !== 'hijab' && R.hair !== 'baby') { const hc = R.hair === 'white' || R.hair === 'bun' ? '#d9d9d9' : R.hair === 'long' ? '#5a3524' : '#3b2a20'; const hg = c.createRadialGradient(-hr * .3, -hr * .8, hr * .1, 0, -hr * .4, hr * 1.2); hg.addColorStop(0, mix(hc, '#ffffff', .25)); hg.addColorStop(1, mix(hc, '#000000', .35)); c.fillStyle = hg;
+    c.beginPath(); c.arc(0, -hr * .1, hr * 1.04, Math.PI * 1.02, Math.PI * 1.98); c.quadraticCurveTo(hr * .5, -hr * .35, -hr * .3, -hr * .3); c.quadraticCurveTo(-hr * .8, -hr * .2, -hr * 1.02, -hr * .05); c.closePath(); c.fill();
+    if (R.hair === 'long') { ball3(c, -hr * .95, hr * .45, hr * .35, hc, .4); ball3(c, hr * .95, hr * .45, hr * .35, hc, .4); } if (R.hair === 'bun') ball3(c, 0, -hr * 1.1, hr * .35, hc, .3); }
+  drawFace(c, hr * .85, face, p.mood, mouth, blink, lw * .8, p.look, t, R.old);
+  drawHat(c, hr, o[2], lw * .7);
+  c.restore();
+}
+
+// ---------- satu adegan: semua tokoh yang tampil ----------
+const PARTNER_SHARE = new Set(['peluk', 'tertawa', 'menari', 'lompat', 'jalan', 'doa', 'makan']);
+const TALKY = new Set(['bicara', 'tunjuk', 'pikir', 'semangat', 'lambai', 'jalan', 'uang', 'dengar']);
+function mouthAt(i, T, talking) {
+  if (!talking || !timing) return 0; const w = timing.words.find(x => x.sc === i && T >= x.s && T < x.e + .05);
+  return w ? Math.abs(Math.sin((T - w.s) * 15)) * .9 + .1 : 0;
+}
+function actorDraw(c, a, p, J, skin, face, mouth, blink, t, colOverride) {
+  const R = ROLE_BODY[a.peran] || ROLE_BODY.pria, lw = Math.max(4, J.K * .03 * (R.kid || 1) ** .3);
+  if (p.lie > .01) { c.translate(0, -J.K * .06 * p.lie); c.rotate(-Math.PI / 2 * p.lie); c.translate(J.K * .02, J.K * .4 * p.lie); }
+  if (p.sit > .5 && skin === 'stick') { rr(c, J.hip[0] - J.K * .1, J.hip[1] + J.K * .02, J.K * .2, -J.hip[1] - J.K * .02, J.K * .02); c.fillStyle = 'rgba(120,80,50,.85)'; c.fill(); }
+  if (skin === 'toon') skinToon(c, J, a, p, R, lw, face, mouth, blink, t); else skinStick(c, J, a, p, R, lw, face, mouth, blink, t, colOverride);
+  if (p.item) drawItem(c, p.item, J, lw, t);
+  if (p.zz) [0, 1, 2].forEach(q => { const ph = (t * .5 + q / 3) % 1; c.save(); c.globalAlpha = 1 - ph; txt(c, 'z', J.head[0] + J.K * (.1 + ph * .15), J.head[1] - J.K * (.05 + ph * .25), J.K * (.05 + ph * .05), '#ffffff', INK, lw * .6); c.restore(); });
+}
+// opsi: y garis tanah, s tinggi tokoh (px), skin 'stick' | 'toon', cols (warna atasan pengganti), slots (posisi x)
+function drawCast(c, sc, i, lt, t, T, opt = {}) {
+  const A = actors(), P = scenePeople(sc, i), n = P.list.length, s = opt.s || 760, y = opt.y || 1340, skin = opt.skin || 'stick';
+  const slots = opt.slots || (n > 1 ? [330, 760] : [540]), dur = timing && timing.scenes[i] && project.scenes[i] === sc ? timing.scenes[i].end - timing.scenes[i].start : 6;
+  const mainAct = sceneAct(sc, i), prevSc = i > 0 && project.scenes[i] === sc ? project.scenes[i - 1] : null, prevDur = prevSc && timing && timing.scenes[i - 1] ? timing.scenes[i - 1].end - timing.scenes[i - 1].start : 0;
+  const order = P.list.map((ai, k) => ({ ai, k })).sort((x, y2) => (x.ai === P.main) - (y2.ai === P.main));
+  for (const { ai, k } of order) {
+    const a = A[ai], R = ROLE_BODY[a.peran] || ROLE_BODY.pria, main = ai === P.main, baby = R.baby;
+    let act = main ? mainAct : PARTNER_SHARE.has(mainAct) ? mainAct : sc.mood === 'sedih' ? 'sedih' : sc.mood === 'kaget' ? 'kaget' : 'dengar';
+    if (baby) act = act === 'menangis' || act === 'tertawa' ? act : 'duduk';
+    const sz = s * (R.kid || 1) * (opt.scale ? opt.scale[k] || 1 : 1), seed = ai * 1.7 + 1, lead = main || PARTNER_SHARE.has(act);
+    let b = blocking(act, k, n, lt, dur, sz, slots[k] ?? 540, lead, null), bp = blocking(act, k, n, Math.max(0, lt - .12), dur, sz, slots[k] ?? 540, lead, null);
+    // tokoh yang baru muncul berjalan masuk dari pinggir layar, tidak tiba-tiba ada
+    if (prevSc && !b.moving && !scenePeople(prevSc, i - 1).list.includes(ai)) { const side = (slots[k] ?? 540) >= 540 ? 1 : -1, d = sz * .55, v = sz * .42, enter = L => { const q = clamp(L / (d / v)), qe = 1 - Math.pow(1 - q, 2); return { x: (slots[k] ?? 540) + side * d * (1 - qe), f: -side, moving: q < 1, dist: d * qe, run: false }; };
+      if (lt < d / v + .1) { b = enter(lt); bp = enter(Math.max(0, lt - .12)); } else b.f = -side; }
+    // tokoh yang sudah ada melangkah ke posisi barunya bila susunan berubah
+    else if (prevSc && !b.moving && !opt.slots) { const pl = scenePeople(prevSc, i - 1).list, pk = pl.indexOf(ai), px = pk < 0 ? null : (pl.length > 1 ? [330, 760] : [540])[pk], x0 = slots[k] ?? 540;
+      if (px != null && Math.abs(px - x0) > 8) { const d = Math.abs(px - x0), v = sz * .4, dir = Math.sign(x0 - px), mv = L => { const q = clamp(L / (d / v)), qe = 1 - Math.pow(1 - q, 2); return { x: px + dir * d * qe, f: q < 1 ? dir : b.f, moving: q < 1, dist: d * qe, run: false }; };
+        if (lt < d / v + .1) { b = mv(lt); bp = mv(Math.max(0, lt - .12)); } } }
+    const stride = (b.run ? 1.25 : .62) * sz, ctx = { t: t + seed, lt, dur, seed, mood: sc.mood, phase: b.dist / stride, moving: b.moving, run: b.run };
+    let p = actorPose(baby && act === 'duduk' ? 'duduk' : act, ctx, { ...ctx, t: ctx.t - .12, lt: lt - .12, phase: bp.dist / stride, moving: bp.moving });
+    if (baby && act === 'duduk') { p.sit = 0; p.HF = 1.45; p.KF = .2; p.HB = 1.3; p.KB = .3; p.A = .6 + .3 * wave(t, .8); p.AE = .8; p.B = -.6; p.BE = .6; }
+    // baurkan dari gerakan kalimat sebelumnya supaya tidak meloncat
+    if (prevSc && lt < .45) { const pi = prevSc.sp ? 1 : 0, pm = scenePeople(prevSc, i - 1).main === ai, pa = pm ? sceneAct(prevSc, i - 1) : 'dengar';
+      if (pa !== act) { const pl = prevDur + lt, pc = { ...ctx, lt: pl, moving: false, phase: 0 }; p = poseMix(poseFor(pa, pc), p, ease(lt / .45)); } }
+    // memeluk anak kecil: orang dewasa berlutut supaya pelukannya pas
+    if (act === 'peluk' && !R.kid && P.list.some(x => x !== ai && ((ROLE_BODY[A[x].peran] || {}).kid || 1) < .8)) { const q = ease(clamp(lt / 1.2)); p.KF += 1.0 * q; p.KB += 1.1 * q; p.HF += .55 * q; p.HB += .2 * q; p.lean += .22 * q; p.A = lerp(p.A, 1.2, q); p.B = lerp(p.B, 1.0, q); }
+    p.mood = sc.mood;
+    const J = solve(p, sz, R), face = p.face || (act === 'dengar' && sc.mood === 'senang' ? 'senyum' : null);
+    const talking = (castOf() ? main : main && TALKY.has(act)) && !p.face;
+    const blink = ((t + seed * 3.1) % 3.7) < .12;
+    c.save(); c.translate(b.x, y); c.scale(b.f, 1);
+    actorDraw(c, a, p, J, skin, face, mouthAt(i, T, talking), blink, t, opt.cols ? opt.cols[k] : null);
+    c.restore();
+  }
+}
+// kompatibel dengan pemanggil lama: stick(c, {x, y, s, role, mood, t, lt, col, flip, talk})
+function stick(c, o) {
+  const a = { peran: o.role || 'pria', pakaian: 'biasa', col: o.col, col2: o.col2 }, R = ROLE_BODY[a.peran] || ROLE_BODY.pria, act = MOOD_AKSI[o.mood] || 'bicara', seed = (o.x || 0) * .013;
+  const ctx = { t: o.t, lt: o.lt || 0, dur: 6, seed, mood: o.mood, phase: 0, moving: false }, p = actorPose(act, ctx, { ...ctx, t: o.t - .12, lt: (o.lt || 0) - .12 }); p.mood = o.mood;
+  const J = solve(p, o.s * (R.kid || 1), R); c.save(); c.translate(o.x, o.y); c.scale(o.flip || 1, 1);
+  actorDraw(c, a, p, J, 'stick', p.face, o.talk ? Math.abs(Math.sin(o.t * 13)) : 0, ((o.t + o.x * .01) % 3.6) < .12, o.t, o.col); c.restore();
+}
+
 // ================= stickman =================
 const ROLE = { pria: { hair: 'short' }, wanita: { hair: 'long' }, hijab: { hair: 'hijab' }, anak: { hair: 'short', kid: 1 }, kakek: { hair: 'white', old: 1 }, nenek: { hair: 'bun', old: 1 } };
 const BUDDY = { pria: 'wanita', wanita: 'pria', hijab: 'pria', anak: 'wanita', kakek: 'nenek', nenek: 'kakek' };
 function limb(c, ox, oy, sd, a1, a2, l1, l2, lw) {
   const ex = ox + sd * Math.sin(a1) * l1, ey = oy + Math.cos(a1) * l1, b = a1 + a2, hx = ex + sd * Math.sin(b) * l2, hy = ey + Math.cos(b) * l2;
   c.beginPath(); c.moveTo(ox, oy); c.lineTo(ex, ey); c.lineTo(hx, hy); c.lineWidth = lw; c.strokeStyle = INK; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(); return [hx, hy];
-}
-function stick(c, o) {
-  const R = ROLE[o.role] || ROLE.pria, k = o.s * (R.kid ? .7 : 1), t = o.t, m = o.mood, lw = Math.max(5, k * .03);
-  c.save(); c.translate(o.x, o.y);
-  c.beginPath(); c.ellipse(0, 0, k * .2, k * .028, 0, 0, TAU); c.fillStyle = 'rgba(20,10,30,.16)'; c.fill();
-  let bob = Math.sin(t * 2.2 + o.x) * k * .006, tilt = Math.sin(t * 1.3 + o.x) * .04;
-  if (m === 'senang') bob -= Math.abs(Math.sin(t * 6)) * k * .03;
-  if (m === 'kaget') bob -= Math.max(0, Math.sin(o.lt * 9)) * (o.lt < 1.1 ? 1 : 0) * k * .09;
-  if (m === 'sedih') tilt = .2 * (o.flip || 1);
-  c.translate(0, bob);
-  const hipY = -k * .37, shY = -k * .62, headY = -k * (R.kid ? .83 : .8), hr = k * (R.kid ? .15 : .13);
-  let lg = [[.12, -.02], [.12, -.02]];
-  if (m === 'semangat') { const w = Math.sin(t * 8); lg = [[.12 + w * .3, -Math.max(0, w) * .5], [.12 - w * .3, -Math.max(0, -w) * .5]]; }
-  if (R.old) lg = [[.08, .04], [.08, .04]];
-  const L = [-1, 1].map((sd, i) => limb(c, sd * k * .03, hipY, sd, lg[i][0], lg[i][1], k * .18, k * .19, lw));
-  L.forEach(([fx, fy], i) => { c.beginPath(); c.ellipse(fx + (i ? 1 : -1) * k * .02, fy, k * .035, k * .018, 0, 0, TAU); c.fillStyle = INK; c.fill(); });
-  // body: a coloured capsule
-  c.beginPath(); c.moveTo(0, shY - k * .02); c.lineTo(0, hipY + k * .01); c.lineWidth = lw * 3.4; c.strokeStyle = INK; c.lineCap = 'round'; c.stroke();
-  c.lineWidth = lw * 2.2; c.strokeStyle = o.col; c.stroke();
-  let ar = [[.3, .2], [.3, .2]];
-  switch (m) {
-    case 'senang': ar = [[2.5 + Math.sin(t * 8) * .2, .25], [2.5 - Math.sin(t * 8) * .2, .25]]; break;
-    case 'semangat': ar = [[.35, .5], [2.75, -.35 + Math.sin(t * 7) * .25]]; break;
-    case 'kaget': ar = [[2.2, .55], [2.2, .55]]; break;
-    case 'bingung': ar = [[.3, .2], [2.8, -.2]]; break;
-    case 'sedih': ar = [[.08, .04], [.08, .04]]; break;
-    case 'tenang': ar = [[.35, -.5], [.35, -.5]]; break;
-  }
-  if (o.flip < 0) ar.reverse();
-  [-1, 1].forEach((sd, i) => { const [hx, hy] = limb(c, sd * k * .02, shY, sd, ar[i][0], ar[i][1], k * .17, k * .16, lw); circ(c, hx, hy, lw * .75); c.fillStyle = INK; c.fill(); });
-  if (R.old) { seg(c, k * .2, 0, k * .17, -k * .4, lw * .8, '#8a5a3c'); }
-  // head
-  c.save(); c.translate(0, headY); c.rotate(tilt);
-  if (R.hair === 'hijab') { c.beginPath(); c.moveTo(-hr * 1.25, hr * .2); c.quadraticCurveTo(-hr * 1.35, hr * 1.5, 0, hr * 1.75); c.quadraticCurveTo(hr * 1.35, hr * 1.5, hr * 1.25, hr * .2); c.arc(0, 0, hr * 1.25, 0, Math.PI, true); c.closePath(); fs(c, o.col2 || '#7d5bd6', lw * .9); }
-  if (R.hair === 'long') { c.beginPath(); c.moveTo(-hr * 1.05, -hr * .2); c.quadraticCurveTo(-hr * 1.25, hr * .9, -hr * .8, hr * 1.25); c.lineTo(hr * .8, hr * 1.25); c.quadraticCurveTo(hr * 1.25, hr * .9, hr * 1.05, -hr * .2); c.closePath(); fs(c, '#3a2430', lw * .9); }
-  if (R.hair === 'bun') { circ(c, hr * .1, -hr * 1.15, hr * .42); fs(c, '#d9d6de', lw * .9); }
-  if (R.hair === 'hijab') { c.beginPath(); c.ellipse(0, hr * .06, hr * .86, hr * .92, 0, 0, TAU); fs(c, '#fff', lw * .9); }
-  else { circ(c, 0, 0, hr); fs(c, '#fff', lw * .9); }
-  if (R.hair !== 'hijab') {
-    const hc = R.hair === 'white' || R.hair === 'bun' ? '#d9d6de' : R.hair === 'long' ? '#3a2430' : '#26202c';
-    c.beginPath(); c.arc(0, 0, hr * 1.02, Math.PI + .35, -.35); c.quadraticCurveTo(hr * .3, -hr * .45, -hr * .2, -hr * .5); c.quadraticCurveTo(-hr * .7, -hr * .45, -hr * .95, -hr * .3); c.closePath(); fs(c, hc, lw * .9);
-  }
-  // face
-  const ey = -hr * .02, ex = hr * .36, er = hr * .11; c.fillStyle = INK; c.strokeStyle = INK; c.lineWidth = lw * .7; c.lineCap = 'round';
-  c.save(); c.globalAlpha = .35; c.fillStyle = '#ff7a9a'; c.beginPath(); c.ellipse(-hr * .55, hr * .3, hr * .16, hr * .09, 0, 0, TAU); c.ellipse(hr * .55, hr * .3, hr * .16, hr * .09, 0, 0, TAU); c.fill(); c.restore();
-  const blink = ((t + o.x * .01) % 3.6) < .12;
-  for (const sd of [-1, 1]) {
-    const x = sd * ex;
-    if (m === 'senang' || blink) { c.beginPath(); c.arc(x, ey + er * .6, er * 1.1, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
-    else if (m === 'kaget') { circ(c, x, ey, er * 1.7); fs(c, '#fff', lw * .6); circ(c, x, ey, er * .7); c.fillStyle = INK; c.fill(); }
-    else { circ(c, x, ey, er); c.fillStyle = INK; c.fill(); }
-    if (m === 'sedih') seg(c, x - er * 1.6, ey - er * 2.4 - sd * er * .8, x + er * 1.6, ey - er * 2.4 + sd * er * .8, lw * .6);
-    if (m === 'semangat') seg(c, x - er * 1.6, ey - er * 2.6 + sd * er * .8, x + er * 1.6, ey - er * 2.6 - sd * er * .8, lw * .6);
-    if (m === 'bingung' && sd > 0) seg(c, x - er * 1.4, ey - er * 3.4, x + er * 1.4, ey - er * 2.8, lw * .6);
-  }
-  if (R.old) { for (const sd of [-1, 1]) { circ(c, sd * ex, ey, er * 2.6); c.lineWidth = lw * .45; c.stroke(); } seg(c, -ex + er * 2.6, ey, ex - er * 2.6, ey, lw * .45); }
-  const my = hr * .42; c.lineWidth = lw * .7;
-  if (o.talk && Math.abs(Math.sin(t * 13)) > .2) { c.beginPath(); c.ellipse(0, my + hr * .05, hr * .2, hr * (.05 + .13 * Math.abs(Math.sin(t * 13))), 0, 0, TAU); fs(c, '#7a2638', lw * .6); }
-  else if (m === 'senang' || m === 'semangat') { c.beginPath(); c.moveTo(-hr * .32, my - hr * .06); c.quadraticCurveTo(0, my + hr * .42, hr * .32, my - hr * .06); c.closePath(); fs(c, '#7a2638', lw * .6); }
-  else if (m === 'sedih') { c.beginPath(); c.arc(0, my + hr * .2, hr * .22, Math.PI + .5, -.5); c.stroke(); }
-  else if (m === 'kaget') { c.beginPath(); c.ellipse(0, my + hr * .05, hr * .12, hr * .16, 0, 0, TAU); fs(c, '#7a2638', lw * .6); }
-  else if (m === 'bingung') { c.beginPath(); c.moveTo(-hr * .25, my + hr * .05); c.quadraticCurveTo(-hr * .08, my - hr * .08, 0, my + hr * .04); c.quadraticCurveTo(hr * .1, my + hr * .14, hr * .25, my); c.stroke(); }
-  else { c.beginPath(); c.arc(0, my - hr * .12, hr * .26, .45, Math.PI - .45); c.stroke(); }
-  c.restore();
-  // little extras
-  if (m === 'sedih') { const q = (t * .9) % 1; c.save(); c.globalAlpha = 1 - q; c.beginPath(); c.ellipse(hr * .45, headY + hr * .3 + q * k * .2, hr * .08, hr * .12, 0, 0, TAU); fs(c, '#7cc6ff', lw * .4); c.restore(); }
-  if (m === 'bingung') txt(c, '?', hr * 1.9, headY - hr * 1.2 + Math.sin(t * 3) * 6, hr * 1.4, '#ffc83d', INK, lw * .7);
-  if (m === 'kaget') for (let i = -1; i <= 1; i++) { const a = -Math.PI / 2 + i * .55; seg(c, Math.cos(a) * hr * 1.45, headY + Math.sin(a) * hr * 1.45, Math.cos(a) * hr * 1.9, headY + Math.sin(a) * hr * 1.9, lw * .7); }
-  c.restore();
 }
 
 // ================= scene styles =================
@@ -410,13 +695,7 @@ function drawStickScene(c, sc, i, lt, t) {
   if (sc.mood === 'sedih') { c.save(); c.globalAlpha = .35; for (let k = 0; k < 40; k++) { const rx = R() * W, ry = (R() * H + t * 700) % H; seg(c, rx, ry, rx - 8, ry + 36, 4, '#ffffff'); } c.restore(); }
   const pop = back(clamp((lt - .15) / .45));
   if (pop > 0) icon(c, sc.visual || 'bintang', 540, 420 + Math.sin(t * 2) * 12, 1.1 * pop, t, lt);
-  const hero = project.hero || 'pria', duo = sc.visual === 'keluarga' || i % 4 === 2;
-  const walkIn = eOut(clamp(lt / .5));
-  if (castOf()) { const sp = sc.sp ? 1 : 0; [1 - sp, sp].forEach(k => stick(c, { x: k ? 760 : 320, y: k === sp ? 1350 : 1335, s: k === sp ? 740 : 690, role: castRole(k), mood: k === sp ? sc.mood : (sc.mood === 'senang' ? 'senang' : 'tenang'), t: t + k * 1.3, lt, col: SPK_COL[k], col2: k ? '#1fbf8f' : '#7d5bd6', flip: k ? -1 : 1, talk: k === sp })); }
-  else if (duo) {
-    stick(c, { x: 360 - (1 - walkIn) * 300, y: 1340, s: 720, role: hero, mood: sc.mood, t, lt, col: HERO_COL[0], col2: '#7d5bd6', flip: 1 });
-    stick(c, { x: 730 + (1 - walkIn) * 300, y: 1350, s: 720, role: BUDDY[hero] || 'wanita', mood: sc.mood === 'sedih' ? 'tenang' : sc.mood, t: t + 1.7, lt, col: HERO_COL[1], col2: '#1fbf8f', flip: -1 });
-  } else stick(c, { x: 540, y: 1340, s: 790, role: hero, mood: sc.mood, t, lt, col: HERO_COL[0], col2: '#7d5bd6', flip: 1 });
+  drawCast(c, sc, i, lt, t, t, { y: 1345, s: scenePeople(sc, i).list.length > 1 ? 720 : 790 });
   c.restore();
 }
 function keyWord(s) {
@@ -619,7 +898,7 @@ function tintLayer(c, color, fn) {
   tic.setTransform(1, 0, 0, 1, 0, 0); tic.globalCompositeOperation = 'source-in'; tic.fillStyle = color; tic.fillRect(0, 0, 540, 960); tic.globalCompositeOperation = 'source-over';
   c.drawImage(TINT, 0, 0, W, H);
 }
-const figure = (c, sc, t, lt, P, o = {}) => { if (castOf()) { const sp = sc.sp ? 1 : 0, s0 = (o.s || 740) * .88; [1 - sp, sp].forEach(k => stick(c, { x: k ? 770 : 310, y: o.y || 1340, s: k === sp ? s0 : s0 * .93, role: castRole(k), mood: k === sp ? sc.mood : 'tenang', t: t + k * 1.3, lt, col: k ? (P[3] || P[2]) : P[2], col2: P[4] || P[3], flip: k ? -1 : 1, talk: k === sp })); return; } stick(c, Object.assign({ x: 540, y: 1340, s: 740, role: project.hero || 'pria', mood: sc.mood, t, lt, col: P[2], col2: P[4] || P[3], flip: 1 }, o)); };
+const figure = (c, sc, t, lt, P, o = {}) => { const i = Math.max(0, project.scenes.indexOf(sc)), two = scenePeople(sc, i).list.length > 1; drawCast(c, sc, i, lt, t, t, { y: o.y || 1340, s: (o.s || 760) * (two ? .9 : 1), cols: [P[2], P[3] || P[2]] }); };
 const subject = (c, sc, t, lt, y = 450, s = 1.05) => { const pop = back(clamp((lt - .15) / .45)); if (pop > 0) icon(c, sc.visual || 'bintang', 540, y + Math.sin(t * 2) * 10, s * pop, t, lt); };
 const camZ = (c, lt, k = .05) => { const z = 1 + k * clamp(lt / 6); c.translate(540, 960); c.scale(z, z); c.translate(-540, -960); };
 
@@ -1460,10 +1739,9 @@ function drawWhatif(c, sc, i, lt, t) {
   const cs = castOf(), sp = sc.sp ? 1 : 0;
   const pv = sc.visual || 'bintang', pop = back(clamp((lt - .2) / .5));
   if (pop > 0 && !slow) { const fy = 640 + Math.sin(t * 1.6) * 18; c.save(); c.globalAlpha = .18; c.fillStyle = '#1a3550'; c.beginPath(); c.ellipse(820, 1440, 120 * pop, 22 * pop, 0, 0, TAU); c.fill(); c.restore(); icon(c, pv, 820, fy, .75 * pop, t, lt); }
-  if (cs) [1 - sp, sp].forEach(k => toon3(c, k ? 740 : 330, 1440 + (k === sp ? 20 : 0), k === sp ? 720 : 660, { role: castRole(k), mood: k === sp ? m : 'tenang', t: tt + k, flip: k ? -1 : 1 }));
-  else toon3(c, slow ? 470 : 400, 1450, 760, { role: project.hero || 'pria', mood: lt > hit || !slow ? m : 'tenang', t: tt });
+  { const two = scenePeople(sc, i).list.length > 1; drawCast(c, sc, i, lt, t, t, { skin: 'toon', y: 1450, s: two ? 700 : 780, slots: two ? [330, 750] : [slow ? 470 : 420] }); }
   if (slow) {
-    const fx = 760, fy = 1120, q = clamp(tt / (hit - .1));
+    const two = scenePeople(sc, i).list.length > 1, fx = two ? 545 : 760, fy = two ? 1330 : 1120, q = clamp(tt / (hit - .1));
     if (q < 1) { const bx = lerp(1180, fx, q), by = lerp(-150, fy, q * q); c.save(); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 18; c.beginPath(); c.moveTo(bx + 120, by - 160); c.lineTo(bx, by); c.stroke(); c.restore(); ball3(c, bx, by, 70, '#ff5a3c', .5); }
     else {
       const e = lt - hit; for (let r = 0; r < 4; r++) { const qq = clamp((e * .9 - r * .18)); if (qq <= 0 || qq >= 1) continue; c.save(); c.globalAlpha = (1 - qq) * .55; c.strokeStyle = '#e8262e'; c.lineWidth = 26 * (1 - qq) + 4; c.beginPath(); c.ellipse(fx, fy + 40, 60 + qq * 760, 20 + qq * 260, 0, 0, TAU); c.stroke(); c.restore(); }
@@ -1498,8 +1776,8 @@ function drawDiorama(c, sc, i, lt, t) {
   items.push({ u: -.2, v: -.55, d: -.75, draw: () => { const [x, y] = P(-.2, -.55), w = 120, h = 110; poly([[x - w, y - h], [x, y - h + 50], [x, y + 50], [x - w, y]], '#fff1dc'); poly([[x, y - h + 50], [x + w, y - h], [x + w, y], [x, y + 50]], '#e8cfae'); poly([[x - w - 10, y - h], [x, y - h - 110], [x, y - h + 50]], '#e25b4a'); poly([[x, y - h - 110], [x + w + 10, y - h], [x, y - h + 50]], '#b8402f'); c.fillStyle = m === 'tenang' || m === 'sedih' ? '#ffd76a' : '#7fc6f0'; c.fillRect(x - 80, y - 60, 34, 34); c.fillStyle = '#8a5a3a'; c.fillRect(x + 40, y - 40, 30, 60);
     if (m === 'semangat') { const fx = x + w + 10, fy = y - h; seg(c, fx, fy, fx, fy - 140, 6, '#5a4030'); c.beginPath(); c.moveTo(fx, fy - 140); for (let k = 0; k <= 8; k++) c.lineTo(fx + k * 11, fy - 140 + Math.sin(t * 6 + k * .7) * 6 + k * .5); c.lineTo(fx + 88, fy - 100 + Math.sin(t * 6 + 5.6) * 6); c.lineTo(fx, fy - 100); c.closePath(); c.fillStyle = '#ff4d4d'; c.fill(); } } });
   const cs = castOf(), sp = sc.sp ? 1 : 0, walk = Math.sin(lt * .6) * .08;
-  const ppl = cs ? [[0, -.05 + walk, .32, 1 - sp], [1, .28, .05, sp]] : [[0, .05 + walk, .2, -1]];
-  ppl.forEach(([n, u, v, k]) => items.push({ u, v, d: u + v + .01, draw: () => { const [x, y] = P(u, v); c.save(); c.shadowColor = 'rgba(40,20,60,.35)'; c.shadowOffsetX = 10; c.shadowOffsetY = 6; stick(c, { x, y, s: 330, role: k < 0 ? (project.hero || 'pria') : castRole(k), mood: k < 0 || k === sp ? m : 'tenang', t: t + n, lt, col: k > 0 ? HERO_COL[1] : HERO_COL[0], col2: k > 0 ? '#1fbf8f' : '#7d5bd6', flip: n ? -1 : 1 }); c.restore(); } }));
+  { const two = scenePeople(sc, i).list.length > 1, pa = P(-.05, .3), pb = P(.3, .05), p1 = P(.05, .2);
+    items.push({ u: 0, v: .2, d: .25, draw: () => { c.save(); c.shadowColor = 'rgba(40,20,60,.35)'; c.shadowOffsetX = 10; c.shadowOffsetY = 6; drawCast(c, sc, i, lt, t, t, { y: two ? (pa[1] + pb[1]) / 2 : p1[1], s: 340, slots: two ? [pa[0], pb[0]] : [p1[0]] }); c.restore(); } }); }
   items.sort((a, b) => a.d - b.d).forEach(it => it.draw());
   const pop = back(clamp((lt - .25) / .5)); if (pop > 0) { const y = 470 + Math.sin(t * 1.4) * 14; c.save(); c.strokeStyle = 'rgba(80,60,90,.35)'; c.lineWidth = 3; c.setLineDash([8, 10]); c.beginPath(); c.moveTo(540, y + 110); c.lineTo(cx, cy - 120); c.stroke(); c.restore(); icon(c, sc.visual || 'bintang', 540, y, .62 * pop, t, lt); }
   if (m === 'sedih') { ball3(c, 760, 330, 80, '#8b95a8', .3); ball3(c, 860, 310, 100, '#8b95a8', .3); ball3(c, 960, 340, 80, '#8b95a8', .3); const R = rng(i); c.save(); c.globalAlpha = .55; for (let k = 0; k < 30; k++) { const rx = 700 + R() * 320, ry = 380 + (R() * 800 + t * 600) % 800; seg(c, rx, ry, rx - 5, ry + 30, 3, '#ffffff'); } c.restore(); }
@@ -1686,13 +1964,15 @@ ${rulesText(tone, hero, dlg)}- Item pertama hook yang membuat orang berhenti scr
 - Caption Instagram: baris pertama hook maksimal 125 karakter, lalu 2 sampai 3 baris isi singkat, lalu satu pertanyaan ajakan berkomentar. Pisahkan paragraf dengan baris kosong. hashtags 3 sampai 5 berbahasa Indonesia.
 
 Balas hanya JSON:
-{"title":"judul pendek","hero":"pria","scenes":[${SCENE_JSON(dlg)}],"caption":"teks caption","hashtags":["#contoh"]}`;
+{"title":"judul pendek","hero":"pria","tokoh":[{"nama":"Aku","peran":"pria","pakaian":"biasa"}],"scenes":[${SCENE_JSON(dlg)}],"caption":"teks caption","hashtags":["#contoh"]}`;
 }
+// daftar tokoh dari AI: nama, peran, pakaian (yang tidak dikenal diabaikan)
+function cleanTokoh(list) { return (Array.isArray(list) ? list : []).slice(0, 3).map(x => x && typeof x === 'object' ? { nama: String(x.nama || x.name || '').trim().slice(0, 24) || 'Tokoh', peran: PERAN[x.peran] ? x.peran : (ROLE_BODY[x.role] ? x.role : 'pria'), pakaian: PAKAIAN[x.pakaian] ? x.pakaian : 'biasa' } : null).filter(Boolean); }
 function cleanAI(p, dlg) {
   const pick = (v, map, d) => Object.prototype.hasOwnProperty.call(map, v) ? v : d;
-  const scenes = (Array.isArray(p.scenes) ? p.scenes : []).slice(0, 600).map(s => Object.assign({ text: String(s.text || '').replace(/[—–]/g, ',').trim(), mood: pick(s.mood, MOODS, 'tenang'), visual: pick(s.visual, VISUALS, 'bintang') }, dlg ? { sp: String(s.speaker) === '1' ? 1 : 0 } : {})).filter(s => s.text);
+  const scenes = (Array.isArray(p.scenes) ? p.scenes : []).slice(0, 600).map(s => Object.assign({ text: String(s.text || '').replace(/[—–]/g, ',').trim(), mood: pick(s.mood, MOODS, 'tenang'), visual: pick(s.visual, VISUALS, 'bintang'), aksi: pick(s.aksi, AKSI, 'auto') }, dlg ? { sp: String(s.speaker) === '1' ? 1 : 0 } : {})).filter(s => s.text);
   const tags = (Array.isArray(p.hashtags) ? p.hashtags : []).map(h => String(h).trim()).filter(Boolean).map(h => h.startsWith('#') ? h : '#' + h).slice(0, 5);
-  return { title: String(p.title || 'Video baru').slice(0, 80), hero: pick(p.hero, ROLE, ''), scenes, caption: String(p.caption || '').replace(/[—–]/g, ',').trim() + (tags.length ? '\n\n' + tags.join(' ') : ''), writer: 'claude' };
+  return { title: String(p.title || 'Video baru').slice(0, 80), hero: pick(p.hero, ROLE, ''), aiActors: cleanTokoh(p.tokoh), scenes, caption: String(p.caption || '').replace(/[—–]/g, ',').trim() + (tags.length ? '\n\n' + tags.join(' ') : ''), writer: 'claude' };
 }
 
 // ================= project =================
@@ -1828,6 +2108,8 @@ function renderAt(T) {
   const fi = 1 - clamp(T / .35), fo = clamp((T - (timing.dur - .6)) / .6), f = Math.max(fi, fo); if (f > 0) { out.fillStyle = `rgba(0,0,0,${f})`; out.fillRect(0, 0, W, H); }
 }
 let still = 1.2;
+// alat uji: hanya aktif bila alamat diakhiri #dev
+if (location.hash === '#dev') window.__aj = { frame: T => { renderAt(T); }, get timing() { return timing; }, get project() { return project; }, set(p) { project = p; actMemo.clear(); retime(); renderEditor(); }, stage };
 function updateClock(T) { $('#clock').textContent = `${fmt(T)} / ${fmt(timing ? timing.dur : 0)}`; }
 function redraw() { if (!playing) { renderAt(still); updateClock(still); } }
 function seekScene(i) { if (!timing) return; const s = timing.scenes[i]; if (!s) return; stopPlay(); showStage(); still = Math.min(s.end - .05, s.start + Math.min(1.6, (s.end - s.start) * .6)); redraw(); }
@@ -2039,20 +2321,42 @@ document.querySelectorAll('input[name=dur]').forEach(r => r.onchange = () => { i
 function renderEditor() {
   if (typeof ttsUi === 'function') try { ttsUi(); } catch (e) {}
   $('#exampleBadge').hidden = !project.example; $('#title').value = project.title || ''; $('#caption').value = project.caption || '';
+  renderCast();
   const box = $('#scenes'); box.textContent = '';
   project.scenes.forEach((sc, i) => {
     const ta = el('textarea', { value: sc.text, rows: 2, id: 'line-' + i }); ta.setAttribute('aria-label', 'Kalimat ' + (i + 1));
     ta.oninput = () => { sc.text = ta.value; save(); count(); retime(); redraw(); };
     const mood = opt(el('select', { id: 'mood-' + i }), MOODS, sc.mood); mood.setAttribute('aria-label', 'Mood'); mood.onchange = () => { sc.mood = mood.value; save(); seekScene(i); };
     const vis = opt(el('select', { id: 'vis-' + i }), VISUALS, sc.visual); vis.setAttribute('aria-label', 'Gambar'); vis.onchange = () => { sc.visual = vis.value; save(); seekScene(i); };
+    const akLabel = Object.fromEntries(Object.entries(AKSI).map(([k, v]) => [k, k === 'auto' ? 'Gerakan: otomatis (' + (AKSI[autoAct(sc, i)] || '').toLowerCase() + ')' : 'Gerakan: ' + v.toLowerCase()]));
+    const ak = opt(el('select', { id: 'aksi-' + i }), akLabel, sc.aksi || 'auto'); ak.setAttribute('aria-label', 'Gerakan tokoh'); ak.onchange = () => { sc.aksi = ak.value; save(); seekScene(i); };
     const del = el('button', { type: 'button', textContent: 'Hapus' }); del.onclick = () => { if (project.scenes.length < 3) return; project.scenes.splice(i, 1); save(); retime(); renderEditor(); redraw(); };
     const see = el('button', { type: 'button', textContent: 'Lihat' }); see.onclick = () => seekScene(i);
     const cs = castOf(); let spk = null; if (cs) { spk = opt(el('select', { id: 'spk-' + i }), { 0: cs[0].name || 'Tokoh 1', 1: cs[1].name || 'Tokoh 2' }, String(sc.sp ? 1 : 0)); spk.setAttribute('aria-label', 'Pembicara'); spk.onchange = () => { sc.sp = +spk.value; save(); count(); seekScene(i); }; }
     const tm = el('span', { className: 't', textContent: timing && timing.scenes[i] ? fmt(timing.scenes[i].start) : '' });
-    box.append(el('div', { className: 'scene' }, [el('div', { className: 'head' }, [el('b', { textContent: 'Kalimat ' + (i + 1) }), tm, see, del]), ta, el('div', { className: 'opts' }, spk ? [spk, mood, vis] : [mood, vis])]));
+    box.append(el('div', { className: 'scene' }, [el('div', { className: 'head' }, [el('b', { textContent: 'Kalimat ' + (i + 1) }), tm, see, del]), ta, el('div', { className: 'opts' }, spk ? [spk, ak, mood, vis] : [ak, mood, vis])]));
     see.style.marginLeft = 'auto'; del.style.marginLeft = '0';
   });
   count();
+}
+// panel tokoh: nama, peran, pakaian; perubahan manual dikunci (tidak ditimpa deteksi otomatis)
+function renderCast() {
+  const box = $('#castBox'); if (!box) return; box.textContent = ''; const A = actors(), cs = castOf();
+  const touch = () => { project.actorsManual = true; if (cs) A.slice(0, 2).forEach((a, k) => { cs[k].name = a.nama; cs[k].role = ROLE[a.peran] ? a.peran : cs[k].role; }); save(); stopPlay(); showStage(); redraw(); };
+  A.forEach((a, k) => {
+    if (a.extra && !cs) return;
+    const dot = el('span', { className: 'dot' }); dot.style.background = (OUTFIT[a.pakaian] || OUTFIT.biasa)[0] || a.col;
+    const nm = el('input', { value: a.nama, maxLength: 24 }); nm.setAttribute('aria-label', 'Nama tokoh ' + (k + 1)); nm.onchange = () => { a.nama = nm.value.trim() || a.nama; if (k) a.kw = '\\b' + a.nama.toLowerCase().replace(/[^a-z0-9 ]/g, '') + '\\b'; touch(); renderEditor(); };
+    const pr = opt(el('select'), PERAN, a.peran); pr.setAttribute('aria-label', 'Peran'); pr.onchange = () => { a.peran = pr.value; touch(); };
+    const pk = opt(el('select'), PAKAIAN, a.pakaian || 'biasa'); pk.setAttribute('aria-label', 'Pakaian'); pk.onchange = () => { a.pakaian = pk.value; dot.style.background = (OUTFIT[a.pakaian] || OUTFIT.biasa)[0] || a.col; touch(); };
+    const row = [dot, nm, pr, pk];
+    if (k && !cs) { const del = el('button', { type: 'button', textContent: 'Hapus' }); del.onclick = () => { A.splice(k, 1); touch(); renderEditor(); }; row.push(del); }
+    box.append(el('div', { className: 'who' }, row));
+  });
+  const acts = [];
+  if (!cs && A.filter(a => !a.extra).length < 3) { const add = el('button', { type: 'button', textContent: '+ Tambah tokoh' }); add.onclick = () => { const live = A.filter(a => !a.extra); project.actors = live.concat([{ nama: 'Teman', peran: BUDDY[A[0].peran] || 'wanita', pakaian: A[0].pakaian, col: HERO_COL[live.length % 4], kw: '\\bteman\\b' }]); touch(); renderEditor(); }; acts.push(add); }
+  const re = el('button', { type: 'button', textContent: 'Deteksi ulang dari cerita' }); re.onclick = () => { project.actorsManual = false; project._ak = ''; project.aiActors = null; actMemo.clear(); save(); renderEditor(); redraw(); }; acts.push(re);
+  box.append(el('div', { className: 'acts' }, acts));
 }
 function fullText() { const cs = castOf(); return project.scenes.filter(s => s.text.trim()).map(s => (cs ? (cs[s.sp ? 1 : 0].name || 'Tokoh') + ': ' : '') + s.text.trim()).join('\n'); }
 function updateFull() { $('#fullHint').textContent = castOf() ? 'Format Nama: kalimat. Tempel ke fitur dialog (Text to Dialogue) di ElevenLabs, pilih suara berbeda untuk tiap tokoh, lalu unduh jadi satu MP3. Untuk mengubah isi, edit di bagian Naskah dan adegan di bawah.' : 'Siap ditempel ke ElevenLabs: satu kalimat per baris supaya jedanya pas. Untuk mengubah isi, edit di bagian Naskah dan adegan di bawah.'; const t = fullText(); $('#fullScript').value = t; $('#fullCount').textContent = `${t.length.toLocaleString('id-ID')} karakter`; }
@@ -2253,16 +2557,17 @@ function tagPrompt(lines, tone, hero) {
 ${lines.map((l, k) => `${k + 1}. ${l}`).join('\n')}
 
 Gaya bahasa: ${TONES[tone]}.${tone === 'gosip' ? ' Caption juga ditulis santai seperti ngobrol dengan teman.' : ''}
-Untuk setiap nomor, pilih mood salah satu dari: ${Object.keys(MOODS).join(', ')}; dan visual salah satu dari: ${Object.keys(VISUALS).join(', ')} yang paling menggambarkan isi kalimat.
+Untuk setiap nomor, pilih mood salah satu dari: ${Object.keys(MOODS).join(', ')}; visual salah satu dari: ${Object.keys(VISUALS).join(', ')} yang paling menggambarkan isi kalimat; dan aksi (gerakan tokoh) salah satu dari: ${Object.keys(AKSI).filter(k => k !== 'auto').join(', ')}.
+Tentukan juga tokoh: 1 sampai 3 tokoh yang ada di naskah (pertama = tokoh utama) dengan nama, peran salah satu dari: ${Object.keys(PERAN).join(', ')}, dan pakaian salah satu dari: ${Object.keys(PAKAIAN).join(', ')}.
 Tentukan juga judul pendek, hero (tokoh utama) salah satu dari: pria, wanita, hijab, anak, kakek, nenek${hero !== 'auto' ? ` (wajib: ${hero})` : ''}, dan caption Instagram: baris pertama hook maksimal 125 karakter, 2 sampai 3 baris isi singkat, lalu satu pertanyaan ajakan berkomentar, paragraf dipisah baris kosong, tanpa emoji dan tanpa tanda pisah panjang. hashtags 3 sampai 5.
 
-Balas hanya JSON: {"title":"...","hero":"pria","tags":[{"mood":"tenang","visual":"jam"}],"caption":"...","hashtags":["#contoh"]}
+Balas hanya JSON: {"title":"...","hero":"pria","tokoh":[{"nama":"Aku","peran":"pria","pakaian":"biasa"}],"tags":[{"mood":"tenang","visual":"jam","aksi":"bicara"}],"caption":"...","hashtags":["#contoh"]}
 Array tags harus berisi tepat ${lines.length} item sesuai urutan nomor.`;
 }
 function cleanTags(p, lines, base) {
   const pick = (v, map, d) => Object.prototype.hasOwnProperty.call(map, v) ? v : d, tags = Array.isArray(p.tags) ? p.tags : [];
   const hs = (Array.isArray(p.hashtags) ? p.hashtags : []).map(h => String(h).trim()).filter(Boolean).map(h => h.startsWith('#') ? h : '#' + h).slice(0, 5);
-  return { title: String(p.title || base.title).slice(0, 80), hero: pick(p.hero, ROLE, ''), scenes: lines.map((text, k) => ({ text, mood: pick((tags[k] || {}).mood, MOODS, base.scenes[k].mood), visual: pick((tags[k] || {}).visual, VISUALS, base.scenes[k].visual) })), caption: p.caption ? String(p.caption).replace(/[—–]/g, ',').trim() + (hs.length ? '\n\n' + hs.join(' ') : '') : base.caption, writer: 'sendiri' };
+  return { title: String(p.title || base.title).slice(0, 80), hero: pick(p.hero, ROLE, ''), aiActors: cleanTokoh(p.tokoh), scenes: lines.map((text, k) => ({ text, mood: pick((tags[k] || {}).mood, MOODS, base.scenes[k].mood), visual: pick((tags[k] || {}).visual, VISUALS, base.scenes[k].visual), aksi: pick((tags[k] || {}).aksi, AKSI, 'auto') })), caption: p.caption ? String(p.caption).replace(/[—–]/g, ',').trim() + (hs.length ? '\n\n' + hs.join(' ') : '') : base.caption, writer: 'sendiri' };
 }
 
 // the one button
@@ -2294,7 +2599,7 @@ $('#go').onclick = async () => {
   if (dlg && parsed) np.scenes.forEach((s, k) => { s.sp = parsed.turns[k] ? parsed.turns[k].sp : k % 2; });
   if (dlg) np.scenes.forEach((s, k) => { if (s.sp === undefined) s.sp = k % 2; });
   np.hero = dlg ? dlg[0].role : heroSel !== 'auto' ? heroSel : (np.hero || pickHero(idea));
-  project = Object.assign(np, { tone, dur, style, cap: $('#capStyle').value, example: false, format: dlg ? 'dialog' : 'narasi', cast: dlg || null });
+  project = Object.assign(np, { tone, dur, style, cap: $('#capStyle').value, idea: ownMode ? '' : String($('#idea').value || '').slice(0, 300), example: false, format: dlg ? 'dialog' : 'narasi', cast: dlg || null });
   voice = null; $('#syncBox').hidden = true; $('#voice').value = ''; $('#clearVoice').hidden = true; $('#dlVoice').hidden = true; $('#voiceSt').className = 'status'; $('#voiceSt').textContent = 'Belum ada suara.';
   save(); setStep('naskah', 'done'); retime(); setStep('adegan', 'done'); renderEditor(); setStep('caption', 'done'); seekScene(0); busy(false); $('#render').textContent = 'Buat video'; $('#saveBtn').hidden = true;
   st.className = 'status ok'; st.textContent = `Naskah siap: ${project.scenes.length} kalimat, video ${fmt(timing.dur)}${project.writer === 'claude' ? (wMode === 'gemini' ? ', ditulis AI Gemini' : ', ditulis AI di perangkat') : project.writer === 'sendiri' ? ', dari naskahmu' : ', ditulis otomatis'}${dlg ? ', model dialog' : ''}.` + (project.writer === 'template' && dur > 300 ? ' Untuk video panjang, cek naskahnya dan ubah kalimat yang terasa mirip.' : '') + (writeNote ? ' ' + writeNote : '') + (timing.dur > 300 ? ` Video ${fmt(timing.dur)} butuh waktu cukup lama untuk dibuat, biarkan tab ini terbuka.` : '');
@@ -2336,12 +2641,13 @@ function rulesText(tone, hero, dlg) {
 ${TONE_GUIDE[tone] ? TONE_GUIDE[tone] + '\n' : ''}Aturan:
 - Satu gagasan per kalimat, bahasa lisan sehari-hari yang hangat. Tanpa emoji dan tanpa tanda pisah panjang. Jangan ada kalimat yang diulang.
 - Untuk fakta, pakai hanya yang umum dan benar.
-- Untuk tiap item pilih mood salah satu dari: ${Object.keys(MOODS).join(', ')}; dan visual salah satu dari: ${Object.keys(VISUALS).join(', ')} yang paling menggambarkan isinya.
+- Untuk tiap item pilih mood salah satu dari: ${Object.keys(MOODS).join(', ')}; visual salah satu dari: ${Object.keys(VISUALS).join(', ')} yang paling menggambarkan isinya; dan aksi (gerakan tokoh yang dilakukan saat kalimat itu, sesuai isinya) salah satu dari: ${Object.keys(AKSI).filter(k => k !== 'auto').join(', ')}.
+- tokoh: daftar 1 sampai 3 tokoh yang benar-benar ada di cerita (tokoh pertama = tokoh utama), masing-masing dengan nama, peran salah satu dari: ${Object.keys(PERAN).join(', ')}, dan pakaian salah satu dari: ${Object.keys(PAKAIAN).join(', ')} yang cocok dengan cerita (misal petani, dokter, ojol, kantor).
 ` + (dlg ? `- FORMAT DIALOG antara dua tokoh: ${dlg[0].name} (${HEROES[dlg[0].role]}) dan ${dlg[1].name} (${HEROES[dlg[1].role]}). Tulis seperti obrolan alami dua teman: saling bertanya, menanggapi dan bereaksi (contoh: "Hah, serius?", "Terus gimana?"). Satu item adalah satu giliran bicara yang singkat (1 sampai 2 kalimat). Isi field speaker: 0 untuk ${dlg[0].name}, 1 untuk ${dlg[1].name}. Jangan tulis nama pembicara di dalam text, tapi boleh saling memanggil nama.
 ` : `- hero adalah tokoh utama, salah satu dari: pria, wanita, hijab, anak, kakek, nenek${hero !== 'auto' ? ` (wajib: ${hero})` : ''}.
 `);
 }
-const SCENE_JSON = dlg => dlg ? '{"speaker":0,"text":"kalimat","mood":"tenang","visual":"jam"}' : '{"text":"kalimat narasi","mood":"tenang","visual":"jam"}';
+const SCENE_JSON = dlg => dlg ? '{"speaker":0,"text":"kalimat","mood":"tenang","visual":"jam","aksi":"bicara"}' : '{"text":"kalimat narasi","mood":"tenang","visual":"jam","aksi":"bicara"}';
 function outlinePrompt(idea, tone, dur, parts, hero, dlg) {
   return `Kamu penulis naskah video panjang berbahasa Indonesia untuk animasi 9:16 dengan ${dlg ? 'dialog dua suara' : 'narasi suara'}.
 
