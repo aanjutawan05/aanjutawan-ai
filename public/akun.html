@@ -77,7 +77,7 @@
       </div>
       <div id="reviewBox" class="review" hidden><span class="dot"></span><div><b>Pembayaranmu sedang dicek admin</b><p style="margin:4px 0 10px;color:#3b3742" id="reviewTxt"></p><a class="btn btn-ghost" id="waAdmin" target="_blank" rel="noopener" hidden>Kabari admin di WhatsApp</a></div></div>
     </div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px"><a class="btn btn-primary" href="/studio" id="openStudio" hidden>Buka studio</a><a class="btn btn-ghost" href="/admin" id="adminLink" hidden>Panel admin</a><a class="btn btn-ghost" href="/panduan">Panduan</a><button class="btn btn-ghost" id="logout">Keluar</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px"><a class="btn btn-primary" href="/studio" id="openStudio" hidden>Buka studio</a><a class="btn btn-ghost" href="/carousel" id="openCarousel" hidden>Buat carousel</a><a class="btn btn-ghost" href="/admin" id="adminLink" hidden>Panel admin</a><a class="btn btn-ghost" href="/panduan">Panduan</a><button class="btn btn-ghost" id="logout">Keluar</button></div>
     <details id="pwBox" style="margin-top:26px;border-top:1px solid var(--line);padding-top:18px">
       <summary style="cursor:pointer;font-weight:600">Ganti kata sandi</summary>
       <form id="pwForm" novalidate style="max-width:420px">
@@ -101,7 +101,7 @@
     $('#hello').textContent = `${u.name} · ${u.email}`;
     const active = u.paid || u.admin;
     $('#statusBox').innerHTML = ''; const pill = document.createElement('span'); pill.className = 'status-pill ' + (active ? 'on' : 'off'); pill.textContent = active ? 'Akses studio aktif' : 'Akses studio belum aktif'; $('#statusBox').append(pill);
-    $('#buyBox').hidden = active; $('#openStudio').hidden = !active; $('#adminLink').hidden = !u.admin;
+    $('#buyBox').hidden = active; $('#openStudio').hidden = !active; $('#openCarousel').hidden = !active; $('#adminLink').hidden = !u.admin;
     if (active) $('#payBox').hidden = true;
   }
   AJ.ready.then(a => {

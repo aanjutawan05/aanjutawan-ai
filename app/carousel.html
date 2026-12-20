@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<title>Carousel · Aanjutawan Ai</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700;900&family=Space+Grotesk:wght@500;700&family=Patrick+Hand&display=swap">
+<style>
+/* Carousel studio: topic in, 5-10 ready-to-post Instagram slides out (PNG ZIP or PDF), all rendered in the browser */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121016);--surface:light-dark(#f7f4f8,#1c1920);--ink:light-dark(#15131a,#f4f0f6);--muted:light-dark(#625a6b,#b1a8b8);
+--line:light-dark(#e6dfe9,#332d39);--accent:light-dark(#e6235a,#ff4f80);--on-accent:#ffffff;--ok:light-dark(#1f8a55,#5fd394);--err:light-dark(#c0262d,#ff7a7f)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip;
+padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));padding-block:24px 56px}
+h1,h2{font-family:Sora,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,3.4vw,38px);font-weight:800}
+h2{font-size:19px;font-weight:700}
+.appbar{max-width:1280px;margin:0 auto 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-family:Sora,sans-serif;font-size:20px;font-weight:700}
+.brand b{color:var(--accent)}
+.brand em{font-style:normal;font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--muted)}
+.logo{width:36px;height:36px}
+.navlinks{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.navlinks a{color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;padding:8px 12px;border-radius:10px}
+.navlinks a:hover{background:var(--surface)}
+.navlinks .who{font-size:14px;color:var(--muted);margin-right:4px}
+.head{max-width:1280px;margin:0 auto 22px}
+.head p{margin:6px 0 0;color:var(--muted);max-width:72ch}
+.app{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:28px;align-items:start}
+.flow{display:flex;flex-direction:column;gap:18px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.panel h2 span{color:var(--accent);margin-right:6px}
+.hint{color:var(--muted);font-size:14px;margin:0}
+label,.lab{font-weight:600;font-size:14px}
+textarea,input[type=text],input[type=password],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+textarea{resize:vertical}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.field{display:flex;flex-direction:column;gap:6px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 13px;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:transparent}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px 16px;font-weight:600;min-height:44px}
+.btn:hover{border-color:var(--accent)}
+.btn-primary{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.btn-primary:hover{filter:brightness(1.06)}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn-sm{min-height:34px;padding:5px 11px;font-size:13px;border-radius:10px}
+.status{font-size:14px;margin:0;color:var(--muted)}
+.status.ok{color:var(--ok)}.status.err{color:var(--err)}
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.theme{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:8px;text-align:left;font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:6px}
+.theme i{display:block;height:46px;border-radius:8px}
+.theme[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:-1px}
+.slide-ed{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.slide-ed .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.slide-ed .top b{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.slide-ed .tools{display:flex;gap:4px}
+.slide-ed input,.slide-ed textarea{font-size:15px;padding:8px 10px}
+.preview{position:sticky;top:16px;display:flex;flex-direction:column;gap:14px}
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card{display:flex;flex-direction:column;gap:6px}
+.card canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line);display:block;background:#ddd;cursor:zoom-in}
+.card .meta{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+.dl{display:flex;gap:10px;flex-wrap:wrap}
+.big{position:fixed;inset:0;background:rgba(10,8,14,.86);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20;gap:12px}
+.big img{max-height:92vh;max-width:min(92vw,720px);border-radius:12px}
+.big button{background:#fff;color:#111;border:0;border-radius:999px;width:46px;height:46px;font-size:22px;font-weight:700;flex:none}
+.big .x{position:absolute;top:16px;right:16px}
+@media (max-width:900px){.app{grid-template-columns:1fr}.preview{position:static}}
+@media (max-width:480px){.themes{grid-template-columns:repeat(2,minmax(0,1fr))}.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<nav class="appbar">
+  <a class="brand" href="/"><svg class="logo" viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="15" fill="#e6235a"/><path d="M21 16 L39 27 L21 38 Z" fill="#fff"/><path d="M42 8 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6z" fill="#ffb020"/></svg><span>Aanjutawan <b>Ai</b></span><em>Carousel</em></a>
+  <div class="navlinks"><span id="who" class="who"></span><a href="/studio">Studio video</a><a href="/akun">Akun</a><a href="/admin" id="adminLink" hidden>Admin</a><button type="button" class="btn btn-sm" id="logout">Keluar</button></div>
+</nav>
+
+<header class="head">
+  <h1>Pembuat Carousel Instagram</h1>
+  <p>Tulis satu topik, pilih gaya, lalu unduh 5–10 slide siap posting. Semua dibuat di browser kamu, tanpa watermark.</p>
+</header>
+
+<div class="app">
+  <div class="flow">
+    <section class="panel" aria-labelledby="h1x">
+      <h2 id="h1x"><span>1</span>Topik</h2>
+      <div class="field"><label for="topic">Topik atau ide</label><textarea id="topic" rows="2" placeholder="Contoh: cara mengatur uang gaji pertama"></textarea></div>
+      <div class="field"><span class="lab">Jenis konten</span>
+        <div class="chips" id="tones" role="group" aria-label="Jenis konten">
+          <button type="button" class="chip" data-v="tips">Tips</button><button type="button" class="chip" data-v="edukasi">Edukasi</button><button type="button" class="chip" data-v="kesalahan">Kesalahan umum</button><button type="button" class="chip" data-v="jualan">Promosi jualan</button>
+        </div></div>
+      <div class="grid2">
+        <div class="field"><label for="count">Jumlah slide</label><select id="count"><option>5</option><option>6</option><option selected>7</option><option>8</option><option>9</option><option>10</option></select></div>
+        <div class="field"><label for="handle">Nama akun</label><input type="text" id="handle" placeholder="@namakamu" maxlength="40"></div>
+      </div>
+      <div class="field"><span class="lab">Penulis</span>
+        <div class="chips" id="writer" role="group" aria-label="Penulis"><button type="button" class="chip" data-v="auto">Otomatis</button><button type="button" class="chip" data-v="gemini">AI Gemini</button></div>
+        <p class="hint" id="wHint"></p>
+      </div>
+      <div class="field" id="gemBox" hidden>
+        <label for="gKey">API key Gemini</label>
+        <div class="row"><input type="password" id="gKey" placeholder="Tempel API key dari aistudio.google.com/apikey" autocomplete="off" style="flex:1"><button type="button" class="btn btn-sm" id="gSave">Simpan</button><button type="button" class="btn btn-sm" id="gForget" hidden>Hapus</button></div>
+        <p class="hint">Key gratis dari aistudio.google.com/apikey. Disimpan di browser ini saja (sama dengan studio video) dan dikirim langsung ke Google.</p>
+        <p class="status" id="gSt"></p>
+      </div>
+      <div class="row"><button type="button" class="btn btn-primary" id="make">Buat carousel</button><p class="status" id="makeSt" role="status"></p></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h2x">
+      <h2 id="h2x"><span>2</span>Tampilan</h2>
+      <div class="themes" id="themes" role="group" aria-label="Gaya desain"></div>
+      <div class="grid2">
+        <div class="field"><span class="lab">Ukuran</span><div class="chips" id="ratio" role="group" aria-label="Ukuran"><button type="button" class="chip" data-v="45">4:5 portrait</button><button type="button" class="chip" data-v="11">1:1 kotak</button></div></div>
+        <div class="field"><label for="accent">Warna aksen</label><div class="row"><input type="color" id="accent" style="width:52px;height:40px;border:0;background:none;padding:0"><button type="button" class="btn btn-sm" id="accentReset">Bawaan</button></div></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h3x">
+      <h2 id="h3x"><span>3</span>Isi slide</h2>
+      <p class="hint">Apit kata dengan bintang untuk menyorotnya, misalnya <b>*hemat*</b>. Tekan Enter di isi untuk baris baru.</p>
+      <div id="editor" class="flow" style="gap:10px"></div>
+      <button type="button" class="btn" id="addSlide">+ Tambah slide isi</button>
+    </section>
+
+    <section class="panel" aria-labelledby="h4x">
+      <h2 id="h4x"><span>4</span>Caption</h2>
+      <textarea id="caption" rows="7" placeholder="Caption muncul setelah carousel dibuat."></textarea>
+      <div class="row"><button type="button" class="btn" id="copyCap">Salin caption</button><p class="status" id="capSt" role="status"></p></div>
+    </section>
+  </div>
+
+  <aside class="preview" aria-label="Pratinjau">
+    <div class="row" style="justify-content:space-between"><h2>Pratinjau</h2><span class="hint" id="pvInfo"></span></div>
+    <div class="dl"><button type="button" class="btn btn-primary" id="dlZip">Unduh semua (PNG, .zip)</button><button type="button" class="btn" id="dlPdf">Unduh PDF</button></div>
+    <p class="status" id="dlSt" role="status"></p>
+    <div class="strip" id="strip"></div>
+  </aside>
+</div>
+
+<div class="big" id="big" hidden role="dialog" aria-label="Lihat slide"><button type="button" id="bPrev" aria-label="Sebelumnya">‹</button><img id="bImg" alt=""><button type="button" id="bNext" aria-label="Berikutnya">›</button><button type="button" class="x" id="bClose" aria-label="Tutup">×</button></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const KEY = 'aanjutawanai.carousel.v1', WKEY = 'aanjutawanai.writer';
+const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta';
+
+/* ---------- akun ---------- */
+fetch('/api/me').then(r => r.json()).then(j => { if (!j.user) { location.href = '/masuk?next=/carousel'; return; } $('#who').textContent = j.user.name; $('#adminLink').hidden = !j.user.admin; }).catch(() => {});
+$('#logout').onclick = async () => { await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); location.href = '/'; };
+
+/* ---------- gaya desain ---------- */
+const THEMES = {
+  bersih:   { name: 'Bersih',     bg: '#ffffff', ink: '#16131b', muted: '#6b6472', accent: '#e6235a', disp: 'Sora', dw: 800, body: 'Inter', swatch: 'linear-gradient(135deg,#fff 60%,#e6235a 60%)' },
+  gelap:    { name: 'Gelap tebal', bg: '#111014', ink: '#ffffff', muted: '#a49dab', accent: '#ffb020', disp: 'Sora', dw: 800, body: 'Inter', swatch: 'linear-gradient(135deg,#111014 60%,#ffb020 60%)' },
+  pastel:   { name: 'Pastel',     bg: '#fdebe0', ink: '#2b1d16', muted: '#7c6357', accent: '#e0603a', disp: 'Space Grotesk', dw: 700, body: 'Inter', swatch: 'linear-gradient(135deg,#fdebe0 60%,#e0603a 60%)' },
+  editorial:{ name: 'Editorial',  bg: '#f4efe6', ink: '#1b1b1b', muted: '#6d655a', accent: '#b3261e', disp: 'Playfair Display', dw: 900, body: 'Inter', swatch: 'linear-gradient(135deg,#f4efe6 60%,#b3261e 60%)' },
+  kapur:    { name: 'Papan tulis', bg: '#1f3a2f', ink: '#f3f1e7', muted: '#b9c4b6', accent: '#ffd54a', disp: 'Patrick Hand', dw: 400, body: 'Patrick Hand', swatch: 'linear-gradient(135deg,#1f3a2f 60%,#ffd54a 60%)' },
+  gradien:  { name: 'Gradien',    bg: null, ink: '#ffffff', muted: 'rgba(255,255,255,.78)', accent: '#ffe14d', disp: 'Sora', dw: 800, body: 'Inter', swatch: 'linear-gradient(135deg,#e6235a,#6c2bd9)' }
+};
+const TONE_LABEL = { tips: 'TIPS', edukasi: 'EDUKASI', kesalahan: 'HINDARI INI', jualan: 'PROMO' };
+
+/* ---------- proyek ---------- */
+let P = { topic: '', tone: 'tips', count: 7, handle: '', writer: 'auto', theme: 'bersih', ratio: '45', accent: '', slides: [], caption: '' };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.slides)) P = Object.assign(P, s); } catch (e) {}
+let W = { key: '', model: '', mode: 'auto' };
+try { const s = JSON.parse(localStorage.getItem(WKEY) || '{}'); W.key = s.key || ''; W.model = s.model || ''; W.mode = s.mode; W.local = s.local; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} };
+const saveW = () => { try { const s = JSON.parse(localStorage.getItem(WKEY) || '{}'); s.key = W.key; s.model = W.model; localStorage.setItem(WKEY, JSON.stringify(s)); } catch (e) {} };
+
+/* ---------- penulis otomatis ---------- */
+const POOLS = {
+  tips: [
+    ['Mulai dari tujuan yang *jelas*', 'Tulis satu hal yang paling ingin kamu capai dari {t}. Tujuan yang jelas membuat langkah berikutnya lebih mudah dipilih.'],
+    ['Kuasai *dasarnya* dulu', 'Jangan langsung ke trik lanjutan. Pahami dasar {t} sampai kamu bisa menjelaskannya ke teman dengan bahasamu sendiri.'],
+    ['Kecil tapi *rutin*', '15 menit setiap hari lebih terasa hasilnya daripada 3 jam sekali seminggu. Konsisten mengalahkan semangat sesaat.'],
+    ['Belajar dari yang sudah *berhasil*', 'Cari 2–3 orang yang sudah bagus di {t}. Amati kebiasaan mereka, lalu sesuaikan dengan kondisimu.'],
+    ['Catat *progresmu*', 'Tulis apa yang sudah dicoba dan hasilnya. Dari catatan itu kamu tahu mana yang perlu diulang dan mana yang perlu diganti.'],
+    ['Cukup *satu* sumber dulu', 'Pilih satu sumber belajar yang terpercaya dan selesaikan. Terlalu banyak sumber sekaligus justru bikin bingung.'],
+    ['Minta masukan *lebih awal*', 'Tunjukkan hasilmu ke orang lain sejak awal. Masukan kecil sekarang menghemat banyak waktu nanti.'],
+    ['Pasang *jadwal* tetap', 'Tentukan jam khusus untuk {t}. Kalau tidak dijadwalkan, biasanya selalu kalah oleh urusan lain.'],
+    ['Evaluasi tiap *minggu*', 'Luangkan 10 menit di akhir pekan: apa yang berhasil, apa yang belum, dan apa yang mau dicoba minggu depan.']
+  ],
+  edukasi: [
+    ['Apa itu *{t}*?', 'Sederhananya, {t} adalah hal yang makin sering dibahas karena dampaknya terasa langsung ke keseharian kita.'],
+    ['Kenapa *penting*?', 'Kalau dipahami dengan benar, {t} bisa menghemat waktu, tenaga, dan biaya. Kalau diabaikan, masalah kecil bisa jadi besar.'],
+    ['Bagaimana *cara kerjanya*?', 'Intinya ada tiga: kenali kondisimu sekarang, pilih langkah yang sesuai, lalu ulangi dan perbaiki sedikit demi sedikit.'],
+    ['Contoh *sehari-hari*', 'Coba perhatikan rutinitasmu. Banyak hal kecil yang ternyata berkaitan dengan {t} tanpa kita sadari.'],
+    ['Mitos yang *keliru*', '“{t} itu ribet dan cuma untuk ahli.” Faktanya, siapa pun bisa mulai dari langkah yang paling sederhana.'],
+    ['Langkah *pertama*', 'Mulai dari satu kebiasaan kecil hari ini. Tidak perlu sempurna, yang penting dimulai.'],
+    ['Yang perlu *disiapkan*', 'Waktu yang konsisten, sumber belajar yang terpercaya, dan kesabaran untuk melihat hasilnya.'],
+    ['Kesimpulannya', '{t} bukan soal cepat atau lambat, tapi soal mau terus belajar dan memperbaiki.']
+  ],
+  kesalahan: [
+    ['Langsung mulai *tanpa rencana*', 'Semangat itu bagus, tapi tanpa rencana kamu gampang bingung harus ngapain di tengah jalan.'],
+    ['Ingin hasil *instan*', 'Hasil yang bertahan lama butuh proses. Yang terburu-buru biasanya cepat berhenti juga.'],
+    ['Ikut-ikutan *tren*', 'Yang cocok untuk orang lain belum tentu cocok untukmu. Pahami alasannya sebelum ikut mencoba.'],
+    ['Melewatkan *hal dasar*', 'Banyak masalah dalam {t} muncul karena dasarnya belum kuat. Ulangi dasarnya, hasilnya ikut membaik.'],
+    ['Tidak *mengukur* hasil', 'Tanpa catatan, kamu tidak tahu apa yang berhasil. Ukur hal kecil secara rutin.'],
+    ['Malu *bertanya*', 'Bertanya ke yang lebih paham bisa memangkas waktu belajar berminggu-minggu.'],
+    ['Terlalu *perfeksionis*', 'Menunggu semuanya sempurna membuat kamu tidak pernah mulai. Selesai lebih baik daripada sempurna.'],
+    ['Membandingkan diri *terus*', 'Setiap orang mulai dari titik yang berbeda. Bandingkan dirimu dengan kamu yang kemarin.'],
+    ['Berhenti *terlalu cepat*', 'Hasil sering datang tepat setelah kita hampir menyerah. Beri waktu yang cukup sebelum menilai.']
+  ],
+  jualan: [
+    ['Masalahnya *ini*', 'Banyak orang sudah lama mencari {t} yang pas, tapi sering kecewa dengan hasilnya.'],
+    ['Akibatnya', 'Waktu dan uang terbuang, dan masalahnya tetap belum selesai.'],
+    ['Solusinya *di sini*', 'Kami menyediakan {t} yang dibuat untuk menjawab masalah itu, dengan cara yang praktis.'],
+    ['Kenapa pilih *kami*?', 'Pelayanan ramah, respons cepat, dan kami jelaskan semuanya sebelum kamu memutuskan.'],
+    ['Cocok untuk *siapa*?', 'Untuk kamu yang ingin hasil jelas tanpa ribet, baik untuk dipakai sendiri maupun untuk hadiah.'],
+    ['Cara *pesan*', '1. Kirim DM atau klik link di bio\n2. Pilih yang kamu butuhkan\n3. Kami proses secepatnya'],
+    ['Tanya *dulu* juga boleh', 'Belum yakin? Kirim pertanyaanmu, kami bantu pilihkan yang paling sesuai.'],
+    ['Info *terbaru*', 'Ikuti akun ini supaya tidak ketinggalan promo dan produk baru.']
+  ]
+};
+const COVERS = {
+  tips: n => [`${n} tips *{t}* yang jarang dibahas`, 'Simpan dulu, praktikkan pelan-pelan.'],
+  edukasi: () => ['Kenali *{t}* dalam satu carousel', 'Penjelasan singkat dengan bahasa sederhana.'],
+  kesalahan: n => [`${n} kesalahan soal *{t}* yang sering terjadi`, 'Nomor berapa yang pernah kamu alami?'],
+  jualan: () => ['Masih cari *{t}* yang pas?', 'Geser untuk lihat solusinya.']
+};
+const ENDS = {
+  jualan: ['Pesan *sekarang*', 'Klik link di bio atau kirim DM ke {h}.'],
+  other: ['Simpan biar *nggak lupa*', 'Bagikan ke teman yang lagi butuh, dan ikuti {h} untuk konten lainnya.']
+};
+const fill = (s, t, h) => s.replace(/\{t\}/g, t).replace(/\{h\}/g, h || 'akun ini');
+function autoWrite() {
+  const t = P.topic.trim(), h = P.handle.trim(), n = Math.max(1, P.count - 2);
+  const pool = POOLS[P.tone].slice(0, n);
+  while (pool.length < n) pool.push(POOLS[P.tone][pool.length % POOLS[P.tone].length]);
+  const [ct, cs] = COVERS[P.tone](n), [et, es] = ENDS[P.tone === 'jualan' ? 'jualan' : 'other'];
+  const slides = [{ type: 'cover', head: fill(ct, t, h), body: cs }]
+    .concat(pool.map(([a, b]) => ({ type: 'isi', head: fill(a, t, h), body: fill(b, t, h) })))
+    .concat([{ type: 'akhir', head: et, body: fill(es, t, h) }]);
+  return { slides, caption: buildCaption(slides, []) };
+}
+const plain = s => String(s || '').replace(/\*/g, '');
+function tagsFor(extra) {
+  const base = plain(P.topic).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 3).slice(0, 3);
+  const tone = { tips: ['tips', 'tipsharian'], edukasi: ['edukasi', 'belajar'], kesalahan: ['tips', 'edukasi'], jualan: ['promo', 'umkm'] }[P.tone];
+  const all = [...(extra || []), base.join(''), ...base, ...tone].map(x => String(x).replace(/^#/, '').replace(/\s+/g, '')).filter(Boolean);
+  return [...new Set(all)].slice(0, 10).map(x => '#' + x).join(' ');
+}
+function buildCaption(slides, tags) {
+  const c = slides.find(s => s.type === 'cover'), isi = slides.filter(s => s.type === 'isi');
+  return `${plain(c && c.head)}\n\n${isi.map((s, i) => `${i + 1}. ${plain(s.head)}`).join('\n')}\n\nSimpan postingan ini dan bagikan ke teman yang butuh.\n\n${tagsFor(tags)}`;
+}
+
+/* ---------- penulis Gemini ---------- */
+async function gemModels(key) {
+  const r = await fetch(`${GEMINI_API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
+  if (!r.ok) throw new Error(r.status === 400 || r.status === 403 ? 'API key tidak valid atau belum aktif.' : `Gagal menghubungi Gemini (${r.status}).`);
+  const j = await r.json(), ver = id => { const m = id.match(/gemini-(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : 0; };
+  return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/i.test(m.name) && !/embed|image|tts|audio|live|robotics|computer/i.test(m.name))
+    .map(m => m.name.replace(/^models\//, ''))
+    .sort((a, b) => { const sc = x => (/flash/.test(x) ? 2 : 0) + (/lite/.test(x) ? -1 : 0) + (/preview|exp/.test(x) ? -1.5 : 0) + ver(x) * .1; return sc(b) - sc(a); });
+}
+function extractJSON(t) { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b < a) throw new Error('Balasan AI tidak berisi JSON.'); return JSON.parse(t.slice(a, b + 1)); }
+async function geminiWrite() {
+  if (!W.model) { const ms = await gemModels(W.key); if (!ms.length) throw new Error('Tidak ada model Gemini yang bisa dipakai.'); W.model = ms[0]; saveW(); }
+  const n = P.count - 2;
+  const toneTxt = { tips: 'tips praktis', edukasi: 'edukasi yang menjelaskan konsep', kesalahan: 'daftar kesalahan umum dan cara menghindarinya', jualan: 'promosi jualan (masalah, solusi, manfaat, cara pesan) tanpa klaim palsu, tanpa testimoni karangan, tanpa harga kecuali disebut di topik' }[P.tone];
+  const prompt = `Buat isi carousel Instagram berbahasa Indonesia yang santai, jelas, dan akurat.
+Topik: ${P.topic.trim()}
+Jenis: ${toneTxt}
+Nama akun: ${P.handle.trim() || '(tidak ada)'}
+Aturan:
+- Tepat ${P.count} slide: 1 slide "cover", ${n} slide "isi", 1 slide "akhir".
+- cover.head maksimal 9 kata dan memancing orang menggeser; cover.body maksimal 10 kata.
+- isi.head maksimal 7 kata; isi.body 15-35 kata, konkret dan spesifik untuk topik, bukan nasihat umum.
+- akhir: ajakan simpan, bagikan, atau ${P.tone === 'jualan' ? 'pesan lewat DM atau link di bio' : 'ikuti akun'}.
+- Di setiap head, apit 1-2 kata terpenting dengan bintang, contoh: "Cara *hemat* listrik".
+- caption: 2-4 kalimat pembuka yang menarik, lalu ringkasan poin, lalu ajakan. Tanpa hashtag di caption.
+- hashtags: 6-10 hashtag relevan berbahasa Indonesia tanpa tanda #.
+Balas hanya JSON: {"slides":[{"type":"cover","head":"","body":""},{"type":"isi","head":"","body":""},{"type":"akhir","head":"","body":""}],"caption":"","hashtags":[""]}`;
+  const r = await fetch(`${GEMINI_API}/models/${encodeURIComponent(W.model)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': W.key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.8, responseMimeType: 'application/json' } }) });
+  if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) {} if (r.status === 404) { W.model = ''; saveW(); } throw new Error(r.status === 429 ? 'Kuota gratis Gemini sedang habis, coba lagi nanti.' : `Gemini menolak permintaan (${String(m || r.status).slice(0, 120)}).`); }
+  const j = await r.json(), text = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join('');
+  const o = extractJSON(text);
+  let slides = (o.slides || []).filter(s => s && (s.head || s.body)).map(s => ({ type: ['cover', 'isi', 'akhir'].includes(s.type) ? s.type : 'isi', head: String(s.head || '').trim(), body: String(s.body || '').trim() }));
+  if (slides.length < 3) throw new Error('Isi dari Gemini kurang lengkap, coba lagi.');
+  slides[0].type = 'cover'; slides[slides.length - 1].type = 'akhir'; for (let i = 1; i < slides.length - 1; i++) slides[i].type = 'isi';
+  const cap = String(o.caption || '').trim();
+  return { slides, caption: cap ? `${cap}\n\n${tagsFor(o.hashtags || [])}` : buildCaption(slides, o.hashtags || []) };
+}
+
+/* ---------- gambar slide ---------- */
+const PAD = 96;
+function tokens(text) {
+  const out = []; let hl = false;
+  String(text || '').split(/(\*)/).forEach(part => { if (part === '*') { hl = !hl; return; } part.split('\n').forEach((line, li) => { if (li) out.push({ br: true }); line.split(/\s+/).filter(Boolean).forEach(w => out.push({ w, hl })); }); });
+  return out;
+}
+function layout(ctx, toks, font, size, maxW) {
+  ctx.font = font(size); const sp = ctx.measureText(' ').width, lines = [[]]; let x = 0;
+  for (const t of toks) {
+    if (t.br) { lines.push([]); x = 0; continue; }
+    const w = ctx.measureText(t.w).width, L = lines[lines.length - 1];
+    if (L.length && x + sp + w > maxW) { lines.push([{ ...t, width: w }]); x = w; }
+    else { x += (L.length ? sp : 0) + w; L.push({ ...t, width: w }); }
+  }
+  const tooWide = lines.some(L => L.some(t => t.width > maxW));
+  return { lines, sp, tooWide };
+}
+function fit(ctx, text, font, maxW, maxH, start, min, lh) {
+  const toks = tokens(text); let s = start, r;
+  for (; s >= min; s -= 2) { r = layout(ctx, toks, font, s, maxW); if (!r.tooWide && r.lines.length * s * lh <= maxH) break; }
+  if (s < min) { s = min; r = layout(ctx, toks, font, s, maxW); }
+  return { ...r, size: s, lh, h: r.lines.length * s * lh, font };
+}
+function draw(ctx, block, x, y, color, hlColor, align) {
+  ctx.font = block.font(block.size); ctx.textBaseline = 'alphabetic';
+  block.lines.forEach((L, i) => {
+    const lw = L.reduce((a, t) => a + t.width, 0) + block.sp * Math.max(0, L.length - 1);
+    let cx = align === 'center' ? x - lw / 2 : x; const cy = y + block.size * (i * block.lh + 0.92);
+    L.forEach(t => { ctx.fillStyle = t.hl ? hlColor : color; ctx.fillText(t.w, cx, cy); cx += t.width + block.sp; });
+  });
+}
+function rng(seed) { let s = seed * 9301 + 49297; return () => (s = (s * 9301 + 49297) % 233280) / 233280; }
+function theme() { const t = { ...THEMES[P.theme] || THEMES.bersih }; if (P.accent) t.accent = P.accent; return t; }
+function background(ctx, Wd, H, t, i, s) {
+  if (P.theme === 'gradien') { const g = ctx.createLinearGradient(0, 0, Wd, H); g.addColorStop(0, P.accent || '#e6235a'); g.addColorStop(1, '#5b21b6'); ctx.fillStyle = g; }
+  else ctx.fillStyle = t.bg;
+  ctx.fillRect(0, 0, Wd, H);
+  const R = rng(i + 7);
+  if (P.theme === 'bersih') { ctx.fillStyle = t.accent; ctx.fillRect(PAD, 70, 90, 12); }
+  if (P.theme === 'pastel') { ctx.globalAlpha = .18; ctx.fillStyle = t.accent; ctx.beginPath(); ctx.arc(Wd - 80 + R() * 40, 140 + R() * 80, 260, 0, 7); ctx.fill(); ctx.globalAlpha = .12; ctx.beginPath(); ctx.arc(60, H - 120, 200, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  if (P.theme === 'editorial') { ctx.fillStyle = t.ink; ctx.fillRect(PAD, 70, Wd - PAD * 2, 4); ctx.fillRect(PAD, 82, Wd - PAD * 2, 1.5); ctx.fillRect(PAD, H - 120, Wd - PAD * 2, 1.5); }
+  if (P.theme === 'kapur') { ctx.fillStyle = 'rgba(255,255,255,.05)'; for (let k = 0; k < 900; k++) ctx.fillRect(R() * Wd, R() * H, 2 + R() * 3, 1 + R() * 2); ctx.strokeStyle = '#7a5531'; ctx.lineWidth = 26; ctx.strokeRect(13, 13, Wd - 26, H - 26); }
+  if (P.theme === 'gelap' && s.type === 'isi') { ctx.font = `800 ${H * 0.5}px Sora`; ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.textAlign = 'right'; ctx.fillText(String(i).padStart(2, '0'), Wd - 30, H - 120); ctx.textAlign = 'left'; }
+  if (P.theme === 'gradien') { ctx.globalAlpha = .12; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(Wd, 0, 380, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+}
+function pill(ctx, text, x, y, bg, fg, font, alignRight) {
+  ctx.font = font; const w = ctx.measureText(text).width + 48, h = 64, X = alignRight ? x - w : x;
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(X, y, w, h, 32); ctx.fill(); ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.fillText(text, X + 24, y + h / 2 + 2); ctx.textBaseline = 'alphabetic';
+}
+function render(canvas, s, i, total) {
+  const Wd = 1080, H = P.ratio === '11' ? 1080 : 1350, t = theme(), k = H / 1350;
+  canvas.width = Wd; canvas.height = H; const ctx = canvas.getContext('2d');
+  background(ctx, Wd, H, t, i, s);
+  const disp = sz => `${t.dw} ${sz}px "${t.disp}"`, body = sz => `${t.body === 'Patrick Hand' ? 400 : 400} ${sz}px "${t.body}"`;
+  const maxW = Wd - PAD * 2, footY = H - 72, hl = t.accent, handle = P.handle.trim();
+  const onAccent = P.theme === 'gelap' || P.theme === 'kapur' || P.theme === 'gradien' ? '#111' : '#fff';
+  // footer
+  ctx.font = `600 34px "${t.body}"`; ctx.fillStyle = t.muted; ctx.textBaseline = 'alphabetic';
+  if (handle) ctx.fillText(handle, PAD, footY);
+  if (s.type === 'cover') {
+    ctx.font = `700 34px "${t.body}"`; ctx.fillStyle = t.accent; if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '4px'; ctx.fillText(TONE_LABEL[P.tone] || '', PAD, 160 * k + 10); if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
+    const top = 220 * k, areaH = H * 0.5;
+    const hd = fit(ctx, s.head, disp, maxW, areaH, 132, 56, 1.08);
+    const by = fit(ctx, s.body, body, maxW, 200 * k, 50, 30, 1.35);
+    const total2 = hd.h + 48 + by.h, y0 = Math.max(top, (H - total2) / 2 - 40 * k);
+    draw(ctx, hd, PAD, y0, t.ink, hl); draw(ctx, by, PAD, y0 + hd.h + 48, t.muted, hl);
+    pill(ctx, 'Geser  →', Wd - PAD, footY - 48, t.accent, onAccent, `700 32px "${t.body}"`, true);
+  } else if (s.type === 'isi') {
+    ctx.font = `${t.dw} ${150 * k}px "${t.disp}"`; ctx.fillStyle = t.accent; ctx.fillText(String(i).padStart(2, '0'), PAD - 6, 150 * k + 120 * k);
+    const y1 = 330 * k, room = footY - 90 - y1;
+    const hd = fit(ctx, s.head, disp, maxW, room * 0.45, 104, 50, 1.1);
+    const by = fit(ctx, s.body, body, maxW, room - hd.h - 48, P.theme === 'kapur' ? 66 : 58, 30, 1.42);
+    const yy = y1 + Math.max(0, (room - hd.h - 48 - by.h) * 0.3);
+    draw(ctx, hd, PAD, yy, t.ink, hl); draw(ctx, by, PAD, yy + hd.h + 48, t.muted, hl);
+    ctx.font = `600 34px "${t.body}"`; ctx.fillStyle = t.muted; ctx.textAlign = 'right'; ctx.fillText(`${i + 1}/${total}`, Wd - PAD, footY); ctx.textAlign = 'left';
+  } else {
+    const hd = fit(ctx, s.head, disp, maxW - 40, H * 0.32, 110, 52, 1.08);
+    const by = fit(ctx, s.body, body, maxW - 40, H * 0.2, 50, 30, 1.38);
+    const tot = hd.h + 44 + by.h + 60 + 64, y0 = (H - tot) / 2 - 30 * k;
+    draw(ctx, hd, Wd / 2, y0, t.ink, hl, 'center'); draw(ctx, by, Wd / 2, y0 + hd.h + 44, t.muted, hl, 'center');
+    const cta = 'Simpan · Bagikan · Ikuti'; ctx.font = `700 32px "${t.body}"`; const cw = ctx.measureText(cta).width + 48;
+    pill(ctx, cta, (Wd - cw) / 2, y0 + hd.h + 44 + by.h + 60, t.accent, onAccent, `700 32px "${t.body}"`);
+    ctx.textAlign = 'right'; ctx.font = `600 34px "${t.body}"`; ctx.fillStyle = t.muted; ctx.fillText(`${i + 1}/${total}`, Wd - PAD, footY); ctx.textAlign = 'left';
+  }
+}
+
+/* ---------- font ---------- */
+let fontsReady = null;
+function loadFonts() {
+  if (!fontsReady) fontsReady = Promise.all(['800 40px Sora', '700 40px Sora', '400 40px Inter', '600 40px Inter', '700 40px Inter', '900 40px "Playfair Display"', '700 40px "Space Grotesk"', '400 40px "Patrick Hand"'].map(f => document.fonts.load(f).catch(() => {}))).then(() => document.fonts.ready);
+  return fontsReady;
+}
+
+/* ---------- pratinjau ---------- */
+let canvases = [];
+async function renderAll() {
+  await loadFonts();
+  const strip = $('#strip'); strip.innerHTML = ''; canvases = [];
+  P.slides.forEach((s, i) => {
+    const card = document.createElement('div'); card.className = 'card';
+    const c = document.createElement('canvas'); render(c, s, i, P.slides.length); c.setAttribute('aria-label', `Slide ${i + 1}: ${plain(s.head)}`); c.onclick = () => openBig(i);
+    const meta = document.createElement('div'); meta.className = 'meta'; meta.innerHTML = `<span>Slide ${i + 1}</span>`;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm'; b.textContent = 'PNG'; b.onclick = () => c.toBlob(bl => saveBlob(bl, fname(i) + '.png'), 'image/png');
+    meta.append(b); card.append(c, meta); strip.append(card); canvases.push(c);
+  });
+  $('#pvInfo').textContent = P.slides.length ? `${P.slides.length} slide · ${P.ratio === '11' ? '1080×1080' : '1080×1350'}` : '';
+  if (!P.slides.length) strip.innerHTML = '<p class="hint">Tulis topik lalu klik Buat carousel.</p>';
+  ['#dlZip', '#dlPdf'].forEach(s => $(s).disabled = !P.slides.length);
+}
+let rT; const reRender = () => { clearTimeout(rT); rT = setTimeout(() => { save(); renderAll(); }, 180); };
+let bigI = 0;
+function openBig(i) { bigI = (i + canvases.length) % canvases.length; $('#bImg').src = canvases[bigI].toDataURL('image/jpeg', .9); $('#bImg').alt = `Slide ${bigI + 1}`; $('#big').hidden = false; }
+$('#bClose').onclick = () => $('#big').hidden = true; $('#bPrev').onclick = () => openBig(bigI - 1); $('#bNext').onclick = () => openBig(bigI + 1);
+$('#big').onclick = e => { if (e.target.id === 'big') $('#big').hidden = true; };
+document.addEventListener('keydown', e => { if ($('#big').hidden) return; if (e.key === 'Escape') $('#big').hidden = true; if (e.key === 'ArrowLeft') openBig(bigI - 1); if (e.key === 'ArrowRight') openBig(bigI + 1); });
+
+/* ---------- editor slide ---------- */
+const TYPE_NAME = { cover: 'Sampul', isi: 'Isi', akhir: 'Penutup' };
+function renderEditor() {
+  const ed = $('#editor'); ed.innerHTML = '';
+  P.slides.forEach((s, i) => {
+    const box = document.createElement('div'); box.className = 'slide-ed';
+    const top = document.createElement('div'); top.className = 'top';
+    top.innerHTML = `<b>${i + 1} · ${TYPE_NAME[s.type]}</b>`;
+    const tools = document.createElement('div'); tools.className = 'tools';
+    if (s.type === 'isi') {
+      [['↑', 'Naikkan', -1], ['↓', 'Turunkan', 1]].forEach(([l, a, d]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm'; b.textContent = l; b.setAttribute('aria-label', a); const j = i + d; b.disabled = !(P.slides[j] && P.slides[j].type === 'isi'); b.onclick = () => { [P.slides[i], P.slides[j]] = [P.slides[j], P.slides[i]]; renderEditor(); reRender(); }; tools.append(b); });
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-sm'; del.textContent = 'Hapus'; del.disabled = P.slides.filter(x => x.type === 'isi').length <= 1; del.onclick = () => { P.slides.splice(i, 1); renderEditor(); reRender(); }; tools.append(del);
+    }
+    top.append(tools);
+    const h = document.createElement('input'); h.type = 'text'; h.value = s.head; h.setAttribute('aria-label', `Judul slide ${i + 1}`); h.oninput = () => { s.head = h.value; reRender(); };
+    const b = document.createElement('textarea'); b.rows = s.type === 'isi' ? 3 : 2; b.value = s.body; b.setAttribute('aria-label', `Isi slide ${i + 1}`); b.oninput = () => { s.body = b.value; reRender(); };
+    box.append(top, h, b); ed.append(box);
+  });
+  $('#addSlide').hidden = !P.slides.length; $('#addSlide').disabled = P.slides.length >= 12;
+}
+$('#addSlide').onclick = () => { const at = Math.max(1, P.slides.length - 1); P.slides.splice(at, 0, { type: 'isi', head: 'Poin *baru*', body: 'Tulis penjelasan singkatnya di sini.' }); renderEditor(); reRender(); };
+
+/* ---------- kontrol ---------- */
+function pressGroup(sel, val) { document.querySelectorAll(sel + ' [data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === val))); }
+function syncWriter() {
+  pressGroup('#writer', P.writer); $('#gemBox').hidden = P.writer !== 'gemini';
+  $('#wHint').textContent = P.writer === 'auto' ? 'Penulis otomatis membuat kerangka umum yang rapi. Ubah teksnya supaya lebih spesifik, atau pakai AI Gemini untuk isi yang sesuai topik.' : 'Gemini menulis isi yang spesifik untuk topikmu. Tetap baca ulang sebelum diposting.';
+  $('#gForget').hidden = !W.key; $('#gKey').placeholder = W.key ? 'Key tersimpan di browser ini' : 'Tempel API key dari aistudio.google.com/apikey';
+}
+const themesEl = $('#themes');
+Object.entries(THEMES).forEach(([id, t]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'theme'; b.dataset.v = id; b.innerHTML = `<i style="background:${t.swatch}"></i>${t.name}`; b.onclick = () => { P.theme = id; pressGroup('#themes', id); syncAccent(); reRender(); }; themesEl.append(b); });
+function syncAccent() { $('#accent').value = P.accent || (P.theme === 'gradien' ? '#e6235a' : THEMES[P.theme].accent); }
+document.querySelectorAll('#tones [data-v]').forEach(b => b.onclick = () => { P.tone = b.dataset.v; pressGroup('#tones', P.tone); save(); });
+document.querySelectorAll('#writer [data-v]').forEach(b => b.onclick = () => { P.writer = b.dataset.v; syncWriter(); save(); });
+document.querySelectorAll('#ratio [data-v]').forEach(b => b.onclick = () => { P.ratio = b.dataset.v; pressGroup('#ratio', P.ratio); reRender(); });
+$('#accent').oninput = e => { P.accent = e.target.value; reRender(); };
+$('#accentReset').onclick = () => { P.accent = ''; syncAccent(); reRender(); };
+$('#topic').oninput = e => { P.topic = e.target.value; save(); };
+$('#count').onchange = e => { P.count = +e.target.value; save(); };
+$('#handle').oninput = e => { let v = e.target.value.trim(); P.handle = v && !v.startsWith('@') ? '@' + v : v; reRender(); };
+$('#caption').oninput = e => { P.caption = e.target.value; save(); };
+$('#gSave').onclick = async () => {
+  const k = $('#gKey').value.trim(), st = $('#gSt'); if (!k) { st.className = 'status err'; st.textContent = 'Tempel API key dulu.'; return; }
+  st.className = 'status'; st.textContent = 'Mengecek key...';
+  try { const ms = await gemModels(k); W.key = k; W.model = ms[0] || ''; saveW(); $('#gKey').value = ''; st.className = 'status ok'; st.textContent = `Key aktif. Model: ${W.model}.`; syncWriter(); }
+  catch (e) { st.className = 'status err'; st.textContent = e.message; }
+};
+$('#gForget').onclick = () => { W.key = ''; W.model = ''; saveW(); $('#gSt').textContent = 'Key dihapus dari browser ini.'; syncWriter(); };
+$('#copyCap').onclick = async () => { try { await navigator.clipboard.writeText($('#caption').value); $('#capSt').className = 'status ok'; $('#capSt').textContent = 'Caption disalin.'; } catch (e) { $('#caption').select(); $('#capSt').textContent = 'Tekan Ctrl+C untuk menyalin.'; } };
+
+$('#make').onclick = async () => {
+  const st = $('#makeSt');
+  if (!P.topic.trim()) { st.className = 'status err'; st.textContent = 'Tulis topiknya dulu.'; $('#topic').focus(); return; }
+  if (P.writer === 'gemini' && !W.key) { st.className = 'status err'; st.textContent = 'Simpan API key Gemini dulu, atau pilih penulis Otomatis.'; return; }
+  if (P.slides.length && !confirm('Isi slide yang sekarang akan diganti. Lanjutkan?')) return;
+  $('#make').disabled = true; st.className = 'status'; st.textContent = P.writer === 'gemini' ? 'Gemini sedang menulis...' : 'Menyusun slide...';
+  let res, note = '';
+  try { res = P.writer === 'gemini' ? await geminiWrite() : autoWrite(); }
+  catch (e) { res = autoWrite(); note = ` ${e.message} Isi dibuat penulis otomatis.`; }
+  P.slides = res.slides; P.caption = res.caption; $('#caption').value = P.caption;
+  renderEditor(); save(); await renderAll();
+  $('#make').disabled = false; st.className = note ? 'status err' : 'status ok'; st.textContent = `Siap: ${P.slides.length} slide.` + note;
+};
+
+/* ---------- unduhan: ZIP & PDF tanpa library ---------- */
+const fname = i => `${(plain(P.topic) || 'carousel').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'carousel'}-${String(i + 1).padStart(2, '0')}`;
+function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+const toBytes = (c, type, q) => new Promise(r => c.toBlob(b => b.arrayBuffer().then(ab => r(new Uint8Array(ab))), type, q));
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = d => { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.data), h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, time, 2], [12, date, 2], [14, crc, 4], [18, f.data.length, 4], [22, f.data.length, 4], [26, name.length, 2], [28, 0, 2]].forEach(([o, v, s]) => s === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, time, 2], [14, date, 2], [16, crc, 4], [20, f.data.length, 4], [24, f.data.length, 4], [28, name.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]].forEach(([o, v, s]) => s === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    parts.push(new Uint8Array(h.buffer), name, f.data); central.push(new Uint8Array(c.buffer), name); off += 30 + name.length + f.data.length;
+  }
+  const cdSize = central.reduce((a, p) => a + p.length, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, files.length, 2], [10, files.length, 2], [12, cdSize, 4], [16, off, 4], [20, 0, 2]].forEach(([o, v, s]) => s === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: 'application/zip' });
+}
+function pdf(images, pw, ph) {
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const push = x => { const u = typeof x === 'string' ? enc.encode(x) : x; parts.push(u); len += u.length; };
+  const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); body(); push('\nendobj\n'); };
+  push('%PDF-1.4\n'); push(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  const k = images.length, N = 2 + 3 * k;
+  obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => push(`<< /Type /Pages /Count ${k} /Kids [${images.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] >>`));
+  images.forEach((im, i) => {
+    const p = 3 + 3 * i, cs = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+    obj(p, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${p + 2} 0 R >> >> /Contents ${p + 1} 0 R >>`));
+    obj(p + 1, () => push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(p + 2, () => { push(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.data.length} >>\nstream\n`); push(im.data); push('\nendstream'); });
+  });
+  const x = len; let xr = `xref\n0 ${N + 1}\n0000000000 65535 f \n`; for (let n = 1; n <= N; n++) xr += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+  push(xr + `trailer\n<< /Size ${N + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+async function busy(btn, fn) { const st = $('#dlSt'); btn.disabled = true; st.className = 'status'; st.textContent = 'Menyiapkan file...'; try { await renderAll(); await fn(); st.className = 'status ok'; st.textContent = 'File diunduh.'; } catch (e) { st.className = 'status err'; st.textContent = 'Gagal membuat file. Coba lagi.'; } btn.disabled = false; }
+$('#dlZip').onclick = () => busy($('#dlZip'), async () => { const files = []; for (let i = 0; i < canvases.length; i++) files.push({ name: fname(i) + '.png', data: await toBytes(canvases[i], 'image/png') }); files.push({ name: 'caption.txt', data: new TextEncoder().encode($('#caption').value) }); saveBlob(zip(files), fname(0).replace(/-01$/, '') + '.zip'); });
+$('#dlPdf').onclick = () => busy($('#dlPdf'), async () => { const ims = []; for (const c of canvases) ims.push({ data: await toBytes(c, 'image/jpeg', .92), w: c.width, h: c.height }); saveBlob(pdf(ims, canvases[0].width / 2, canvases[0].height / 2), fname(0).replace(/-01$/, '') + '.pdf'); });
+
+/* ---------- mulai ---------- */
+$('#topic').value = P.topic; $('#count').value = String(P.count); $('#handle').value = P.handle; $('#caption').value = P.caption;
+pressGroup('#tones', P.tone); pressGroup('#ratio', P.ratio); pressGroup('#themes', P.theme); syncAccent(); syncWriter();
+renderEditor(); renderAll();
+</script>
+</body>
+</html>
