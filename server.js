@@ -207,7 +207,7 @@ app.use((req, res, next) => (req.path === '/api/admin/restore' ? jsonBig : req.p
 // semua POST ke /api harus JSON (perlindungan dasar terhadap form lintas situs)
 app.use('/api', (req, res, next) => (req.method === 'POST' && !req.is('application/json') && req.path !== '/midtrans/notify') ? res.status(415).json({ error: 'Format tidak didukung.' }) : next());
 // halaman & data pribadi tidak boleh disimpan cache hosting/CDN (supaya halaman admin tidak tampil ke orang lain)
-const PRIVATE = /^\/(api\/|akun|admin|studio|masuk|lupa|reset)/;
+const PRIVATE = /^\/(api\/|akun|admin|studio|carousel|masuk|lupa|reset)/;
 app.use((req, res, next) => { if (PRIVATE.test(req.path)) { res.setHeader('Cache-Control', 'private, no-store, max-age=0'); res.setHeader('Vary', 'Cookie'); } next(); });
 app.use((req, res, next) => { syncDb(); req.user = readSession(req); next(); });
 const needLogin = (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Silakan masuk dulu.' });
@@ -546,6 +546,7 @@ Disallow: /api/
 Disallow: /akun
 Disallow: /admin
 Disallow: /studio
+Disallow: /carousel
 Disallow: /reset
 Disallow: /lupa
 
@@ -557,6 +558,7 @@ app.get('/sitemap.xml', (req, res) => {
 });
 app.get('/admin', (req, res) => req.user?.admin ? res.sendFile(path.join(ROOT, 'app', 'admin.html')) : res.redirect('/masuk?next=/admin'));
 app.get('/studio', (req, res) => !req.user ? res.redirect('/masuk?next=/studio') : !(req.user.paid || req.user.admin) ? res.redirect('/akun') : res.sendFile(path.join(ROOT, 'app', 'studio.html')));
+app.get('/carousel', (req, res) => !req.user ? res.redirect('/masuk?next=/carousel') : !(req.user.paid || req.user.admin) ? res.redirect('/akun') : res.sendFile(path.join(ROOT, 'app', 'carousel.html')));
 app.use(express.static(path.join(ROOT, 'public'), { index: false, maxAge: '7d' }));
 app.use((req, res) => res.status(404).sendFile(path.join(ROOT, 'public', '404.html')));
 
