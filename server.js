@@ -514,6 +514,7 @@ ${CFG.appName} adalah aplikasi web berbahasa Indonesia. Pengguna menulis satu id
 - Suara narasi otomatis (Gemini TTS, narasi atau dialog) atau sinkron dengan file suara (ElevenLabs, Google AI Studio, rekaman sendiri)
 - Prompt video AI per adegan untuk Kling/Veo (3D ala Pixar, drama, Minecraft, anime, clay)
 - Video MP4 1080×1920 untuk Instagram Reels, TikTok dan YouTube Shorts, plus caption dan hashtag
+- Bonus pembuat carousel Instagram: topik jadi 5-10 slide (tips, edukasi, kesalahan umum, promosi), 6 gaya desain, ukuran 4:5 atau 1:1, unduh PNG (ZIP) atau PDF, plus caption dan hashtag
 - Video dan naskah yang dibuat adalah milik pengguna
 
 ## Harga
