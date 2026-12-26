@@ -38,7 +38,7 @@ const uang = (v, nama, { min = 0, maks = 1e10 } = {}) => {
 const pilih = (v, daftar, nama) => daftar.includes(v) ? v : tolak(`${nama} tidak valid.`);
 const tglOk = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v : tolak('Tanggal tidak valid.');
 const rp = n => 'Rp' + Math.abs(n).toLocaleString('id-ID');
-const KATEGORI = ['pulsa', 'data', 'pln', 'ewallet', 'game', 'perdana', 'aksesoris', 'jasa', 'lainnya'];
+const KATEGORI = ['pulsa', 'data', 'pln', 'ewallet', 'game', 'perdana', 'aksesoris', 'jasa', 'tagihan', 'lainnya'];
 
 // ---------- akun pengguna dan sesi ----------
 const UMUR = 30 * 86400e3;
