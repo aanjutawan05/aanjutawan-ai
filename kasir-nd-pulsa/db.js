@@ -81,6 +81,15 @@ for (const [t, k] of [['pengguna', 'hp'], ['pengguna', 'dihapus'], ['item', 'ban
 // admin tarik tunai yang langsung dipotong dari uang pelanggan (0 = dibayar terpisah)
 try { db.exec('ALTER TABLE item ADD COLUMN potong INTEGER NOT NULL DEFAULT 0'); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
 
+// dua usaha dalam satu aplikasi: 'konter' dan 'dagang'. Produk, kas, transaksi, dan tutup kasirnya terpisah;
+// mutasi, pengeluaran, dan cicilan utang mengikuti usaha akun saldonya.
+for (const t of ['akun', 'produk', 'trx', 'tutup']) {
+  try { db.exec(`ALTER TABLE ${t} ADD COLUMN usaha TEXT NOT NULL DEFAULT 'konter'`); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
+}
+// foto produk: alamat file bawaan (/assets/foto/...) atau unggahan (/foto/<id>)
+try { db.exec("ALTER TABLE produk ADD COLUMN foto TEXT NOT NULL DEFAULT ''"); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
+db.exec('CREATE TABLE IF NOT EXISTS foto (id INTEGER PRIMARY KEY, tipe TEXT NOT NULL, isi BLOB NOT NULL)');
+
 const siap = new Map();
 const st = sql => { let s = siap.get(sql); if (!s) siap.set(sql, s = db.prepare(sql)); return s; };
 export const semua = (sql, ...a) => st(sql).all(...a).map(r => ({ ...r }));
@@ -96,9 +105,15 @@ export function atomik(fn) {
   try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
-const BAWAAN = { nama: 'Konter ND PULSA', alamat: '', hp: '', kaki: 'Terima kasih sudah berbelanja', kertas: '58', zona: '7', qris: '', rekening: '', info: '' };
+const BAWAAN = { nama: 'Konter ND PULSA', nama_dagang: 'ND Makanan & Minuman', alamat: '', hp: '', kaki: 'Terima kasih sudah berbelanja', kertas: '58', zona: '7', qris: '', rekening: '', info: '' };
 export const setelan = () => Object.assign({}, BAWAAN, Object.fromEntries(semua('SELECT k,v FROM setelan').map(r => [r.k, r.v])));
 export const tanggal = (ms = Date.now()) => new Date(ms + Number(setelan().zona) * 3600e3).toISOString().slice(0, 10);
+
+// akun saldo usaha dagang dibuat sekali, setelah aplikasi dipasang
+export function siapkanDagang() {
+  if (!satu('SELECT 1 x FROM pengguna LIMIT 1') || satu("SELECT 1 x FROM akun WHERE usaha='dagang' LIMIT 1")) return;
+  for (const [nama, jenis] of [['Kas Makanan & Minuman', 'kas'], ['QRIS Makanan & Minuman', 'ewallet'], ['Rekening Makanan & Minuman', 'bank']]) sisip('akun', { nama, jenis, usaha: 'dagang' });
+}
 
 export function backupHarian() {
   try {
