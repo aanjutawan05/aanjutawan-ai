@@ -154,7 +154,9 @@ Halaman Syarat Layanan dan Kebijakan Privasi adalah draf umum. Sesuaikan dengan 
 
 ## Game Kampung Indonesia (`/kampung/`)
 
-Game simulasi kehidupan desa 3D yang berjalan sepenuhnya di browser (HP dan laptop), tanpa login dan tanpa server tambahan. Pemain memilih satu dari 83.762 desa/kelurahan, lalu bertani, memancing, berdagang, sekolah, narik ojek, ronda, main bola, tampil di panggung seni, dan bepergian ke desa lain.
+Game simulasi kehidupan desa 3D yang berjalan sepenuhnya di browser (HP dan laptop), tanpa login dan tanpa server tambahan. Pemain memilih provinsi, kota/kabupaten, kecamatan, lalu satu dari 83.762 desa/kelurahan. Desa-desa di satu pulau menyambung dan bisa ditembus lewat jalan atau jembatan. Bangunan umum dan rumah warga bisa dimasuki, laut bisa diseberangi dengan perahu, gunung bisa didaki (suhu, minum, energi), dan uang hasil kerja dipakai untuk kendaraan, baju, perabot, dan renovasi rumah.
+
+- **Dunia menyambung:** `data/pulau.json` menyusun desa tiap pulau menjadi kisi. Letak antardesa adalah perkiraan dari titik kecamatan, bukan batas desa asli.
 
 - **Nama wilayah asli, tata letak rekaan.** Desa disusun otomatis dari kode wilayahnya, jadi desa yang sama selalu tampil sama. Pesisir dan arah gunung mengikuti data lokasi; jalan dan bangunannya bukan peta asli.
 - **Ciri daerah** (rumah adat, salam, makanan, kesenian, hasil bumi) diatur per provinsi di `public/kampung/js/budaya.js`.

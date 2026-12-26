@@ -11,7 +11,7 @@ const pisah = s => s ? s.split(';').map(d => [d.slice(0, 4), d.slice(4)]) : [];
 export const daftarDesa = kec => pisah(kec[5]);
 // objek lokasi lengkap dari potongan data
 export function lokasi(kp, kab, kec, d) {
-  const l = { kode: `${kp}.${kab[0]}.${kec[0]}.${d[0]}`, desa: d[1], kel: d[0][0] === '1', kec: kec[1], kab: kab[1], prov: prov(kp)[1], kp, lon: kec[2], lat: kec[3], pesisir: !!kec[4], budaya: BUDAYA[kp] };
+  const l = { kode: `${kp}.${kab[0]}.${kec[0]}.${d[0]}`, desa: d[1], kel: d[0][0] === '1', kec: kec[1], kab: kab[1], prov: prov(kp)[1], kp, lon: kec[2], lat: kec[3], pesisir: !!kec[4], budaya: BUDAYA[kp], urut: daftarDesa(kec).findIndex(x => x[0] === d[0]) };
   l.kota = l.kel && (/^Kota /.test(l.kab) || kp === '31');
   let g = null; for (const [n, la, lo, t] of GUNUNG) { const km = jarak(l, { lat: la, lon: lo }); if (km < 45 && (!g || km / t < g.km / g.t)) g = { n, km, t, arah: Math.atan2(lo - l.lon, la - l.lat) }; }
   l.gunung = g;
@@ -32,3 +32,4 @@ export async function cari(q, kemajuan) {
   }
   return hasil.sort((x, y) => x[0] - y[0] || x[4][1].localeCompare(y[4][1])).slice(0, 40).map(h => lokasi(...h.slice(1)));
 }
+export async function dariUrut(k6, i) { const p = k6.slice(0, 2), a = await ambil(p), kab = a.find(x => x[0] === k6.slice(2, 4)), kec = kab[5].find(x => x[0] === k6.slice(4)), d = daftarDesa(kec); return lokasi(p, kab, kec, d[Math.min(i, d.length - 1)]); }
