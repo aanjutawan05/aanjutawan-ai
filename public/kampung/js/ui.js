@@ -1,7 +1,7 @@
-// Panel, peta, dan permainan kecil (memancing, irama, kuis) di atas dunia 3D.
+// Panel, peta, dan kuis sekolah di atas dunia 3D.
 import { PETA, ambil, cari, cariTempat, koordinat, desaDari, daftarDesa, lokasi, acakDesa, jarak, prov } from './data.js';
-import { BUDAYA, TANGGA } from './budaya.js';
-import { bunyi, gong } from './suara.js';
+import { BUDAYA } from './budaya.js';
+import { bunyi } from './suara.js';
 export const $ = s => document.querySelector(s);
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
@@ -53,39 +53,9 @@ export function buatPeta(akar, { pilih, dari = null, awal = null }) {
   negara(); if (awal) keDesa(awal); return { keDesa, negara };
 }
 
-// ---------- mengetik data (petugas administrasi) ----------
-export function mainKetik(baris, selesai) {
-  const t0 = performance.now(); let i = 0, benar = 0; const isi = panel({ judul: 'Ketik data warga', sub: 'Tulis ulang persis seperti contoh, lalu tekan Enter', html: '<form class="salin"><p></p><b></b><input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Ketik ulang teks di atas"><button class="besar">Simpan</button></form>', tutup: () => selesai(null) }), f = isi.querySelector('form'), inp = f.querySelector('input');
-  const tampil = () => { f.querySelector('p').textContent = `Data ${i + 1} dari ${baris.length}. Benar: ${benar}`; f.querySelector('b').textContent = baris[i]; inp.value = ''; inp.focus(); }; tampil();
-  f.onsubmit = e => { e.preventDefault(); if (!inp.value.trim()) return; const r = s => s.trim().toLowerCase().replace(/\s+/g, ' '); if (r(inp.value) === r(baris[i])) { benar++; bunyi.uang(); } else bunyi.gagal(); if (++i < baris.length) return tampil(); tutupF = null; tutup(); selesai(benar, (performance.now() - t0) / 1000); };
-}
-// ---------- memancing ----------
-export function mainPancing(laut, selesai, o = {}) {
-  const isi = panel({ judul: o.judul || 'Memancing', sub: o.sub || 'Tekan Tarik saat pelampung berada di air hijau. Tiga kali tepat, ikan naik.', html: `<div class="kail"><div class="zona"></div><div class="pelampung"></div></div><p class="kail-t">${o.awal || 'Menunggu umpan dimakan…'}</p><button class="besar" id="tarik" disabled>${o.tb || 'Tarik'}</button>`, tutup: () => { hidup = false; selesai(null); } });
-  const z = isi.querySelector('.zona'), p = isi.querySelector('.pelampung'), t = isi.querySelector('.kail-t'), tb = isi.querySelector('#tarik'); let hidup = true, x = 0, ar = 1, n = 0, gagal = 0, lz = 24, zx = 40, v = 62, lalu = 0, jalan = false; const at = () => { zx = 5 + Math.random() * (90 - lz); z.style.cssText = `left:${zx}%;width:${lz}%`; }; at();
-  setTimeout(() => { if (!hidup) return; jalan = true; tb.disabled = false; tb.focus(); t.textContent = o.mulai || 'Umpan dimakan!'; bunyi.air(); }, 900 + Math.random() * 1600);
-  const f = s => { if (!hidup || !isi.isConnected) return; const dt = Math.min(.05, (s - lalu) / 1000); lalu = s; if (jalan) { x += ar * v * dt; if (x > 100) { x = 100; ar = -1; } if (x < 0) { x = 0; ar = 1; } p.style.left = x + '%'; } requestAnimationFrame(f); }; requestAnimationFrame(f);
-  const beres = h => { hidup = false; tutupF = null; tutup(); selesai(h); };
-  tb.onclick = () => { if (!jalan || !hidup) return; if (x >= zx - 1 && x <= zx + lz + 1) { n++; bunyi.air(); if (n === 3) return beres(gagal === 0 ? 2 : 1); lz -= 4; v += 16; at(); t.textContent = `Tepat! ${o.tb || 'Tarik'} ${3 - n} kali lagi.`; } else { gagal++; bunyi.gagal(); if (gagal === 3) return beres(0); t.textContent = `Meleset. Kesempatan tinggal ${3 - gagal}.`; } };
-}
-// ---------- panggung seni: irama ----------
-export function mainIrama(b, selesai) {
-  const tg = TANGGA[b.nada], isi = panel({ judul: b.seni, sub: 'Pukul bilah saat bulatan menyentuh garis. Keyboard: D F J K.', html: `<div class="irama"><canvas width="640" height="560"></canvas><div class="bilah">${['D', 'F', 'J', 'K'].map((k, i) => `<button data-l="${i}" aria-label="Bilah ${i + 1}">${k}</button>`).join('')}</div></div><p class="kail-t">Bersiap…</p>`, tutup: () => akhir(true) });
-  const cv = isi.querySelector('canvas'), c = cv.getContext('2d'), t = isi.querySelector('.kail-t'), W = ['#ffc93c', '#e5484d', '#2f9e5a', '#2f7fc4']; let hidup = true, kena = 0, beruntun = 0; const not = []; let s = 1.8; for (let i = 0; i < 38; i++) { not.push({ t: s, l: Math.random() * 4 | 0 }); s += i < 12 ? .62 : i < 26 ? .46 : [.38, .38, .57][i % 3]; } const mulai = performance.now(), habis = s + .8, kilat = [0, 0, 0, 0];
-  const pukul = l => { if (!hidup) return; const w = (performance.now() - mulai) / 1000, n = not.filter(n => !n.h && n.l === l && Math.abs(n.t - w) < .19).sort((a, e) => Math.abs(a.t - w) - Math.abs(e.t - w))[0]; kilat[l] = w; gong(262 * 2 ** (tg[l + (l > 2 ? 1 : 0)] / 12), .2); if (n) { n.h = 1; kena++; beruntun++; t.textContent = beruntun > 3 ? `Kompak! ${beruntun} beruntun` : 'Pas!'; } else { beruntun = 0; t.textContent = 'Belum pas'; } };
-  const tk = e => { const i = 'dfjk'.indexOf(e.key.toLowerCase()); if (i >= 0 && !e.repeat) pukul(i); }; addEventListener('keydown', tk); isi.querySelectorAll('.bilah button').forEach(e => e.onpointerdown = v => { v.preventDefault(); pukul(+e.dataset.l); });
-  function akhir(batal) { if (!hidup) return; hidup = false; removeEventListener('keydown', tk); if (!batal) { tutupF = null; tutup(); } selesai(batal ? null : kena / not.length); }
-  const f = () => { if (!hidup) return; const w = (performance.now() - mulai) / 1000; c.fillStyle = '#5a1020'; c.fillRect(0, 0, 640, 560); for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#6d1628' : '#641324'; c.fillRect(i * 160, 0, 160, 560); if (w - kilat[i] < .15) { c.fillStyle = W[i] + '66'; c.fillRect(i * 160, 300, 160, 260); } } c.fillStyle = '#ffe9b8'; c.fillRect(0, 478, 640, 8); for (const n of not) { const y = 482 - (n.t - w) * 300; if (n.h || y < -40 || y > 620) { if (!n.h && y > 620 && !n.m) { n.m = 1; beruntun = 0; } continue; } c.fillStyle = W[n.l]; c.beginPath(); c.arc(n.l * 160 + 80, y, 34, 0, 7); c.fill(); c.fillStyle = '#fff8e8'; c.beginPath(); c.arc(n.l * 160 + 80, y, 13, 0, 7); c.fill(); } if (w > habis) return akhir(false); requestAnimationFrame(f); }; f();
-}
 // ---------- kuis sekolah ----------
 export async function mainKuis(kp, selesai) {
   const acak = a => a[Math.random() * a.length | 0], kocok = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]), P = PETA.map(p => p[0]); let data = []; try { data = await Promise.all([kp, acak(P), acak(P)].map(async k => [k, await ambil(k)])); } catch { }
   const soal = i => { if (i < 2 && data.length) { const [k, a] = data[Math.random() * data.length | 0], b = acak(a); return { q: `${b[1]} ada di provinsi mana?`, j: prov(k)[1], s: kocok(P.filter(x => x !== k)).slice(0, 3).map(x => prov(x)[1]) }; } const k = acak(P), f = ['rumah', 'makan', 'seni'][i % 3], v = BUDAYA[k][f], s = kocok(P.filter(x => BUDAYA[x][f] !== v)).slice(0, 3).map(x => prov(x)[1]); return { q: { rumah: `Rumah adat ${v} berasal dari…`, makan: `${v} adalah makanan khas…`, seni: `${v} adalah kesenian dari…` }[f], j: prov(k)[1], s }; };
   let i = 0, benar = 0; const lanjut = () => { if (i === 5) return selesai(benar); const s = soal(i), o = kocok([s.j, ...s.s]); panel({ judul: s.q, sub: `Soal ${i + 1} dari 5`, kunci: true, tombol: o.map(x => ({ t: x, f: () => { const ok = x === s.j; if (ok) { benar++; bunyi.uang(); } else bunyi.gagal(); i++; $('#dialog').querySelectorAll('.pilihan button').forEach(b => { b.disabled = true; const v = b.querySelector('b').textContent; b.classList.add(v === s.j ? 'benar' : v === x ? 'salah' : 'lain'); }); setTimeout(() => { tutup(); lanjut(); }, ok ? 700 : 1500); return true; } })) }); }; lanjut();
-}
-
-// ---------- kasir ----------
-export function mainKasir(barang, selesai) {
-  const A = a => a[Math.random() * a.length | 0]; let i = 0, benar = 0; const lanjut = () => { if (i === 4) return selesai(benar); const b = [A(barang), A(barang)], t = b.reduce((a, x) => a + x[1], 0), k = [10000, 20000, 50000, 100000].find(x => x > t) || Math.ceil(t / 50000) * 50000 + 50000, j = k - t, s = new Set([j]); while (s.size < 4) { const x = j + A([-5000, -2000, -1000, 1000, 2000, 5000, 10000]); if (x > 0) s.add(x); }
-    panel({ judul: 'Berapa kembaliannya?', sub: `Pembeli ${i + 1} dari 4`, kunci: true, html: `<dl class="kartu">${b.map(x => `<dt>${esc(x[0])}</dt><dd>${rp(x[1])}</dd>`).join('')}<dt>Dibayar</dt><dd>${rp(k)}</dd></dl>`, tombol: [...s].sort((a, c) => a - c).map(x => ({ t: rp(x), f: () => { const ok = x === j; if (ok) { benar++; bunyi.uang(); } else bunyi.gagal(); i++; $('#dialog').querySelectorAll('.pilihan button').forEach(e => { e.disabled = true; const v = e.querySelector('b').textContent; e.classList.add(v === rp(j) ? 'benar' : v === rp(x) ? 'salah' : 'lain'); }); setTimeout(() => { tutup(); lanjut(); }, ok ? 600 : 1400); return true; } })) }); }; lanjut();
 }

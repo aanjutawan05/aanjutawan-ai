@@ -29,16 +29,20 @@ export const ALAT = {
   selang: ['t', b => { b.box(0, -.12, .02, .04, .1, .16, '#d8202a polos'); b.batang([0, -.1, .1], [0, -.3, .2], .014, '#c9ced2 logam'); b.pipa([[0, -.04, -.05], [.04, -.5, -.2], [.1, -.75, -.5]], .018, '#26262a karet', 8); }],
   buku: ['t', b => { for (const s of [-1, 1]) b.box(s * .075, -.16, .04, .14, .2, .02, s > 0 ? '#ffffff kain' : '#fff3d6 kain'); b.box(0, -.17, .028, .3, .22, .01, '#1f8a5b kain'); }],
   pemukul: ['t', b => { b.batang([0, .05, 0], [0, -.32, 0], .016, '#8a5a34 kayu'); }, b => { b.tiang(0, -.42, .02, .055, .34, '#c9a24a anyam', 12); b.box(.05, -.36, .02, .02, .2, .03, '#2a1c10 polos'); }],
+  joran: ['t', b => { b.batang([0, .1, 0], [0, -.35, 0], .02, '#3a2f2a karet', .017); b.batang([0, -.35, 0], [0, -1.3, 0], .013, '#a5784c kayu', .009); b.batang([0, -1.3, 0], [0, -2.1, 0], .009, '#c9a24a kayu', .004); b.ban(.035, -.12, 0, .045, .02, '#c9ced2 logam'); }],
+  ikan: ['t', b => { b.loft('#8fa9b8 cat', [[-.52, 0, 0], [-.44, .012, .075], [-.41, .012, .03], [-.3, .035, .075], [-.2, .042, .09], [-.1, .034, .07], [-.04, .008, .02]], 12); for (const s of [-1, 1]) b.bola(s * .03, -.11, .03, .011, '#15151a polos'); b.box(0, -.24, .1, .008, .1, .05, '#5f7f92 cat'); }],
+  gitar: ['d', b => { b.set(0, .06, -.1); b.bola(-.12, .02, -.1, .17, '#b5702c kayu', 1, .3); b.bola(.06, .05, -.1, .12, '#b5702c kayu', 1, .36); b.bola(-.08, .03, -.045, .045, '#1a120c polos', 1, .3); b.batang([.1, .06, -.09], [.56, .2, -.09], .022, '#4a2f1c kayu'); b.box(.6, .18, -.09, .1, .07, .03, '#3a2416 kayu'); }],
+  mikrofon: ['t', b => { b.batang([0, .03, 0], [0, -.16, 0], .017, '#26262a karet'); b.bola(0, -.19, 0, .034, '#c9ced2 logam'); }],
   tampah: ['k', b => { b.putar(0, 0, [[0, 0], [.3, .01], [.36, .07], [.37, .08]], 22, '#b98a52 anyam'); for (let i = 0; i < 12; i++) { const a = i * 2.4, r = .05 + i * .02; b.bola(Math.cos(a) * r, .08, Math.sin(a) * r, .05, i % 3 ? '#d99a3c kulit' : '#c8742c kulit', .7, 1); } }],
 };
-/* langkah: [tulisan, sikap, alat, detik]. 'main' adalah sikap selama permainan ketelitian berlangsung */
+/* langkah: [tulisan, sikap, alat, detik]. Sikap berawalan '=' memakai gerak seluruh badan dari POSE */
 const LAKON = {
-  kasir: { awal: [['Mengelap meja kasir…', 'setrika', 'kain', 1.6]], main: ['layani', 'uang'], lawan: 1, akhir: [['Menyerahkan belanjaan…', 'bawa', 'kotak', 1.6]], kata: ['Berapa semuanya?', 'Ini uangnya, Kak.', 'Kembaliannya pas?', 'Cepat ya pelayanannya.'] },
-  masakan: { awal: [['Memotong bumbu…', 'potong', 'pisau', 1.9]], main: ['masak', 'spatula'], uap: 1, akhir: [['Menyajikan pesanan…', 'bawa', 'piring', 1.8]], kata: ['Harumnya sampai sini!', 'Pedasnya sedang saja, ya.', 'Sudah lapar sekali.'] },
-  kantor: { awal: [['Memeriksa berkas warga…', 'baca', 'kertas', 1.7]], main: ['ngetik', ''], akhir: [['Memberi cap dan tanda tangan…', 'cap', 'cap', 1.7]], duduk: 1, kata: ['Surat saya sudah jadi?', 'Namanya jangan salah, ya.'] },
-  jahit: { awal: [['Memasang benang…', 'ngetik', 'jarum', 1.5]], main: ['ngetik', 'jarum'], akhir: [['Memeriksa jahitan…', 'bawa', 'baju', 1.7]], duduk: 1, kata: ['Bajunya bagus sekali.', 'Lengannya dipendekkan sedikit, ya.'] },
-  bangun: { awal: [['Mengaduk semen…', 'aduk', 'cetok', 2]], main: ['bata', 'bata'], tembok: 1, akhir: [['Meratakan adukan…', 'setrika', 'cetok', 1.8]], kata: ['Lurus sekali temboknya!'] },
-  montir: { awal: [['Memeriksa mesin…', 'jongkok', '', 1.6]], main: ['jongkok', 'kunci'], akhir: [['Membersihkan mesin…', 'jongkok', 'kain', 1.6]], kata: ['Motor saya kenapa, Bang?', 'Wah, suaranya sudah halus.'] },
+  kasir: { awal: [['Mengelap meja kasir…', 'setrika', 'kain', 1.6], ['Menghitung belanjaan…', 'layani', '', 2.2], ['Menerima uang…', 'beri', 'uang', 1.6], ['Menghitung kembalian…', 'layani', 'uang', 2], ['Memberi kembalian…', 'beri', 'uang', 1.5], ['Menyerahkan belanjaan…', 'bawa', 'kotak', 1.6]], lawan: 1, kata: ['Berapa semuanya?', 'Ini uangnya, Kak.', 'Kembaliannya pas?', 'Cepat ya pelayanannya.'] },
+  masakan: { awal: [['Memotong bumbu…', 'potong', 'pisau', 1.9], ['Menumis bumbu…', 'masak', 'spatula', 2.6], ['Mengaduk masakan…', 'aduk', 'spatula', 2.2], ['Mencicipi rasanya…', 'cicip', 'spatula', 1.5], ['Menyajikan pesanan…', 'bawa', 'piring', 1.8]], uap: 1, kata: ['Harumnya sampai sini!', 'Pedasnya sedang saja, ya.', 'Sudah lapar sekali.'] },
+  kantor: { awal: [['Memeriksa berkas warga…', 'baca', 'kertas', 1.7], ['Mengetik data warga…', 'ngetik', '', 4.5], ['Memberi cap dan tanda tangan…', 'cap', 'cap', 1.7]], duduk: 1, kata: ['Surat saya sudah jadi?', 'Namanya jangan salah, ya.'] },
+  jahit: { awal: [['Memasang benang…', 'ngetik', 'jarum', 1.5], ['Menjahit baju…', 'ngetik', 'jarum', 4.5], ['Memeriksa jahitan…', 'bawa', 'baju', 1.7]], duduk: 1, kata: ['Bajunya bagus sekali.', 'Lengannya dipendekkan sedikit, ya.'] },
+  bangun: { awal: [['Mengaduk semen…', 'aduk', 'cetok', 2], ['Memasang bata…', 'bata', 'bata', 5], ['Meratakan adukan…', 'setrika', 'cetok', 1.8]], tembok: 1, kata: ['Lurus sekali temboknya!'] },
+  montir: { awal: [['Memeriksa mesin…', 'jongkok', '', 1.6], ['Mengencangkan baut…', 'jongkok', 'kunci', 4], ['Membersihkan mesin…', 'jongkok', 'kain', 1.6]], kata: ['Motor saya kenapa, Bang?', 'Wah, suaranya sudah halus.'] },
   posyandu: { balita: 1, awal: [['Menimbang balita…', 'potong', '', 2.2], ['Mencatat berat badannya…', 'catat', 'papan', 2.2], ['Memberi vitamin…', 'beri', 'botol', 1.9]], kata: ['Anak saya naik setengah kilo!', 'Terima kasih, Kak.'] },
   ajar: { awal: [['Menulis di papan tulis…', 'tulis', 'kapur', 2.6], ['Menjelaskan pelajaran…', 'ajarkan', 'tongkat', 2.8], ['Bertanya kepada murid…', 'ajarkan', 'buku', 2], ['Jawabannya benar!', 'tepuk', '', 1.6]], kata: ['Saya tahu, Pak Guru!', 'Oh, begitu caranya!', 'Tujuh kali delapan, lima puluh enam!'] },
   setrika: { awal: [['Menyemprot pewangi…', 'beri', 'botol', 1.5], ['Menyetrika baju…', 'setrika', 'setrika', 3], ['Melipat baju…', 'potong', 'kain', 1.8], ['Menata cucian bersih…', 'bawa', 'baju', 1.6]], uap: 1 },
@@ -47,6 +51,14 @@ const LAKON = {
   servis: { awal: [['Membuka ponsel…', 'potong', 'obeng', 2], ['Mengganti baterai…', 'potong', 'obeng', 2.2], ['Mencoba layarnya…', 'catat', 'ponsel', 1.8]], kata: ['Datanya aman, kan?'] },
   isibensin: { awal: [['Menyapa pengendara…', 'dadah', '', 1.4], ['Mengisi bensin…', 'pompa', 'selang', 3.2], ['Menerima pembayaran…', 'beri', 'uang', 1.6]], kata: ['Isi penuh, Kak!', 'Dimulai dari nol, ya.'] },
   dongeng: { awal: [['Membuka buku cerita…', 'catat', 'buku', 2], ['Menirukan si kancil…', 'ajarkan', 'buku', 2.6], ['Anak-anak bertepuk tangan…', 'tepuk', '', 1.6]], kata: ['Lagi, Kak, lagi!', 'Kancilnya pintar!', 'Hahaha!'] },
+  dapur: { uap: 1, titik: 'kompor', awal: [['Memotong bahan…', 'potong', 'pisau', 1.8], ['Memasak…', 'masak', 'spatula', 3], ['Mencicipi rasanya…', 'cicip', 'spatula', 1.4], ['Menata di piring…', 'bawa', 'piring', 1.6]] },
+  // hiburan: karakter bergerak dengan seluruh badan, diiringi nada daerahnya
+  tampil: { nada: 1, penonton: 1, jauh: 6.5, awal: [['', '=tari', '', 9]], kata: ['Bagus sekali!', 'Lagi! Lagi!', 'Hebat!'] },
+  gamelan: { nada: 1, awal: [['Menabuh gamelan…', 'gamelan', '', 7]] },
+  gitar: { nada: 1, awal: [['', 'petik', 'gitar', 7]], kata: ['Enak didengar.', 'Nyanyikan satu lagi!'] },
+  karaoke: { nada: 1, awal: [['', 'nyanyi', 'mikrofon', 7]], kata: ['Suaranya merdu!', 'Hahaha, asyik!', 'Ayo nyanyi bareng!'] },
+  // memancing: diulang sendiri sampai pemain berjalan pergi
+  memancing: { kail: 1, jauh: 8, awal: [['Memasang umpan…', 'potong', '', 1.6], ['', 'lempar', 'joran', 1], ['', 'mancing', 'joran', 5.5], ['Umpan dimakan!', 'tarik', 'joran', 2.2]] },
 };
 const KAMERA = 4.7;
 export function buatKerja(K) {
@@ -55,30 +67,36 @@ export function buatKerja(K) {
   function pegang(n) { if (namaAlat === n && alat?.parent) return; lepasAlat(); if (!n) return; const [tempat, f, g] = ALAT[n], bentuk = (k, f) => { if (!geo[k]) { const b = new Pahat(); b.set(0, 0, 0); f(b); geo[k] = b.geo(); } return geo[k]; }; bentuk(n, f); if (g) { kiri = new T.Mesh(bentuk(n + '2', g), bahan); kiri.castShadow = true; P().tulang[4].add(kiri); kiri.position.set(0, -.12, .04); } alat = new T.Mesh(geo[n], bahan); alat.castShadow = true; const t = P().tulang; if (tempat === 't') { t[6].add(alat); alat.position.set(0, -.27, .02); } else if (tempat === 'd') { t[1].add(alat); alat.position.set(0, -.06, .4); } else { t[2].add(alat); alat.position.set(0, .3, 0); } namaAlat = n; }
   const sikap = (n, a) => { kini.sikap = n; pegang(a); };
   function buka(id) {
-    const q = LAKON[id], t = K.titik(id); if (t && !q.balik && !K.dudukS()) { // berdiri tepat di depan meja kerjanya
+    const q = LAKON[id], t = K.titik(q.titik || id); if (t && !q.balik && !K.dudukS()) { // berdiri tepat di depan meja kerjanya
       const n = Math.hypot(t.bx - t.x, t.bz - t.z) || 1, ux = (t.bx - t.x) / n, uz = (t.bz - t.z) / n; let m = 0; const kena = (x, z) => K.A().kolider.some(k => !k.rr && Math.abs(x - k.x) < k.hw + .3 && Math.abs(z - k.z) < k.hd + .3); while (m < n - .3 && m < 1.2 && !kena(t.x + ux * (m + .05), t.z + uz * (m + .05))) m += .05; pos.x = t.x + ux * m; pos.z = t.z + uz * m; }
     if (q.duduk && !K.dudukS()) { const d = (K.A().duduk || []).map(d => [Math.hypot(d.x - (t?.bx ?? pos.x), d.z - (t?.bz ?? pos.z)), d]).sort((a, b) => a[0] - b[0])[0]; if (d && d[0] < 2.6) dudukDi(d[1]); }
     kini = { id, q, t: 0, bicara: 1.2, lama: K.kamera(), grup: new T.Group(), uap: [], bata: [] }; if (t && Number.isFinite(t.bx) && !K.dudukS() && Math.hypot(t.bx - pos.x, t.bz - pos.z) > .2) K.arah(Math.atan2(t.bx - pos.x, t.bz - pos.z) + (q.balik ? Math.PI : 0));
-    K.A().grup.add(kini.grup); const a = K.arah(); if (q.uap) { const g = new T.SphereGeometry(.07, 8, 6), m = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .28, depthWrite: false }); for (let i = 0; i < 7; i++) { const u = new T.Mesh(g, m); u.userData.f = i / 7; kini.grup.add(u); kini.uap.push(u); } kini.ux = pos.x + Math.sin(a) * .75; kini.uz = pos.z + Math.cos(a) * .75; }
+    K.grup().add(kini.grup); const a = K.arah(); if (q.uap) { const g = new T.SphereGeometry(.07, 8, 6), m = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .28, depthWrite: false }); for (let i = 0; i < 7; i++) { const u = new T.Mesh(g, m); u.userData.f = i / 7; kini.grup.add(u); kini.uap.push(u); } kini.ux = pos.x + Math.sin(a) * .75; kini.uz = pos.z + Math.cos(a) * .75; }
     if (q.tembok) { const b = new Pahat(); b.set(0, 0, 0); b.box(0, 0, 0, .33, .13, .16, '#b5502f bata'); b.box(0, .13, 0, .34, .015, .17, '#c9c4ba beton'); const g = b.geo(), w = new T.Group(); w.position.set(pos.x + Math.sin(a) * .85, 0, pos.z + Math.cos(a) * .85); w.rotation.y = a; for (let i = 0; i < 20; i++) { const m = new T.Mesh(g, bahan), r = i / 5 | 0; m.position.set((i % 5 - 2) * .35 + (r % 2 ? .12 : -.05), r * .145, 0); m.visible = i < 4; m.castShadow = true; w.add(m); kini.bata.push(m); } kini.grup.add(w); }
     if (q.lawan) { const x = pos.x + Math.sin(a) * 1.75, z = pos.z + Math.cos(a) * 1.75, p = { x, y: 0, z }; K.A().batas?.(p); if (Math.hypot(p.x - x, p.z - z) < .01 && !K.dalam().some(w => Math.hypot(w.x - x, w.z - z) < .8)) datang(x, z, pilih(q.kata), { lama: 1e6, aksi: 'tunjuk' }); }
+    if (q.penonton) for (let i = 0; i < 6; i++) { const s = a + (i - 2.5) * .24, d = 4.4 + i % 2 * .9; datang(pos.x + Math.sin(s) * d, pos.z + Math.cos(s) * d, i === 2 ? 'Tampil juga akhirnya!' : '', { lama: 1e6, aksi: 'tepuk', anak: i === 4 }); }
+    if (q.kail) {
+      const b = new Pahat(); b.set(0, 0, 0); b.bola(0, .05, 0, .07, '#ffffff polos'); b.bola(0, .09, 0, .066, '#d8202a polos'); b.tiang(0, .12, 0, .012, .12, '#ffc93c polos'); const l = new T.BufferGeometry(); l.setAttribute('position', new T.BufferAttribute(new Float32Array(27), 3)); l.setIndex([0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8]);
+      const f = new T.Mesh(b.geo(), bahan), tali = new T.LineSegments(l, new T.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: .8 })), riak = [0, 1].map(() => { const m = new T.Mesh(new T.RingGeometry(.86, 1, 28), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); m.rotation.x = -Math.PI / 2; return m; }); tali.frustumCulled = false; kini.grup.add(f, tali, ...riak); f.visible = tali.visible = false; Object.assign(kini, { f, tali, riak, fx: pos.x + Math.sin(a) * 4.3, fz: pos.z + Math.cos(a) * 4.3, ujung: new T.Vector3() });
+    }
     if (q.balita && t) { const w = datang(t.bx, t.bz, 'Aku berani!', { lama: 1e6, anak: 1, aksi: 'sorak' }); w.o.akar.position.y = .95; w.o.akar.scale.multiplyScalar(.72); }
     document.body.classList.add('sedang-kerja'); bidik(a);
   }
   /* kamera dari samping depan, tetap di dalam ruangan dan tidak terhalang orang */
   function bidik(a) {
     const A = K.A(), orang = K.dalam(); let baik = null; for (const jr of [KAMERA, 3.6]) for (const s of [1.25, -1.25, .9, -.9, 1.6, -1.6, 2, -2, .5, -.5, 2.4, -2.4]) { const y = a + s, x = pos.x + Math.sin(y) * jr, z = pos.z + Math.cos(y) * jr, p = { x, y: 0, z }; A.batas?.(p); const luar = Math.hypot(p.x - x, p.z - z); let n = -luar * 3 - Math.abs(Math.abs(s) - 1.25) * .8 + (jr - 3.6) * .5; for (const w of orang) for (const k of [.4, .7, 1]) { const d = Math.hypot(w.x - pos.x - (x - pos.x) * k, w.z - pos.z - (z - pos.z) * k); if (d < .8) n -= 1.6 * (1.1 - d); } if (!baik || n > baik[0]) baik = [n, y, jr]; }
-    K.aturKamera(baik[1], .36, baik[2]);
+    const q = kini.q; if (q.jauh || K.kend()) K.aturKamera(a + (q.penonton ? .5 : 1.75), .3, K.kend() ? 9 : q.jauh); else K.aturKamera(baik[1], .36, baik[2]);
   }
   function tutup() { if (!kini) return; for (const b of bantuan) b.h = 0; kini.grup.removeFromParent(); kini.grup.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); }); const l = kini.lama; lepasAlat(); el.hidden = true; document.body.classList.remove('sedang-kerja'); kini = null; P().pose = K.dudukS() ? K.dudukS().q.pose : K.kend() ? 'naik' : 'jalan'; P().aksi = ''; K.sibuk(0); K.aturKamera(...l); }
-  async function langkah(a) { const k = kini; for (const [t, s, al, dt] of a) { if (kini !== k) return false; sikap(s, al); K.sibuk(dt + .3); el.firstElementChild.textContent = t; el.style.setProperty('--t', dt + 's'); el.hidden = true; void el.offsetWidth; el.hidden = false; await jeda(dt * 1000); } el.hidden = true; return kini === k; }
-  /* main(cb) membuka permainan ketelitian; tanpa main, urutan gerak saja */
-  async function kerjakan(id, main, selesai) {
-    if (kini) return; if (K.kend()) K.turun(); buka(id); const q = kini.q, k = kini; if (!await langkah(q.awal)) return; let h = 1;
-    if (main && q.main) { sikap(...q.main); h = await new Promise(ok => main(ok)); if (kini !== k) return; if (h === null || h === undefined) return tutup(); } if (h && q.akhir) { if (!await langkah(q.akhir)) return; } tutup(); if (h) { P().aksi = 'sorak'; setTimeout(() => { if (P().aksi === 'sorak') P().aksi = ''; }, 1300); } selesai(h);
+  async function langkah(a) { const k = kini; for (const [t, s, al, dt] of a) { if (kini !== k) return false; sikap(s, al); k.ke = 0; K.sibuk(dt + .3); el.firstElementChild.textContent = t; el.style.setProperty('--t', dt + 's'); el.hidden = !t; await jeda(dt * 1000); } el.hidden = true; return kini === k; }
+  /* seluruh pekerjaan berjalan sendiri: gerak, alat, lalu hasilnya. Menggerakkan karakter menghentikannya */
+  async function kerjakan(id, selesai) {
+    if (kini) return; const q = LAKON[id]; if (K.kend() && !(q.kail && K.kend() === 'perahu')) K.turun(); buka(id); const k = kini; if (!await langkah(q.awal)) return;
+    if (q.kail) { while (kini === k) { const a = selesai(); if (!a) return tutup(); if (!await langkah(a.dapat ? [[`Dapat ${a.dapat}! ${a.harga}`, 'angkat', 'ikan', 2.4]] : [['Yah, ikannya lepas.', 'geleng', 'joran', 1.6]])) return; if (!a.lagi) return tutup(); if (!await langkah(q.awal)) return; } return; }
+    tutup(); P().aksi = 'sorak'; setTimeout(() => { if (P().aksi === 'sorak') P().aksi = ''; }, 1300); selesai();
   }
   /* orang yang datang sebentar untuk menerima paket, membeli, atau naik */
-  function datang(x, z, kata, o = {}) { const w = K.cetak({ ...o }), a = Math.atan2(pos.x - x, pos.z - z); w.o.akar.position.set(x, 0, z); w.o.akar.rotation.y = a; w.x = x; w.z = z; w.a = a; w.kata = [kata, 3]; w.o.aksi = o.aksi || 'jabat'; bantuan.push({ w, h: waktu + (o.lama || 3.2) }); return w; }
+  function datang(x, z, kata, o = {}) { const w = K.cetak({ ...o }), a = Math.atan2(pos.x - x, pos.z - z); w.o.akar.position.set(x, 0, z); w.o.akar.rotation.y = a; w.x = x; w.z = z; w.a = a; w.kata = [kata, kata ? 3 : 0]; w.o.aksi = o.aksi || 'jabat'; bantuan.push({ w, h: waktu + (o.lama || 3.2) }); return w; }
   /* berhenti sebentar di satu titik tugas: menyerahkan paket, melayani pembeli, atau memukul kentongan */
   function singgah(jenis, q, kata) {
     const a = Number.isFinite(q.bx) ? Math.atan2(q.bx - pos.x, q.bz - pos.z) : K.arah(), kend = K.kend(); if (!kend) K.arah(a); const x = pos.x + Math.sin(a) * 1.15, z = pos.z + Math.cos(a) * 1.15;
@@ -89,11 +107,22 @@ export function buatKerja(K) {
     waktu += dt; bantuan = bantuan.filter(b => { b.w.o.gerak(dt, 0); if (b.w.kata) b.w.kata[1] -= dt; if (waktu < b.h && b.w.o.akar.parent) return true; b.w.o.akar.removeFromParent(); b.w.o.buang(); b.w.habis = 1; return false; });
     if (is) { if (waktu > is.h) { if (P().aksi === is.aksi) P().aksi = ''; is = null; lepasAlat(); } else P().aksi = is.aksi; }
     else if (!kini) { const t = K.tugas(), bawa = t && !K.kend() && K.A() === K.D() && (t.id === 'paket' || t.jenis === 'kargo' ? ['bawa', 'kotak'] : t.id === 'keliling' ? ['junjung', 'tampah'] : t.jenis === 'ronda' ? ['', 'pemukul'] : 0); if (bawa) { pegang(bawa[1]); if (!P().aksi || P().aksi === 'bawa' || P().aksi === 'junjung') P().aksi = bawa[0]; } else if (alat) { lepasAlat(); if (['bawa', 'junjung'].includes(P().aksi)) P().aksi = ''; } }
-    if (!kini) return; const k = kini; k.t += dt; if (K.dudukS() || k.sikap === 'ngetik') { P().pose = K.dudukS() ? 'ngetik' : 'masak'; P().aksi = k.sikap === 'ngetik' ? '' : k.sikap; } else { P().pose = 'jalan'; P().aksi = k.sikap; } if (!alat && namaAlat) pegang(namaAlat);
+    if (!kini) return; const k = kini; k.t += dt; k.ke += dt; if (k.t > 1.2 && K.gerak()) { tutup(); return kabar('Kamu berhenti.'); } if (k.q.kail) kail(k, dt); if (k.q.nada && (k.nada = (k.nada || 0) - dt) < 0) { k.nada = pilih([.3, .3, .6]); K.nada(); } if (K.dudukS() || k.sikap === 'ngetik') { P().pose = K.dudukS() ? 'ngetik' : 'masak'; P().aksi = k.sikap === 'ngetik' ? '' : k.sikap; } else if (k.sikap[0] === '=') { P().pose = k.sikap.slice(1); P().aksi = ''; } else { P().pose = K.kend() ? 'naik' : 'jalan'; P().aksi = k.sikap; } if (!alat && namaAlat) pegang(namaAlat);
     for (const u of k.uap) { const f = (u.userData.f + waktu * .45) % 1; u.position.set(k.ux + Math.sin(waktu * 2 + u.userData.f * 20) * .07, 1.05 + f * .8, k.uz + Math.cos(waktu * 1.7 + u.userData.f * 9) * .06); u.scale.setScalar(.6 + f * 1.8); u.visible = f < .93; } k.bata.forEach((m, i) => { m.visible = i < 4 + k.t * 1.1; });
     if (k.q.kata && (k.bicara -= dt) < 0) { k.bicara = 4 + Math.random() * 2; const w = K.dalam().filter(w => Math.hypot(w.x - pos.x, w.z - pos.z) < 7).sort(() => Math.random() - .5)[0]; if (w) { w.kata = [pilih(k.q.kata), 3]; w.o.aksi = pilih(['angguk', 'tunjuk', 'tawa']); setTimeout(() => { w.o.aksi = ''; }, 1600); } }
   }
-  return { kerjakan, singgah, tik, tutup, get aktif() { return !!kini; }, bantuan: () => bantuan.map(b => b.w) };
+  /* pelampung, tali, riak air, dan ikan yang terangkat */
+  function kail(k, dt) {
+    const s = k.sikap, ada = ['lempar', 'mancing', 'tarik'].includes(s), a = K.arah(), u = k.ujung; k.f.visible = k.tali.visible = ada; for (const m of k.riak) m.material.opacity = Math.max(0, m.material.opacity - dt * .55); if (!ada || namaAlat !== 'joran' || !alat) return;
+    alat.updateWorldMatrix(true, false); u.set(0, -2.1, 0).applyMatrix4(alat.matrixWorld); let x = k.fx, y = K.air + Math.sin(waktu * 2.2) * .025, z = k.fz;
+    if (s === 'lempar') { const n = Math.min(1, k.ke / .9); x = u.x + (k.fx - u.x) * n; z = u.z + (k.fz - u.z) * n; y = u.y * (1 - n) + K.air * n + Math.sin(n * Math.PI) * 1.6; k.jatuh = 0; } else if (!k.jatuh) { k.jatuh = 1; bunyi.air(); riak(k, 1); }
+    if (s === 'mancing' && (k.colek = (k.colek || 2) - dt) < .25) { y -= .07; if (k.colek < 0) { k.colek = 1 + Math.random() * 1.6; riak(k, .5); } }
+    if (s === 'tarik') { const n = Math.min(1, k.ke / 2.1); x += Math.sin(waktu * 17) * .12 + (pos.x + Math.sin(a) * 1.6 - k.fx) * n * n; z += Math.cos(waktu * 13) * .12 + (pos.z + Math.cos(a) * 1.6 - k.fz) * n * n; y -= .1 * (1 - n); if ((k.colek = (k.colek || 0) - dt) < 0) { k.colek = .35; riak(k, .8, x, z); bunyi.air(); } }
+    k.f.position.set(x, y, z); const p = k.tali.geometry.attributes.position, kendur = s === 'tarik' ? .03 : .45; for (let i = 0; i < 9; i++) { const n = i / 8; p.setXYZ(i, u.x + (x - u.x) * n, u.y + (y + .2 - u.y) * n - Math.sin(n * Math.PI) * kendur, u.z + (z - u.z) * n); } p.needsUpdate = true;
+    for (const m of k.riak) m.scale.setScalar(m.scale.x + dt * 1.1);
+  }
+  const riak = (k, o, x = k.fx, z = k.fz) => { const m = k.riak[k.ir = (k.ir || 0) ^ 1]; m.position.set(x, K.air + .03, z); m.scale.setScalar(.15); m.material.opacity = o * .7; };
+  return { kerjakan, singgah, tik, tutup, get aktif() { return !!kini; }, get maju() { return kini?.q.kail ? 2.3 : 0; }, bantuan: () => bantuan.map(b => b.w) };
 }
 // ---------- melamar ----------
 const UMUM = [
