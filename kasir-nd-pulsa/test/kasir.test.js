@@ -189,3 +189,13 @@ test('tarik tunai dengan admin langsung dipotong', async () => {
   const u = (await jual(k, { metode: 'utang', bayar: 0, item: [x, lain], pelanggan: { nama: 'Penarik' } })).d; assert.equal(u.utang, h);
   assert.equal((await jual(k, { bayar: 0, item: [{ ...x, admin: 550000 }] })).kode, 400); assert.equal((await jual(k, { bayar: 0, item: [{ ...x, potong: false }] })).kode, 400, 'tanpa potong, admin tetap ditagih');
 });
+test('karyawan bisa mengatur stok tanpa mengubah modal atau saldo', async () => {
+  const id = P('Headset'), lihat = async () => (await a('GET', '/produk')).d.find(p => p.id === id), p0 = await lihat(), s0 = await saldo();
+  let r = await k('POST', `/produk/${id}/stok`, { jenis: 'masuk', qty: 5, modal: 1, akun_id: akun[0].id, ket: 'Titipan' }); assert.equal(r.kode, 200); assert.ok(!JSON.stringify(r.d ?? '').includes('modal'));
+  let p = await lihat(); assert.deepEqual([p.stok, p.modal], [p0.stok + 5, p0.modal]); assert.deepEqual(await saldo(), s0);
+  assert.equal((await k('POST', `/produk/${id}/stok`, { jenis: 'koreksi', qty: 7 })).kode, 200); assert.equal((await lihat()).stok, 7);
+  for (const x of [{ jenis: 'koreksi', qty: -1 }, { jenis: 'masuk', qty: 0 }, { jenis: 'lain', qty: 1 }]) assert.equal((await k('POST', `/produk/${id}/stok`, x)).kode, 400);
+  const l = (await a('GET', `/produk/${id}/stok`)).d; assert.deepEqual([l[0].jenis, l[0].stok, l[1].qty, l[1].ket], ['koreksi', 7, 5, 'Titipan']); assert.ok(l[0].oleh);
+  assert.equal((await k('PUT', `/produk/${id}`, p0)).kode, 403); assert.ok(!('modal' in (await k('GET', '/produk')).d[0]));
+  assert.equal((await klien()('GET', `/produk/${id}/stok`)).kode, 401);
+});
