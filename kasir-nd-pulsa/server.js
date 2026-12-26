@@ -231,7 +231,7 @@ api.post('/trx', masuk, h(req => atomik(() => {
   const butuh = new Map();
   const item = b.item.map(x => {
     const p = satu('SELECT * FROM produk WHERE id=? AND aktif=1', Number(x.id) || 0) || tolak('Ada produk yang sudah dihapus. Muat ulang halaman.');
-    const r = { p, nama: p.nama, tujuan: teks(x.tujuan, 'Tujuan', { maks: 60 }), bank: teks(x.bank, 'Bank', { maks: 40 }), penerima: teks(x.penerima, 'Nama', { maks: 60 }), hp: x.hp ? hpOk(x.hp) : '', sn: teks(x.sn, 'SN', { maks: 80 }), qty: 1, modal: p.modal, harga: p.harga, nominal: 0 };
+    const r = { p, nama: p.nama, tujuan: teks(x.tujuan, 'Tujuan', { maks: 60 }), bank: teks(x.bank, 'Bank', { maks: 40 }), penerima: teks(x.penerima, 'Nama', { maks: 60 }), hp: x.hp ? hpOk(x.hp) : '', sn: teks(x.sn, 'SN', { maks: 80 }), qty: 1, modal: p.modal, harga: p.harga, nominal: 0, potong: 0 };
     if (p.tipe === 'fisik') {
       r.qty = uang(x.qty, 'Jumlah', { min: 1, maks: 10000 }); r.tujuan = r.bank = r.penerima = r.hp = '';
       butuh.set(p.id, (butuh.get(p.id) || 0) + r.qty);
@@ -248,12 +248,15 @@ api.post('/trx', masuk, h(req => atomik(() => {
       const admin = uang(x.admin, 'Biaya admin');
       r.harga = p.tipe === 'jasa' ? r.nominal + admin : admin;
       r.modal = p.tipe === 'jasa' ? r.nominal + p.modal : p.modal;
+      if (p.tipe === 'tarik' && x.potong) { if (admin >= r.nominal) tolak('Biaya admin melebihi uang yang ditarik.'); r.potong = admin; }
     }
     return r;
   });
   const subtotal = item.reduce((n, r) => n + r.harga * r.qty, 0), modal = item.reduce((n, r) => n + r.modal * r.qty, 0);
-  const diskon = uang(b.diskon, 'Diskon'); if (diskon > subtotal) tolak('Diskon melebihi total belanja.');
-  const total = subtotal - diskon;
+  // potong: admin yang sudah diambil dari uang tarik tunai, jadi tidak ditagih lagi. tagih = yang masih dibayar pelanggan
+  const potong = item.reduce((n, r) => n + r.potong, 0);
+  const diskon = uang(b.diskon, 'Diskon'); if (diskon > subtotal - potong) tolak('Diskon melebihi total belanja.');
+  const total = subtotal - diskon, tagih = total - potong;
   let plg = null;
   if (b.pelanggan_id) plg = pelangganAda(b.pelanggan_id).id;
   else if (b.pelanggan?.nama) {
@@ -261,16 +264,17 @@ api.post('/trx', masuk, h(req => atomik(() => {
     plg = satu('SELECT id FROM pelanggan WHERE nama=? COLLATE NOCASE AND aktif=1 AND (hp=? OR ?=\'\')', o.nama, o.hp, o.hp)?.id || sisip('pelanggan', o);
   }
   let bayar, kembali = 0, utang = 0, akun = kas;
-  if (metode === 'tunai') { bayar = uang(b.bayar, 'Uang diterima'); if (bayar < total) tolak('Uang diterima kurang.'); kembali = bayar - total; }
-  else if (metode === 'utang') { if (!plg) tolak('Isi nama pelanggan untuk mencatat utang.'); bayar = uang(b.bayar, 'Uang muka'); if (bayar >= total) tolak('Uang muka sudah menutup total. Pilih metode Tunai.'); utang = total - bayar; }
+  if (metode === 'tunai') { bayar = uang(b.bayar, 'Uang diterima'); if (bayar < tagih) tolak('Uang diterima kurang.'); kembali = bayar - tagih; bayar += potong; }
+  else if (metode === 'utang') { if (!plg) tolak('Isi nama pelanggan untuk mencatat utang.'); bayar = uang(b.bayar, 'Uang muka'); if (bayar >= tagih) tolak('Uang muka sudah menutup total. Pilih metode Tunai.'); utang = tagih - bayar; bayar += potong; }
   else { bayar = total; akun = akunAda(b.akun_id); if (akun.jenis === 'kas') tolak('Pilih rekening atau e-wallet penerima.'); }
   const waktu = Date.now(), tgl = tanggal(waktu), awalan = `ND-${tgl.slice(2).replaceAll('-', '')}-`;
   const urut = (satu('SELECT MAX(CAST(substr(no,11) AS INTEGER)) n FROM trx WHERE no >= ? AND no < ?', awalan, awalan + ':').n || 0) + 1;
   const no = awalan + String(urut).padStart(4, '0');
   const id = sisip('trx', { no, kunci, waktu, tgl, user_id: req.u.id, pelanggan_id: plg, subtotal, diskon, total, modal, laba: total - modal, metode, akun_id: akun.id, bayar, kembali, utang, catatan: teks(b.catatan, 'Catatan', { maks: 200 }) });
-  mutasi(akun.id, bayar - kembali, 'penjualan', no, req.u.id, id);
+  mutasi(akun.id, bayar - kembali - potong, 'penjualan', no, req.u.id, id);
+  mutasi(kas.id, potong, 'penjualan', `${no} admin dipotong`, req.u.id, id);
   for (const r of item) {
-    sisip('item', { trx_id: id, produk_id: r.p.id, nama: r.nama, kategori: r.p.kategori, tipe: r.p.tipe, tujuan: r.tujuan, bank: r.bank, penerima: r.penerima, hp: r.hp, sn: r.sn, qty: r.qty, modal: r.modal, harga: r.harga, nominal: r.nominal });
+    sisip('item', { trx_id: id, produk_id: r.p.id, nama: r.nama, kategori: r.p.kategori, tipe: r.p.tipe, tujuan: r.tujuan, bank: r.bank, penerima: r.penerima, hp: r.hp, sn: r.sn, qty: r.qty, modal: r.modal, harga: r.harga, nominal: r.nominal, potong: r.potong });
     if (r.p.tipe === 'fisik') geserStok(r.p.id, -r.qty, 'terjual', no, req.u.id);
     else if (r.p.tipe === 'tarik') { // uang pelanggan masuk rekening, uang tunai keluar dari laci
       mutasi(r.p.akun_id, r.nominal - r.modal, 'tarik tunai', no, req.u.id, id);
@@ -281,7 +285,8 @@ api.post('/trx', masuk, h(req => atomik(() => {
 })));
 function detail(id, u) {
   const t = satu('SELECT t.*, k.nama kasir, p.nama pelanggan, p.hp pelanggan_hp, a.nama akun FROM trx t JOIN pengguna k ON k.id=t.user_id LEFT JOIN pelanggan p ON p.id=t.pelanggan_id LEFT JOIN akun a ON a.id=t.akun_id WHERE t.id=?', Number(id)) || tolak('Transaksi tidak ditemukan.', 404);
-  t.item = semua('SELECT id,nama,kategori,tipe,tujuan,bank,penerima,hp,sn,qty,modal,harga,nominal FROM item WHERE trx_id=? ORDER BY id', t.id);
+  t.item = semua('SELECT id,nama,kategori,tipe,tujuan,bank,penerima,hp,sn,qty,modal,harga,nominal,potong FROM item WHERE trx_id=? ORDER BY id', t.id);
+  t.potong = t.item.reduce((n, i) => n + i.potong, 0);
   delete t.kunci;
   if (u.peran !== 'pemilik') { delete t.modal; delete t.laba; t.item.forEach(i => delete i.modal); }
   return t;
