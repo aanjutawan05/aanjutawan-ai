@@ -25,8 +25,15 @@ export async function bukaTautan(u) {
     const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(8000) }), l = r.headers.get('location'); r.body?.cancel().catch(() => {}); if (!l) { const n = u.match(/\/place\/([^/@?]+)/) || u.match(/[?&]q=([^&]+)/); return n ? { teks: decodeURIComponent(n[1].replace(/\+/g, ' ')).slice(0, 120) } : null; } u = new URL(l, u).href;
   } return null;
 }
+// ejaan nama tempat sering berbeda dengan peta: mesjid/masjid, Alhaqim/Al Hakim, Annur/An Nur, SMAN/SMA Negeri
+export function ejaan(q) {
+  const s = q.replace(/\s+/g, ' ').trim(), baku = s.replace(/\b(mesjid|mesjit|masjit|mosque)\b/gi, 'Masjid').replace(/\bmus(h|s)?oll?ah?\b/gi, 'Musholla').replace(/\b(SD|SMP|SMA|SMK)N\b/gi, '$1 Negeri');
+  const suci = /\b(masjid|musholla|langgar|surau|pesantren|ponpes)\b/i.test(baku), pisah = suci ? baku.replace(/\b(al)[- ]?(?=[a-z]{3})/gi, 'Al ').replace(/\b(an(?=n)|at(?=t)|ar(?=r)|as(?=s)|ad(?=d)|az(?=z))(?=[a-z]{3})/gi, '$1 ') : baku;
+  return [...new Map([s, baku, pisah, pisah.replace(/q/gi, 'k'), suci ? pisah.replace(/\b(al|an|at|ar|as|ad|az) (?=[a-z])/gi, '$1') : s].map(x => [x.toLowerCase(), x])).values()].slice(0, 5);
+}
+const km = (a, b) => 111.2 * Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180));
 const rata = s => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-export const cocokDaftar = (daftar, q) => { const k = rata(q).split(' ').filter(Boolean); return k.length ? daftar.filter(t => { const n = rata(t.n); return k.every(x => n.includes(x)); }).slice(0, 8) : []; };
+export const cocokDaftar = (daftar, q) => { const k = rata(q).split(' ').filter(Boolean), rapat = s => rata(ejaan(s).at(-1)).replace(/ /g, '').replace(/q/g, 'k'), p = rapat(q); return k.length ? daftar.filter(t => { const n = rata(t.n); return k.every(x => n.includes(x)) || (p.length > 4 && rapat(t.n).includes(p)); }).slice(0, 8) : []; };
 export function cariTempat({ daftar, batas }) {
   return async (req, res) => {
     res.setHeader('Cache-Control', 'no-store'); const s = (v, n = 120) => typeof v === 'string' ? v.trim().slice(0, n) : '', q = s(req.query.q), milik = daftar();
@@ -35,7 +42,9 @@ export function cariTempat({ daftar, batas }) {
       let t = null, teks = q; if (req.query.tautan) { t = await bukaTautan(s(req.query.tautan, 500)); if (t?.teks) { teks = t.teks; t = null; } else if (!t) return res.json({ hasil: [] }); } else if (req.query.lat !== undefined) { const lat = angka(s(req.query.lat)), lon = angka(s(req.query.lon)); if (!diIndonesia(lat, lon)) return res.status(400).json({ error: 'Lokasi itu di luar Indonesia.' }); t = { lat, lon, n: s(req.query.n, 60) }; }
       if (t) { const h = await tanya(`/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${t.lat.toFixed(5)}&lon=${t.lon.toFixed(5)}`).catch(() => ({})); return res.json({ hasil: [{ ...bentuk(h, t.n || (h.name ? '' : 'Lokasi pilihanmu')), lat: t.lat, lon: t.lon }] }); }
       const a = cocokDaftar(milik, teks).map(x => ({ n: x.n, k: x.k || '', lat: x.lat, lon: x.lon, j: x.j || '', w: x.w || [] })); if (req.query.lokal || teks.length < 3) return res.json({ hasil: a });
-      let b = []; try { b = (await tanya(`/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=id&q=${encodeURIComponent(teks)}`)).map(h => bentuk(h)); } catch (e) { if (!a.length) throw e; }
+      // yang dekat dengan desa pemain didahulukan
+      const [la, lo] = s(req.query.dekat, 30).split(',').map(angka), dk = diIndonesia(la, lo) ? { lat: +la.toFixed(1), lon: +lo.toFixed(1) } : null, area = dk ? `&viewbox=${(dk.lon - .5).toFixed(1)},${(dk.lat + .5).toFixed(1)},${(dk.lon + .5).toFixed(1)},${(dk.lat - .5).toFixed(1)}` : '';
+      let b = []; try { for (const e of ejaan(teks)) { b = (await tanya(`/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=id${area}&q=${encodeURIComponent(e)}`)).map(h => bentuk(h)); if (b.length || a.length) break; } if (dk) b = b.map(x => [km(dk, x), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]); } catch (e) { if (!a.length) throw e; }
       res.json({ hasil: [...a, ...b].slice(0, 12) });
     } catch { res.status(503).json({ error: 'Layanan peta sedang sibuk. Coba lagi sebentar.' }); }
   };
