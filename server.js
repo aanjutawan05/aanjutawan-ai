@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { kampungBersama } from './kampung-online.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -209,6 +210,7 @@ app.use('/api', (req, res, next) => (req.method === 'POST' && !req.is('applicati
 // halaman & data pribadi tidak boleh disimpan cache hosting/CDN (supaya halaman admin tidak tampil ke orang lain)
 const PRIVATE = /^\/(api\/|akun|admin|studio|carousel|masuk|lupa|reset)/;
 app.use((req, res, next) => { if (PRIVATE.test(req.path)) { res.setHeader('Cache-Control', 'private, no-store, max-age=0'); res.setHeader('Vary', 'Cookie'); } next(); });
+app.use('/api/kampung', kampungBersama(DATA_DIR)); // pemain game yang sedang daring, tanpa database
 app.use((req, res, next) => { syncDb(); req.user = readSession(req); next(); });
 const needLogin = (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Silakan masuk dulu.' });
 const needPaid = (req, res, next) => req.user && (req.user.paid || req.user.admin) ? next() : res.status(402).json({ error: 'Akses studio belum aktif.' });
