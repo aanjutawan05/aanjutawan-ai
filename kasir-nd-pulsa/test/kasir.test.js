@@ -167,3 +167,11 @@ test('unduh pelanggan dalam bentuk Excel hanya untuk owner', async () => {
   const n = 'xl/worksheets/sheet1.xml', i = b.indexOf(n), isi = zlib.inflateRawSync(b.subarray(i + n.length, i + n.length + b.readUInt32LE(i - 12))).toString();
   assert.match(isi, /0812 &lt;a&gt; &amp; &quot;b&quot;/); assert.match(isi, /<v>1500<\/v>/); assert.ok(!isi.includes('<f>') && isi.includes('=1+1'), 'rumus tetap jadi teks');
 });
+test('tembak paket: modal dan admin diisi manual', async () => {
+  const id = (await a('POST', '/produk', { nama: 'Tembak Paket', kategori: 'tembak', tipe: 'digital', modal: 0, harga: 0, akun_id: akun.find(x => x.jenis === 'server').id })).d.id, awal = await saldo();
+  const x = { id, tujuan: '081234567890', paket: 'XL 10 GB', nominal: 40000, admin: 5000 };
+  const t = (await jual(k, { item: [x] })).d, i = t.item[0]; assert.deepEqual([t.total, i.nama, i.tipe, i.nominal, i.harga], [45000, 'Tembak Paket XL 10 GB', 'jasa', 40000, 45000]);
+  const o = (await a('GET', '/trx/' + t.id)).d; assert.deepEqual([o.modal, o.laba], [40000, 5000]);
+  const s = await saldo(); assert.deepEqual([s.server - awal.server, s.kas - awal.kas], [-40000, 45000]);
+  for (const salah of [{ paket: '' }, { tujuan: '12' }, { nominal: 0 }]) assert.equal((await jual(k, { item: [{ ...x, ...salah }] })).kode, 400);
+});

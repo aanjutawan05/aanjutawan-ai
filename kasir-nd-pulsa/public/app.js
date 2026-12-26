@@ -44,21 +44,22 @@ const LOGO = [['bri', /\bbri(va|mo|zzi)?\b/], ['bca', /\bbca\b/], ['mandiri', /m
   ['dana', /\bdana\b/], ['ovo', /\bovo\b/], ['gojek', /gojek/], ['grab', /\bgrab\b/], ['gopay', /go-?pay/], ['astrapay', /astra ?pay/], ['isaku', /\bi\.?saku\b/], ['doku', /\bdoku\b/], ['linkaja', /link ?aja/], ['shopeepay', /shopee/], ['maxim', /maxim/], ['fif', /honda|\bfif/], ['adira', /adira/], ['baf', /yamaha|\bbaf\b/], ['bpjs', /bpjs/], ['pln', /\bpln\b|listrik/]];
 const cariLogo = t => { t = String(t || '').toLowerCase(); return LOGO.filter(([, r]) => r.test(t)).map(x => x[0]); };
 const GAMBAR = [[/\btv\b/, 'tv'], [/(kabel|cable).*(type.?c|tipe.?c)/, 'kabel-c'], [/(kabel|cable).*(iphone|lightning|ios)/, 'kabel-iphone'], [/kabel|cable/, 'kabel-micro'], [/charger|adaptor|kepala/, 'charger'], [/headset|handset|earphone|tws/, 'headset'], [/parfum.*35/, 'parfum-besar'], [/parfum/, 'parfum'], [/tali/, 'tali'], [/pdam|\bair\b/, 'air'], [/wi-?fi|internet|indihome/, 'wifi'], [/motor/, 'motor'], [/cicilan|angsuran|utang/, 'cicilan'], [/kredit/, 'belanja'], [/pascabayar/, 'pascabayar'], [/tarik tunai/, 'tunai'], [/transfer|bank/, 'bank'], [/nelp|telp/, 'telepon']];
-const GKAT = { pulsa: 'pulsa', data: 'voucher', ewallet: 'ewallet', game: 'game', tagihan: 'tagihan', jasa: 'tunai', perdana: 'sim', bank: 'bank' };
+const GKAT = { pulsa: 'pulsa', data: 'voucher', tembak: 'tembak', ewallet: 'ewallet', game: 'game', tagihan: 'tagihan', jasa: 'tunai', perdana: 'sim', bank: 'bank' };
 // nomor: untuk produk semua operator, logo mengikuti nomor HP yang diketik
 function logo(p, nomor) {
   let l = cariLogo(p.operator); if (!l.length) l = cariLogo(p.nama);
-  if (!l.length && ['pulsa', 'data'].includes(p.kategori) && nomor) l = cariLogo(operator(nomor));
+  if (!l.length && ['pulsa', 'data', 'tembak'].includes(p.kategori) && nomor) l = cariLogo(operator(nomor));
   if (l.length) return `<span class="logo">${l.slice(0, 2).map(x => `<img src="/assets/logo/${x}.webp" alt="" draggable="false">`).join('')}</span>`;
   const n = p.nama.toLowerCase(); return `<span class="logo"><img src="/assets/gambar/${GAMBAR.find(([r]) => r.test(n))?.[1] || GKAT[p.kategori] || 'produk'}.svg" alt="" draggable="false"></span>`;
 }
 
-const KAT = { pulsa: 'Pulsa', data: 'Voucher & paket data', pln: 'Token PLN', ewallet: 'E-wallet', game: 'Voucher game', tagihan: 'Bayar tagihan', jasa: 'Transfer & tarik tunai', perdana: 'Kartu perdana', aksesoris: 'Aksesoris', lainnya: 'Lainnya' };
+const KAT = { pulsa: 'Pulsa', data: 'Voucher & paket data', tembak: 'Tembak paket', pln: 'Token PLN', ewallet: 'E-wallet', game: 'Voucher game', tagihan: 'Bayar tagihan', jasa: 'Transfer & tarik tunai', perdana: 'Kartu perdana', aksesoris: 'Aksesoris', lainnya: 'Lainnya' };
 const TIPE = { digital: 'Digital (butuh nomor tujuan)', fisik: 'Barang (pakai stok)', jasa: 'Transfer / top up nominal bebas', tarik: 'Tarik tunai' };
 const METODE = { tunai: 'Tunai', qris: 'QRIS', transfer: 'Transfer', utang: 'Utang' };
 const JENIS = { kas: 'Uang tunai', bank: 'Rekening bank', ewallet: 'E-wallet', server: 'Saldo server' };
 
 const IK = {
+  tembak: '<circle cx="12" cy="12" r="7.500"/><circle cx="12" cy="12" r="2.500"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
   beranda: '<path d="M4 20V10l8-6 8 6v10h-5v-6H9v6z"/>', kasir: '<path d="M7 3h8l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M9 11h6v6H9z"/>', riwayat: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   produk: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', utang: '<circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.500 2.500-6 6-6s6 2.500 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.800 3 5.500"/>', saldo: '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7l11-3v3"/><path d="M16 13.500h.01"/>',
   keluar: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', laporan: '<path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/>', tutup: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', setelan: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500h.01"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
@@ -73,7 +74,7 @@ const IK = {
 };
 const menuHal = () => MENU.filter(([k, , o]) => OWNER ? k !== 'kasir' : !o);
 const ik = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IK[n]}</svg>`;
-const MENU = [['beranda', 'Beranda', 1], ['kasir', 'Kasir'], ['riwayat', 'Riwayat'], ['produk', 'Produk & stok', 1], ['utang', 'Pelanggan & utang'], ['saldo', 'Saldo', 1], ['keluar', 'Pengeluaran'], ['tutup', 'Tutup kasir'], ['info', 'Info toko'], ['laporan', 'Laporan', 1], ['setelan', 'Pengaturan']]; // angka 1 = hanya di halaman owner
+const MENU = [['beranda', 'Beranda', 1], ['kasir', 'Kasir'], ['riwayat', 'Riwayat'], ['produk', 'Produk & stok', 1], ['utang', 'Pelanggan'], ['saldo', 'Saldo', 1], ['keluar', 'Pengeluaran'], ['tutup', 'Tutup kasir'], ['info', 'Info toko'], ['laporan', 'Laporan', 1], ['setelan', 'Pengaturan']]; // angka 1 = hanya di halaman owner
 
 // ---------- dialog, formulir ----------
 function buka(judul, isi, { luas, tutup } = {}) {
@@ -129,7 +130,7 @@ function tampil() {
   const h = location.hash.slice(1), menu = menuHal(), m = menu.find(x => x[0] === h);
   if (!m) { location.hash = OWNER ? 'beranda' : 'kasir'; return; }
   const hp = OWNER ? ['beranda', 'laporan', 'produk', 'saldo'] : ['kasir', 'riwayat', 'utang', 'tutup'];
-  const pendek = { produk: 'Produk', utang: 'Utang', tutup: 'Tutup' };
+  const pendek = { produk: 'Produk', tutup: 'Tutup' };
   app.innerHTML = `<div class="rangka"><nav class="sisi" aria-label="Menu utama"><div class="merek"><img src="/assets/logo-nd.svg" alt="ND PULSA"><span>${OWNER ? 'Halaman owner' : 'Halaman kasir'}</span></div>
   ${menu.map(([k, t]) => `<a href="#${k}" ${k === h ? 'aria-current="page"' : ''}>${ik(k)}${esc(t)}</a>`).join('')}
   <div class="siapa"><i aria-hidden="true">${esc(S.user.nama.trim().slice(0, 2).toUpperCase())}</i><div><b>${esc(S.user.nama)}</b><span>${S.user.pemilik ? 'Owner' : 'Kasir'}</span></div></div>${OWNER ? `<button class="klr" data-aksi="bukaKasir">${ik('kasir')}Buka kasir</button>` : ''}<button class="klr" data-aksi="logout">${ik('logout')}Keluar</button></nav>
@@ -157,8 +158,8 @@ HAL.kasir = el => {
 };
 const nomorQ = () => { const s = rapiNomor(S.q); return /^\d{4,}$/.test(s) ? s : ''; };
 function kartu(p, no) {
-  const c = p.tipe === 'fisik' && S.cart.find(x => x.id === p.id), habis = p.tipe === 'fisik' && p.stok < 1, bebas = p.tipe === 'jasa' || p.tipe === 'tarik', n = esc(p.nama), t = habis ? 'Stok habis' : bebas ? 'Isi nominal' : 'Tambah';
-  return `<article class="pr ${c ? 'ada' : ''} ${habis ? 'habis' : ''}">${logo(p, no)}<h3>${n}</h3><p><b>${bebas ? `<small>${p.tarif.length ? 'Admin mulai' : 'Admin'}</small> ` : ''}${rp(p.harga)}</b>${p.tipe === 'fisik' && !habis ? `<small class="${p.stok <= p.stok_min ? 'min' : ''}">Stok ${p.stok}</small>` : ''}</p>
+  const c = p.tipe === 'fisik' && S.cart.find(x => x.id === p.id), habis = p.tipe === 'fisik' && p.stok < 1, bebas = p.tipe === 'jasa' || p.tipe === 'tarik', n = esc(p.nama), t = habis ? 'Stok habis' : p.kategori === 'tembak' ? 'Isi form' : bebas ? 'Isi nominal' : 'Tambah';
+  return `<article class="pr ${c ? 'ada' : ''} ${habis ? 'habis' : ''}">${logo(p, no)}<h3>${n}</h3><p><b>${p.kategori === 'tembak' ? '<small>Diisi manual</small>' : `${bebas ? `<small>${p.tarif.length ? 'Admin mulai' : 'Admin'}</small> ` : ''}${rp(p.harga)}`}</b>${p.tipe === 'fisik' && !habis ? `<small class="${p.stok <= p.stok_min ? 'min' : ''}">Stok ${p.stok}</small>` : ''}</p>
   ${c ? `<div class="hitung"><button data-aksi="kurang" data-id="${p.id}" aria-label="Kurangi ${n}">−</button><b>${c.qty}</b><button class="tambah" data-aksi="tambah" data-id="${p.id}" aria-label="Tambah ${n}">+</button></div>` : `<button class="tmb tambah" data-aksi="tambah" data-id="${p.id}" aria-label="${t}: ${n}" ${habis ? 'disabled' : ''}>${t}</button>`}</article>`;
 }
 function rak() {
@@ -190,7 +191,7 @@ function nota() {
   if (!S.cart.length) notaBuka = false;
   el.classList.toggle('buka', notaBuka);
   el.innerHTML = `<header><h2>Keranjang</h2><div class="baris">${S.cart.length ? '<button class="btn mini" data-aksi="kosongkan">Kosongkan</button>' : ''}<button class="btn mini tutup-nota" data-aksi="tutupNota">Tambah lagi</button></div></header>
-  <div class="daftar">${S.cart.map((c, i) => { const p = prod(c), n = esc(p.nama); return `<div class="brg">${logo(p, c.tujuan)}<div class="ket"><b>${n}</b>${rincian(c) ? `<div class="tuj">${esc(rincian(c))}</div>` : ''}${c.nominal ? `<div class="kecil redup">Nominal ${rp(c.nominal)}, admin ${rp(c.admin)}</div>` : ''}</div>
+  <div class="daftar">${S.cart.map((c, i) => { const p = prod(c), n = esc(p.nama); return `<div class="brg">${logo(p, c.tujuan)}<div class="ket"><b>${n}</b>${rincian(c) ? `<div class="tuj">${esc(rincian(c))}</div>` : ''}${c.nominal ? `<div class="kecil redup">${c.paket ? 'Modal' : 'Nominal'} ${rp(c.nominal)}, admin ${rp(c.admin)}</div>` : ''}</div>
     <div class="alat">${p.tipe === 'fisik' ? `<button data-aksi="qty" data-i="${i}" data-n="-1" aria-label="Kurangi ${n}">−</button><b>${c.qty}</b><button data-aksi="qty" data-i="${i}" data-n="1" aria-label="Tambah ${n}">+</button>` : `<button data-aksi="ubah" data-i="${i}">Ubah</button>`}<button data-aksi="buang" data-i="${i}" aria-label="Hapus ${n}">Hapus</button></div><b class="hrg">${rp(hargaItem(c))}</b></div>`; }).join('') || `<div class="kosong">${ik('kasir')}<p>Ketik nomor HP pelanggan, lalu pilih produknya.</p></div>`}</div>
   <footer><div class="jml"><span>Total<small>${S.cart.reduce((n, c) => n + (c.qty || 1), 0)} item</small></span><b>${rp(t)}</b></div>
   <div class="cara" role="group" aria-label="Metode bayar">${tombolMetode(S.metode, 'data-aksi="metode"')}</div><button class="btn bayar besar lebar" data-aksi="bayar" ${S.cart.length ? '' : 'disabled'}>Bayar</button></footer>`;
@@ -227,8 +228,31 @@ function isianNomor(p) {
   if (ada(/transfer|kirim uang/i)) { const b = BANK.filter(x => new RegExp(`\\b${x}\\b`, 'i').test(n)); return { label: 'Nomor rekening', bank: b.length ? b : BANK, pilih: b.length > 0, nama: 'Atas nama', wajibNama: 1, hp: 1, rek: 1 }; }
   return { label: 'Nomor tujuan', nama: 'Atas nama (opsional)', hp: 1 };
 }
-const rincian = i => [i.bank, i.tujuan && pisah(i.tujuan), i.penerima && `a.n. ${i.penerima}`].filter(Boolean).join(' · ');
+const rincian = i => [i.paket, i.bank, i.tujuan && pisah(i.tujuan), i.penerima && `a.n. ${i.penerima}`].filter(Boolean).join(' · ');
+// tembak paket: semua diisi manual. Total mengikuti modal + admin; bila total yang diketik, adminnya yang menyesuaikan
+function tanyaTembak(p, c, simpan) {
+  const f = formulir(p.nama, `${isian('Nomor HP', 'tujuan', { nilai: c.tujuan || '', attr: 'required maxlength="20" inputmode="tel" class="duit"' })}${isian('Jenis paket', 'paket', { nilai: c.paket || '', attr: 'required maxlength="60" placeholder="Contoh: XL 10 GB 30 hari"' })}
+    <div class="dua">${isian('Modal', 'nominal', { uang: 1, nilai: c.nominal || '', attr: 'required' })}${isian('Admin', 'admin', { uang: 1, nilai: c.admin ?? (p.harga || '') })}</div>${isian('Total bayar', 'total', { uang: 1, nilai: c.nominal ? c.nominal + c.admin : '', attr: 'class="duit" required' })}<p class="info" id="ket" hidden></p>`,
+    d => {
+      const r = { id: p.id, tujuan: rapiNomor(d.tujuan), paket: d.paket.trim(), nominal: d.nominal, admin: d.total - d.nominal };
+      if (!/^0\d{9,13}$/.test(r.tujuan)) throw new Error('Nomor HP tidak valid. Contoh: 081234567890');
+      if (!r.paket) throw new Error('Isi jenis paketnya.'); if (!r.nominal) throw new Error('Isi modalnya.');
+      if (r.admin < 0) throw new Error('Total bayar lebih kecil dari modal.');
+      simpan(r); simpanCart();
+    }, { tombol: 'Masukkan keranjang' });
+  $('.dk h2', dlg).insertAdjacentHTML('beforebegin', '<div class="dl"></div>');
+  const akun = S.akun.find(a => a.id === p.akun_id)?.nama || 'Saldo', cek = e => {
+    const m = angka(f.nominal.value), n = e?.target.name;
+    if (n === 'total') f.admin.value = ribu(Math.max(0, angka(f.total.value) - m)); else if (n === 'nominal' || n === 'admin') f.total.value = m ? ribu(m + angka(f.admin.value)) : '';
+    const t = angka(f.total.value), k = $('#ket', f); k.hidden = !m || !t; k.textContent = t < m ? 'Total bayar lebih kecil dari modal.' : `Pelanggan membayar ${rp(t)}. ${akun} berkurang ${rp(m)}.`;
+    $('.dl', dlg).innerHTML = logo(p, f.tujuan.value);
+  };
+  f.addEventListener('input', cek); cek(); (c.tujuan ? f.paket : f.tujuan).focus();
+}
+// modal tembak paket tidak boleh tampil di struk pelanggan
+const bukaNominal = i => i.nominal && i.kategori !== 'tembak';
 function tanyaItem(p, c, simpan) {
+  if (p.kategori === 'tembak') return tanyaTembak(p, c, simpan);
   const I = isianNomor(p), label = I.label;
   const angkaSaja = (['pulsa', 'data', 'ewallet', 'pln'].includes(p.kategori) || I.rek) && p.tipe !== 'tarik', min = I.rek ? 6 : butuhPanjang(p), bebas = p.tipe === 'jasa' || p.tipe === 'tarik', akun = S.akun.find(a => a.id === p.akun_id)?.nama || 'rekening';
   const f = formulir(p.nama, `${bebas ? isian('Nominal', 'nominal', { uang: 1, nilai: c.nominal || '', attr: 'class="duit" required' }) + isian('Biaya admin', 'admin', { uang: 1, nilai: c.admin ?? p.harga }) : ''}
@@ -358,8 +382,8 @@ function strukEsc(t, s) {
   tulis(t.no); tulis(waktu(t.waktu, 1)); r('Kasir', t.kasir); if (t.pelanggan) r('Pelanggan', t.pelanggan); if (t.status === 'batal') { tengah(1); tebal(1); tulis('DIBATALKAN'); tebal(0); tengah(0); } garis();
   for (const i of t.item) {
     tebal(1); tulis(i.nama); tebal(0);
-    if (i.nominal) { if (i.bank || i.tujuan) tulis([i.bank, i.tujuan].filter(Boolean).join(' ')); if (i.penerima) tulis('a.n. ' + i.penerima); r('Nominal', ribu(i.nominal)); r('Admin', ribu(i.tipe === 'jasa' ? i.harga - i.nominal : i.harga)); }
-    if (i.tipe !== 'tarik') r(i.nominal ? 'Jumlah' : i.tujuan || `${i.qty} x ${ribu(i.harga)}`, ribu(i.harga * i.qty));
+    if (bukaNominal(i)) { if (i.bank || i.tujuan) tulis([i.bank, i.tujuan].filter(Boolean).join(' ')); if (i.penerima) tulis('a.n. ' + i.penerima); r('Nominal', ribu(i.nominal)); r('Admin', ribu(i.tipe === 'jasa' ? i.harga - i.nominal : i.harga)); }
+    if (i.tipe !== 'tarik') r(bukaNominal(i) ? 'Jumlah' : i.tujuan || `${i.qty} x ${ribu(i.harga)}`, ribu(i.harga * i.qty));
     if (i.sn) { const pln = i.kategori === 'pln'; tulis(pln ? 'Token:' : 'SN:'); tebal(1); tulis(pln ? i.sn.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') || i.sn : i.sn); tebal(0); }
   }
   garis(); if (t.diskon) r('Diskon', '-' + ribu(t.diskon)); tebal(1); r('TOTAL', rp(t.total)); tebal(0);
@@ -395,7 +419,7 @@ const kotakPrinter = () => `<section class="kotak"><h2>Printer di perangkat ini<
 async function cetakSistem(id) {
   await simpanSn(); const t = await api('GET', '/trx/' + id), s = S.toko, c = $('#cetak'), r = (a, b) => `<div class="r"><span>${esc(a)}</span><span>${esc(b)}</span></div>`;
   c.innerHTML = `<div class="t"><div class="nm">${esc(s.nama)}</div>${s.alamat ? `<div>${esc(s.alamat)}</div>` : ''}${s.hp ? `<div>${esc(s.hp)}</div>` : ''}</div><hr><div>${t.no}</div><div>${waktu(t.waktu, 1)}</div>${r('Kasir', t.kasir)}${t.pelanggan ? r('Pelanggan', t.pelanggan) : ''}${t.status === 'batal' ? '<div class="t"><b>DIBATALKAN</b></div>' : ''}<hr>
-  ${t.item.map(i => `<div><b>${esc(i.nama)}</b></div>${i.nominal ? (i.bank || i.tujuan ? `<div>${esc([i.bank, i.tujuan].filter(Boolean).join(' '))}</div>` : '') + (i.penerima ? `<div>a.n. ${esc(i.penerima)}</div>` : '') + r('Nominal', ribu(i.nominal)) + r('Admin', ribu(i.tipe === 'jasa' ? i.harga - i.nominal : i.harga)) : ''}${i.tipe === 'tarik' ? '' : r(i.nominal ? 'Jumlah' : i.tujuan || `${i.qty} x ${ribu(i.harga)}`, ribu(i.harga * i.qty))}${i.sn ? `<div>${i.kategori === 'pln' ? 'Token' : 'SN'}:</div><div class="sn">${esc(i.kategori === 'pln' ? i.sn.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') || i.sn : i.sn)}</div>` : ''}`).join('')}<hr>
+  ${t.item.map(i => `<div><b>${esc(i.nama)}</b></div>${bukaNominal(i) ? (i.bank || i.tujuan ? `<div>${esc([i.bank, i.tujuan].filter(Boolean).join(' '))}</div>` : '') + (i.penerima ? `<div>a.n. ${esc(i.penerima)}</div>` : '') + r('Nominal', ribu(i.nominal)) + r('Admin', ribu(i.tipe === 'jasa' ? i.harga - i.nominal : i.harga)) : ''}${i.tipe === 'tarik' ? '' : r(bukaNominal(i) ? 'Jumlah' : i.tujuan || `${i.qty} x ${ribu(i.harga)}`, ribu(i.harga * i.qty))}${i.sn ? `<div>${i.kategori === 'pln' ? 'Token' : 'SN'}:</div><div class="sn">${esc(i.kategori === 'pln' ? i.sn.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') || i.sn : i.sn)}</div>` : ''}`).join('')}<hr>
   ${t.diskon ? r('Diskon', '-' + ribu(t.diskon)) : ''}<div class="r"><b>TOTAL</b><b>${rp(t.total)}</b></div>${r(t.metode === 'utang' ? 'Uang muka' : METODE[t.metode], ribu(t.bayar))}${t.metode === 'tunai' ? r('Kembali', ribu(t.kembali)) : ''}${t.utang ? r('Sisa utang', ribu(t.utang)) : ''}<hr><div class="t">${esc(s.kaki)}</div>`;
   const lebar = +s.kertas === 80 ? 80 : 58; c.style.width = lebar - 6 + 'mm'; c.className = 'ukur'; await document.fonts?.ready;
   const tinggi = Math.ceil(c.offsetHeight / 96 * 25.4) + 6; c.className = '';
@@ -407,7 +431,7 @@ async function kirimWa(id) {
   try {
     await simpanSn(); const t = await api('GET', '/trx/' + id), s = S.toko;
     const isi = [`*${s.nama}*`, `${t.no} | ${waktu(t.waktu, 1)}`, '', ...t.item.flatMap(i => [`${i.nama}${i.qty > 1 ? ' x' + i.qty : ''}: ${rp(i.harga * i.qty)}`, rincian(i) && `Tujuan: ${rincian(i)}`, i.sn && `${i.kategori === 'pln' ? 'Token' : 'SN'}: *${i.sn}*`].filter(Boolean)), '', t.diskon ? `Diskon: ${rp(t.diskon)}` : '', `*Total: ${rp(t.total)}*`, t.utang ? `Sisa utang: ${rp(t.utang)}` : `Dibayar: ${METODE[t.metode]}`, '', s.kaki].filter((x, i, a) => x || a[i - 1]).join('\n');
-    const hp = t.pelanggan_hp || t.item.find(i => i.hp)?.hp || t.item.find(i => ['pulsa', 'data', 'ewallet'].includes(i.kategori) && /^08\d{8,}$/.test(i.tujuan))?.tujuan || '';
+    const hp = t.pelanggan_hp || t.item.find(i => i.hp)?.hp || t.item.find(i => ['pulsa', 'data', 'tembak', 'ewallet'].includes(i.kategori) && /^08\d{8,}$/.test(i.tujuan))?.tujuan || '';
     bukaWa(hp, isi, jendela);
   } catch (e) { jendela?.close(); throw e; }
 }
@@ -438,7 +462,7 @@ async function rinciTrx(id) {
   const t = await api('GET', '/trx/' + id), r = (a, b) => `<div><span class="redup">${a}</span><span>${b}</span></div>`;
   buka(t.no, `${t.status === 'batal' ? `<p class="salah">Dibatalkan ${waktu(t.batal_waktu)}: ${esc(t.batal_alasan)}</p>` : ''}
   <div class="rinci">${r('Waktu', waktu(t.waktu, 1))}${r('Kasir', esc(t.kasir))}${t.pelanggan ? r('Pelanggan', esc(t.pelanggan)) : ''}${t.catatan ? r('Catatan', esc(t.catatan)) : ''}</div>
-  <div>${t.item.map(i => `<div class="brg"><div><b>${esc(i.nama)}</b>${i.qty > 1 ? ` x${i.qty}` : ''}${rincian(i) ? `<div class="tuj">${esc(rincian(i))}</div>` : ''}${i.hp ? `<div class="kecil redup">HP pelanggan ${esc(pisah(i.hp))}</div>` : ''}${i.nominal ? `<div class="kecil redup">Nominal ${rp(i.nominal)}</div>` : ''}</div><b>${rp(i.harga * i.qty)}</b></div>`).join('')}</div>
+  <div>${t.item.map(i => `<div class="brg"><div><b>${esc(i.nama)}</b>${i.qty > 1 ? ` x${i.qty}` : ''}${rincian(i) ? `<div class="tuj">${esc(rincian(i))}</div>` : ''}${i.hp ? `<div class="kecil redup">HP pelanggan ${esc(pisah(i.hp))}</div>` : ''}${i.nominal ? `<div class="kecil redup">${i.kategori === 'tembak' ? `Modal ${rp(i.nominal)}, admin ${rp(i.harga - i.nominal)}` : `Nominal ${rp(i.nominal)}`}</div>` : ''}</div><b>${rp(i.harga * i.qty)}</b></div>`).join('')}</div>
   <div class="rinci">${t.diskon ? r('Diskon', '−' + rp(t.diskon)) : ''}${r('Total', `<b>${rp(t.total)}</b>`)}${r(t.metode === 'utang' ? 'Uang muka' : METODE[t.metode] + (t.metode === 'tunai' ? '' : ' ke ' + esc(t.akun)), rp(t.bayar))}${t.kembali ? r('Kembalian', rp(t.kembali)) : ''}${t.utang ? r('Utang', rp(t.utang)) : ''}${bos() ? r('Laba', `<b class="${t.laba < 0 ? 'min' : 'plus'}">${rp(t.laba)}</b>`) : ''}</div>
   ${t.status === 'selesai' ? kolomSn(t.item.filter(i => i.tipe === 'digital' || i.tipe === 'jasa')) : ''}
   <div class="dua"><button class="btn" data-aksi="cetak" data-id="${t.id}">Cetak struk</button><button class="btn" data-aksi="wa" data-id="${t.id}">Kirim WhatsApp</button></div>${bos() && t.status === 'selesai' ? `<button class="btn bahaya" data-aksi="batal" data-id="${t.id}" data-no="${t.no}">Batalkan transaksi</button>` : ''}`);
@@ -457,7 +481,7 @@ HAL.produk = async el => {
   $('#cp').oninput = e => { PR.q = e.target.value; g(); }; $('#kp').onchange = e => { PR.kat = e.target.value; g(); }; g();
 };
 function formProduk(p) {
-  const baru = !p; p ||= { kategori: KAT[PR.kat] ? PR.kat : 'pulsa', tipe: ['aksesoris', 'perdana', 'lainnya'].includes(PR.kat) ? 'fisik' : ['tagihan', 'jasa', 'ewallet'].includes(PR.kat) ? 'jasa' : 'digital', akun_id: S.akun.find(a => a.jenis === 'server')?.id };
+  const baru = !p; p ||= { kategori: KAT[PR.kat] ? PR.kat : 'pulsa', tipe: ['aksesoris', 'perdana', 'lainnya'].includes(PR.kat) ? 'fisik' : ['tagihan', 'jasa', 'ewallet', 'tembak'].includes(PR.kat) ? 'jasa' : 'digital', akun_id: S.akun.find(a => a.jenis === 'server')?.id };
   const f = formulir(baru ? 'Tambah produk' : 'Ubah produk', `${isian('Nama produk', 'nama', { nilai: p.nama, attr: 'required maxlength="80"' })}
   <div class="dua">${isian('Kategori', 'kategori', { pilihan: Object.entries(KAT), nilai: p.kategori })}${isian('Operator / merek', 'operator', { nilai: p.operator, attr: 'list="ops"', ket: 'Logo mengikuti isian ini.' })}</div><datalist id="ops">${[...new Set([...Object.keys(WARNA), ...S.produk.map(x => x.operator)])].filter(Boolean).map(o => `<option>${esc(o)}`).join('')}</datalist>
   ${isian('Tipe', 'tipe', { pilihan: Object.entries(TIPE), nilai: p.tipe })}<div class="dua">${isian('Modal', 'modal', { uang: 1, nilai: p.modal ?? '' })}${isian('Harga jual', 'harga', { uang: 1, nilai: p.harga ?? '' })}</div><p class="kecil redup" id="kp2" hidden>Untuk tipe ini, isi Modal dengan biaya yang dipotong bank/server dan Harga jual dengan biaya admin dari pelanggan.</p>
@@ -482,7 +506,7 @@ const pisah4 = n => esc(/^\d+$/.test(n) ? n.replace(/(\d{4})(?=\d)/g, '$1 ') : n
 const logoPlg = (p, jenis) => logo(jenis ? { operator: jenis === 'pln' ? 'pln' : jenis === 'bank' || jenis === 'ewallet' ? p.catatan : '', nama: jenis === 'pdam' ? 'pdam' : '', kategori: jenis } : { operator: operator(p.hp), nama: '', kategori: 'pulsa' });
 HAL.utang = async el => {
   S.pelanggan = await api('GET', '/pelanggan'); const total = S.pelanggan.reduce((n, p) => n + Math.max(0, p.utang), 0);
-  el.innerHTML = hal('Pelanggan & utang', '<input type="search" id="cu" placeholder="Cari nama, nomor, atau catatan" aria-label="Cari pelanggan"><button class="btn utama" data-aksi="plgBaru">Tambah pelanggan</button>' + (OWNER ? '<a class="btn" href="/api/pelanggan.xlsx?h=owner" download>Unduh Excel</a>' : ''), `<div class="angka"><div><span>Total utang pelanggan</span><b>${rp(total)}</b><small>${S.pelanggan.filter(p => p.utang > 0).length} orang belum lunas</small></div></div><div class="kat katp" id="kp" role="group" aria-label="Kategori pelanggan"></div><div class="kotak" id="lu"></div>`);
+  el.innerHTML = hal('Pelanggan', '<input type="search" id="cu" placeholder="Cari nama, nomor, atau catatan" aria-label="Cari pelanggan"><button class="btn utama" data-aksi="plgBaru">Tambah pelanggan</button>' + (OWNER ? '<a class="btn" href="/api/pelanggan.xlsx?h=owner" download>Unduh Excel</a>' : ''), `<div class="angka"><div><span>Total utang pelanggan</span><b>${rp(total)}</b><small>${S.pelanggan.filter(p => p.utang > 0).length} orang belum lunas</small></div></div><div class="kat katp" id="kp" role="group" aria-label="Kategori pelanggan"></div><div class="kotak" id="lu"></div>`);
   const masuk = { semua: () => true, utang: p => p.utang > 0, hp: p => p.hp }; for (const k in JENISP) masuk[k] = p => p.jenis === k;
   const g = S.gPlg = () => {
     const isi = [['semua', 'Semua', 'semua'], ['utang', 'Berutang', 'utang'], ['hp', 'Nomor HP', 'pulsa'], ...Object.entries(JENISP).map(([k, [n, i]]) => [k, n, i])].map(x => [...x, S.pelanggan.filter(masuk[x[0]]).length]).filter(x => x[3]);
@@ -563,7 +587,7 @@ HAL.laporan = async el => {
 const daftarRek = () => `<div class="rek">${S.toko.rekening.split('\n').map(b => b.split('|').map(x => x.trim())).filter(b => b[1]).map(([bank, no, an]) => `<button type="button" data-aksi="salin" data-t="${esc(no)}" aria-label="Salin nomor ${esc(bank)} ${esc(no)}${an ? ' atas nama ' + esc(an) : ''}">${logo({ operator: bank, nama: bank, kategori: 'bank' })}<b>${esc(bank)}</b><span class="no">${esc(no.replace(/(\d{4})(?=\d)/g, '$1 '))}</span>${an ? `<small>${esc(an)}</small>` : ''}<i>Salin</i></button>`).join('')}</div>`;
 HAL.info = async el => {
   S.toko = (await api('GET', '/awal')).toko;
-  const t = S.toko, r = (a, b) => `<div><span>${esc(a)}</span><b>${b}</b></div>`, jasa = S.produk.filter(p => p.tipe !== 'fisik' && p.tipe !== 'digital'), telp = S.produk.filter(p => /nelp|telp/i.test(p.nama)), datar = jasa.filter(p => !p.tarif.length), grup = new Map();
+  const t = S.toko, r = (a, b) => `<div><span>${esc(a)}</span><b>${b}</b></div>`, jasa = S.produk.filter(p => p.kategori !== 'tembak' && p.tipe !== 'fisik' && p.tipe !== 'digital'), telp = S.produk.filter(p => /nelp|telp/i.test(p.nama)), datar = jasa.filter(p => !p.tarif.length), grup = new Map();
   for (const p of jasa) if (p.tarif.length) { const k = JSON.stringify(p.tarif); const n = p.kategori === 'tagihan' ? KAT.tagihan : p.nama; grup.set(k, [...new Set([...(grup.get(k) || []), n])]); }
   const kotak = (j, isi, kosong) => `<section class="kotak"><h2>${j}</h2>${isi || `<p class="redup">${kosong}</p>`}</section>`;
   el.innerHTML = hal('Info toko', bos() ? '<a class="btn" href="#setelan">Ubah di Pengaturan</a>' : '', `<div class="kisi k2" style="align-items:start">
