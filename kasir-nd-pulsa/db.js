@@ -78,6 +78,8 @@ try { db.exec("ALTER TABLE produk ADD COLUMN tarif TEXT NOT NULL DEFAULT '[]'");
 for (const [t, k] of [['pengguna', 'hp'], ['pengguna', 'dihapus'], ['item', 'bank'], ['item', 'penerima'], ['item', 'hp'], ['pelanggan', 'jenis'], ['pelanggan', 'nomor']]) {
   try { db.exec(`ALTER TABLE ${t} ADD COLUMN ${k} TEXT NOT NULL DEFAULT ''`); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
 }
+// admin tarik tunai yang langsung dipotong dari uang pelanggan (0 = dibayar terpisah)
+try { db.exec('ALTER TABLE item ADD COLUMN potong INTEGER NOT NULL DEFAULT 0'); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
 
 const siap = new Map();
 const st = sql => { let s = siap.get(sql); if (!s) siap.set(sql, s = db.prepare(sql)); return s; };

@@ -175,3 +175,17 @@ test('tembak paket: modal dan admin diisi manual', async () => {
   const s = await saldo(); assert.deepEqual([s.server - awal.server, s.kas - awal.kas], [-40000, 45000]);
   for (const salah of [{ paket: '' }, { tujuan: '12' }, { nominal: 0 }]) assert.equal((await jual(k, { item: [{ ...x, ...salah }] })).kode, 400);
 });
+test('tarik tunai dengan admin langsung dipotong', async () => {
+  const id = P('Tarik Tunai'), p = produk.find(x => x.id === id), x = { id, nominal: 550000, admin: 7000, potong: true }, rek = async () => (await a('GET', '/akun')).d.find(q => q.id === p.akun_id).saldo;
+  let s0 = await saldo(), r0 = await rek(); const t = (await jual(k, { bayar: 0, item: [x] })).d;
+  assert.deepEqual([t.total, t.potong, t.kembali, t.utang], [7000, 7000, 0, 0]); assert.equal((await a('GET', '/trx/' + t.id)).d.laba, 7000 - (p.modal || 0));
+  let s = await saldo(); assert.equal(s.kas - s0.kas, -543000, 'laci keluar 550.000 dikurangi admin'); assert.equal(await rek() - r0, 550000 - (p.modal || 0));
+  await a('POST', `/trx/${t.id}/batal`, { alasan: 'tes' }); s = await saldo(); assert.equal(s.kas, s0.kas); assert.equal(await rek(), r0);
+  // digabung dengan belanja lain: hanya belanjanya yang ditagih
+  const lain = { id: P('Telkomsel 5.000'), tujuan: '081234567890' }, h = produk.find(q => q.id === lain.id).harga; s0 = await saldo();
+  const g = (await jual(k, { bayar: h + 1000, item: [x, lain] })).d; assert.deepEqual([g.total, g.kembali], [h + 7000, 1000]); assert.equal((await saldo()).kas - s0.kas, h - 543000);
+  assert.equal((await jual(k, { bayar: h - 1, item: [x, lain] })).kode, 400); s0 = await saldo();
+  const ew = akun.find(q => q.jenis === 'ewallet'); await jual(k, { metode: 'qris', akun_id: ew.id, item: [x, lain] }); s = await saldo(); assert.deepEqual([s.kas - s0.kas, s.ewallet - s0.ewallet], [-543000, h]);
+  const u = (await jual(k, { metode: 'utang', bayar: 0, item: [x, lain], pelanggan: { nama: 'Penarik' } })).d; assert.equal(u.utang, h);
+  assert.equal((await jual(k, { bayar: 0, item: [{ ...x, admin: 550000 }] })).kode, 400); assert.equal((await jual(k, { bayar: 0, item: [{ ...x, potong: false }] })).kode, 400, 'tanpa potong, admin tetap ditagih');
+});
