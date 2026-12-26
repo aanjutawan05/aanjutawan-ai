@@ -90,9 +90,13 @@ test('tutup kasir dan laporan cocok dengan buku saldo', async () => {
   assert.equal((await a('POST', '/tutup', { fisik: kini.sistem - 1000, sistem: kini.sistem })).kode, 200);
   assert.equal((await saldo()).kas, kini.sistem - 1000);
   const t = (await a('GET', '/tutup')).d; assert.equal(t.kini.kas.length, 0); assert.equal(t.riwayat[0].selisih, -1000);
+  const bk = `/tutup/${t.riwayat[0].id}/buku`, buku = (await a('GET', bk)).d; assert.equal((await k('GET', bk)).kode, 403, 'modal rahasia dari kasir'); assert.equal((await a('GET', bk + '?usaha=dagang')).kode, 404);
+  assert.equal(buku.rinci.reduce((n, x) => n + x.total - x.diskon, 0), buku.total); assert.equal(buku.rinci.reduce((n, x) => n + x.untung - x.diskon, 0), buku.laba); assert.ok(buku.rinci.every(x => x.waktu && x.no) && buku.rinci.some(x => x.tujuan));
+  assert.equal(buku.modal + buku.admin + buku.barang - buku.diskon, buku.total); assert.equal(buku.total, kini.metode.reduce((n, x) => n + x.total, 0));
   const { tgl } = (await a('GET', '/beranda')).d, l = (await a('GET', `/laporan?dari=${tgl}&sampai=${tgl}`)).d;
   assert.equal(l.ringkas.laba, 5000 + 5000 + 34000 + 2400);
   assert.equal(l.ringkas.bersih, l.ringkas.laba - 21000);
+  assert.deepEqual([buku.laba, buku.pengeluaran, buku.selisih, buku.bersih], [l.ringkas.laba, 20000, -1000, l.ringkas.bersih]);
   assert.equal(l.kategori.reduce((x, y) => x + y.laba, 0) - l.ringkas.diskon, l.ringkas.laba);
 });
 test('info toko tersimpan dan hanya terlihat setelah masuk', async () => {
