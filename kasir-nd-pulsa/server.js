@@ -401,6 +401,11 @@ api.get('/backup', pemilik, (req, res, next) => {
 });
 api.use((req, res) => res.status(404).json({ pesan: 'Alamat tidak ditemukan.' }));
 
+// Hosting menyajikan app.js dan app.css sendiri dengan cache 7 hari. Sidik isi file ditempel di alamatnya,
+// supaya browser langsung mengambil versi baru setiap kali aplikasi diperbarui.
+const PUBLIK = path.join(ROOT, 'public');
+const HALAMAN = fs.readFileSync(path.join(PUBLIK, 'index.html'), 'utf8').replace(/\/(app\.(?:js|css))"/g, (_, f) => `/${f}?v=${crypto.createHash('sha256').update(fs.readFileSync(path.join(PUBLIK, f))).digest('hex').slice(0, 12)}"`);
+app.get(['/', '/index.html'], (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(HALAMAN));
 app.use('/assets', express.static(path.join(ROOT, 'public/assets'), { maxAge: '30d' }));
 app.use(express.static(path.join(ROOT, 'public'), { setHeaders: r => r.setHeader('Cache-Control', 'no-cache') }));
 app.use((req, res) => res.redirect('/'));
