@@ -113,6 +113,7 @@ td .btn+.btn{margin-left:6px}
 .brg .logo img+img,.bl .logo img+img,.dl .logo img+img{margin-left:-12px;box-shadow:0 0 0 2px #fff}.brg .logo:has(img+img),.bl .logo:has(img+img),.dl .logo:has(img+img){background:none}.brg .logo img:has(+img),.bl .logo img:has(+img),.dl .logo img:has(+img),.brg .logo img+img,.bl .logo img+img,.dl .logo img+img{width:29px;height:29px;border-radius:7px}
 .brg .logo.ikon svg,.bl .logo.ikon svg,.dl .logo.ikon svg{width:25px;height:25px;stroke-width:1.7}
 .bl{display:flex;gap:11px;align-items:center}
+.nomor{border:0;background:var(--mint2);color:var(--hijau);font:inherit;font-weight:700;font-variant-numeric:tabular-nums;border-radius:7px;padding:5px 8px;margin:2px 0}
 .rek{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
 .rek button{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:2px;min-width:0;padding:5px;border:1px solid var(--garis);border-radius:12px;background:#fff;font-size:12.5px;line-height:1.3;overflow-wrap:break-word}
 .rek button:hover{border-color:#9CCDB0}.rek .logo{height:52px;margin-bottom:4px}.rek .logo img{width:38px;height:38px;border-radius:10px}.rek .logo svg{width:28px;height:28px}
