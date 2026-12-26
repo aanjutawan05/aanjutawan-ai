@@ -54,8 +54,9 @@ export function buatPeta(akar, { pilih, dari = null, awal = null }) {
 }
 
 // ---------- kuis sekolah ----------
-export async function mainKuis(kp, selesai) {
+/* lima soal beserta jawaban pemain; makin banyak ilmunya, makin sering benar */
+export async function soalKuis(kp, pintar) {
   const acak = a => a[Math.random() * a.length | 0], kocok = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]), P = PETA.map(p => p[0]); let data = []; try { data = await Promise.all([kp, acak(P), acak(P)].map(async k => [k, await ambil(k)])); } catch { }
   const soal = i => { if (i < 2 && data.length) { const [k, a] = data[Math.random() * data.length | 0], b = acak(a); return { q: `${b[1]} ada di provinsi mana?`, j: prov(k)[1], s: kocok(P.filter(x => x !== k)).slice(0, 3).map(x => prov(x)[1]) }; } const k = acak(P), f = ['rumah', 'makan', 'seni'][i % 3], v = BUDAYA[k][f], s = kocok(P.filter(x => BUDAYA[x][f] !== v)).slice(0, 3).map(x => prov(x)[1]); return { q: { rumah: `Rumah adat ${v} berasal dari…`, makan: `${v} adalah makanan khas…`, seni: `${v} adalah kesenian dari…` }[f], j: prov(k)[1], s }; };
-  let i = 0, benar = 0; const lanjut = () => { if (i === 5) return selesai(benar); const s = soal(i), o = kocok([s.j, ...s.s]); panel({ judul: s.q, sub: `Soal ${i + 1} dari 5`, kunci: true, tombol: o.map(x => ({ t: x, f: () => { const ok = x === s.j; if (ok) { benar++; bunyi.uang(); } else bunyi.gagal(); i++; $('#dialog').querySelectorAll('.pilihan button').forEach(b => { b.disabled = true; const v = b.querySelector('b').textContent; b.classList.add(v === s.j ? 'benar' : v === x ? 'salah' : 'lain'); }); setTimeout(() => { tutup(); lanjut(); }, ok ? 700 : 1500); return true; } })) }); }; lanjut();
+  return [0, 1, 2, 3, 4].map(i => { const q = soal(i), ok = Math.random() < Math.min(.95, .55 + pintar * .02); return { t: q.q, j: (ok ? q.j : q.s[0]) + '!', r: ok ? acak(['Betul!', 'Pintar sekali!', 'Tepat!']) : `Belum tepat. Jawabannya ${q.j}.`, ok }; });
 }

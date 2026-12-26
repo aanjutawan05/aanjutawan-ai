@@ -52,6 +52,9 @@ const LAKON = {
   isibensin: { awal: [['Menyapa pengendara…', 'dadah', '', 1.4], ['Mengisi bensin…', 'pompa', 'selang', 3.2], ['Menerima pembayaran…', 'beri', 'uang', 1.6]], kata: ['Isi penuh, Kak!', 'Dimulai dari nol, ya.'] },
   dongeng: { awal: [['Membuka buku cerita…', 'catat', 'buku', 2], ['Menirukan si kancil…', 'ajarkan', 'buku', 2.6], ['Anak-anak bertepuk tangan…', 'tepuk', '', 1.6]], kata: ['Lagi, Kak, lagi!', 'Kancilnya pintar!', 'Hahaha!'] },
   dapur: { uap: 1, titik: 'kompor', awal: [['Memotong bahan…', 'potong', 'pisau', 1.8], ['Memasak…', 'masak', 'spatula', 3], ['Mencicipi rasanya…', 'cicip', 'spatula', 1.4], ['Menata di piring…', 'bawa', 'piring', 1.6]] },
+  // tanya jawab: diisi dari luar lewat percakapan
+  wawancara: { bicara: 'pemilik', awal: [] },
+  kuis: { bicara: 'guru', awal: [] },
   // hiburan: karakter bergerak dengan seluruh badan, diiringi nada daerahnya
   tampil: { nada: 1, penonton: 1, jauh: 6.5, awal: [['', '=tari', '', 9]], kata: ['Bagus sekali!', 'Lagi! Lagi!', 'Hebat!'] },
   gamelan: { nada: 1, awal: [['Menabuh gamelan…', 'gamelan', '', 7]] },
@@ -75,23 +78,36 @@ export function buatKerja(K) {
     if (q.tembok) { const b = new Pahat(); b.set(0, 0, 0); b.box(0, 0, 0, .33, .13, .16, '#b5502f bata'); b.box(0, .13, 0, .34, .015, .17, '#c9c4ba beton'); const g = b.geo(), w = new T.Group(); w.position.set(pos.x + Math.sin(a) * .85, 0, pos.z + Math.cos(a) * .85); w.rotation.y = a; for (let i = 0; i < 20; i++) { const m = new T.Mesh(g, bahan), r = i / 5 | 0; m.position.set((i % 5 - 2) * .35 + (r % 2 ? .12 : -.05), r * .145, 0); m.visible = i < 4; m.castShadow = true; w.add(m); kini.bata.push(m); } kini.grup.add(w); }
     if (q.lawan) { const x = pos.x + Math.sin(a) * 1.75, z = pos.z + Math.cos(a) * 1.75, p = { x, y: 0, z }; K.A().batas?.(p); if (Math.hypot(p.x - x, p.z - z) < .01 && !K.dalam().some(w => Math.hypot(w.x - x, w.z - z) < .8)) datang(x, z, pilih(q.kata), { lama: 1e6, aksi: 'tunjuk' }); }
     if (q.penonton) for (let i = 0; i < 6; i++) { const s = a + (i - 2.5) * .24, d = 4.4 + i % 2 * .9; datang(pos.x + Math.sin(s) * d, pos.z + Math.cos(s) * d, i === 2 ? 'Tampil juga akhirnya!' : '', { lama: 1e6, aksi: 'tepuk', anak: i === 4 }); }
+    if (q.bicara) { kini.lawan = lawanBicara(q.bicara); kini.tengah = Math.hypot(kini.lawan.x - pos.x, kini.lawan.z - pos.z) / 2; }
     if (q.kail) {
       const b = new Pahat(); b.set(0, 0, 0); b.bola(0, .05, 0, .07, '#ffffff polos'); b.bola(0, .09, 0, .066, '#d8202a polos'); b.tiang(0, .12, 0, .012, .12, '#ffc93c polos'); const l = new T.BufferGeometry(); l.setAttribute('position', new T.BufferAttribute(new Float32Array(27), 3)); l.setIndex([0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8]);
       const f = new T.Mesh(b.geo(), bahan), tali = new T.LineSegments(l, new T.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: .8 })), riak = [0, 1].map(() => { const m = new T.Mesh(new T.RingGeometry(.86, 1, 28), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); m.rotation.x = -Math.PI / 2; return m; }); tali.frustumCulled = false; kini.grup.add(f, tali, ...riak); f.visible = tali.visible = false; Object.assign(kini, { f, tali, riak, fx: pos.x + Math.sin(a) * 4.3, fz: pos.z + Math.cos(a) * 4.3, ujung: new T.Vector3() });
     }
     if (q.balita && t) { const w = datang(t.bx, t.bz, 'Aku berani!', { lama: 1e6, anak: 1, aksi: 'sorak' }); w.o.akar.position.y = .95; w.o.akar.scale.multiplyScalar(.72); }
-    document.body.classList.add('sedang-kerja'); bidik(a);
+    document.body.classList.add('sedang-kerja'); bidik(K.arah());
   }
   /* kamera dari samping depan, tetap di dalam ruangan dan tidak terhalang orang */
   function bidik(a) {
-    const A = K.A(), orang = K.dalam(); let baik = null; for (const jr of [KAMERA, 3.6]) for (const s of [1.25, -1.25, .9, -.9, 1.6, -1.6, 2, -2, .5, -.5, 2.4, -2.4]) { const y = a + s, x = pos.x + Math.sin(y) * jr, z = pos.z + Math.cos(y) * jr, p = { x, y: 0, z }; A.batas?.(p); const luar = Math.hypot(p.x - x, p.z - z); let n = -luar * 3 - Math.abs(Math.abs(s) - 1.25) * .8 + (jr - 3.6) * .5; for (const w of orang) for (const k of [.4, .7, 1]) { const d = Math.hypot(w.x - pos.x - (x - pos.x) * k, w.z - pos.z - (z - pos.z) * k); if (d < .8) n -= 1.6 * (1.1 - d); } if (!baik || n > baik[0]) baik = [n, y, jr]; }
+    const A = K.A(), orang = [...K.dalam(), ...bantuan.map(b => b.w)].filter(w => w !== kini.lawan), m = kini.tengah || 0, cx = pos.x + Math.sin(a) * m, cz = pos.z + Math.cos(a) * m; let baik = null; for (const jr of m ? [5.8, 4.7] : [KAMERA, 3.6]) for (const s of [1.25, -1.25, .9, -.9, 1.6, -1.6, 2, -2, .5, -.5, 2.4, -2.4]) { const y = a + s, x = cx + Math.sin(y) * jr, z = cz + Math.cos(y) * jr, p = { x, y: 0, z }; A.batas?.(p); const luar = Math.hypot(p.x - x, p.z - z); let n = -luar * 3 - Math.abs(Math.abs(s) - 1.25) * .8 + (jr - 3.6) * .5; for (const w of orang) for (const k of [.4, .7, 1]) { const d = Math.hypot(w.x - cx - (x - cx) * k, w.z - cz - (z - cz) * k); if (d < .8) n -= 1.6 * (1.1 - d); } if (!baik || n > baik[0]) baik = [n, y, jr]; }
     const q = kini.q; if (q.jauh || K.kend()) K.aturKamera(a + (q.penonton ? .5 : 1.75), .3, K.kend() ? 9 : q.jauh); else K.aturKamera(baik[1], .36, baik[2]);
   }
-  function tutup() { if (!kini) return; for (const b of bantuan) b.h = 0; kini.grup.removeFromParent(); kini.grup.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); }); const l = kini.lama; lepasAlat(); el.hidden = true; document.body.classList.remove('sedang-kerja'); kini = null; P().pose = K.dudukS() ? K.dudukS().q.pose : K.kend() ? 'naik' : 'jalan'; P().aksi = ''; K.sibuk(0); K.aturKamera(...l); }
-  async function langkah(a) { const k = kini; for (const [t, s, al, dt] of a) { if (kini !== k) return false; sikap(s, al); k.ke = 0; K.sibuk(dt + .3); el.firstElementChild.textContent = t; el.style.setProperty('--t', dt + 's'); el.hidden = !t; await jeda(dt * 1000); } el.hidden = true; return kini === k; }
+  /* guru atau pemilik yang sudah ada di dekat situ, atau orang baru di tempat yang kosong */
+  function lawanBicara(kerja) {
+    const A = K.A(); let w = K.dalam().filter(w => w.kerja === kerja || (kerja === 'pemilik' && /pemilik|penjual|penjaga|petugas|kepala|mandor|mekanik|kader|bidan|ketua|sales|guru/.test(w.kerja))).filter(w => w.o.pose !== 'duduk').map(w => [Math.hypot(w.x - pos.x, w.z - pos.z), w]).filter(q => q[0] < 3.4 && q[0] > .9).sort((a, b) => a[0] - b[0])[0]?.[1];
+    if (!w) { let baik = [9, pos.x + Math.sin(K.arah()) * 1.4, pos.z + Math.cos(K.arah()) * 1.4]; for (const s of [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, 3.1]) { const a = K.arah() + s, x = pos.x + Math.sin(a) * 1.4, z = pos.z + Math.cos(a) * 1.4, p = { x, y: pos.y, z }; A.batas?.(p); const n = Math.hypot(p.x - x, p.z - z) * 5 + (A.kolider.some(k => !k.rr && Math.abs(x - k.x) < k.hw + .3 && Math.abs(z - k.z) < k.hd + .3) ? 4 : 0) + (K.dalam().some(w => Math.hypot(w.x - x, w.z - z) < .8) ? 4 : 0) + Math.abs(s) * .1; if (n < baik[0]) baik = [n, x, z]; } w = datang(baik[1], baik[2], '', { lama: 1e6, aksi: 'angguk' }); w.o.akar.position.y = pos.y; }
+    K.arah(Math.atan2(w.x - pos.x, w.z - pos.z)); const a0 = w.o.akar.rotation.y; w.o.akar.rotation.y = w.a = Math.atan2(pos.x - w.x, pos.z - w.z); kini.pulih = () => { w.o.aksi = ''; w.kata = null; w.o.akar.rotation.y = w.a = a0; }; return w;
+  }
+  const lama = t => 1.3 + t.length * .035;
+  function percakapan(soal, sapa, penutup) {
+    const w = kini.lawan, kata = (t, g) => { w.kata = [t, lama(t) + .3]; w.o.aksi = g; }, L = [['', 'jabat', '', lama(sapa), () => kata(sapa, 'jabat')]];
+    for (const q of soal) L.push(['', '', '', lama(q.t), () => kata(q.t, 'tunjuk')], ['', kini.id === 'kuis' ? 'acung' : 'ajarkan', '', lama(q.j), () => { w.kata = null; w.o.aksi = 'angguk'; K.ucap(q.j, lama(q.j)); }], ['', q.ok ? 'angguk' : 'geleng', '', lama(q.r), () => { K.ucap('', 0); kata(q.r, q.ok ? 'tepuk' : 'geleng'); if (q.ok) bunyi.uang(); else bunyi.gagal(); }]);
+    if (penutup) L.push(['', 'jabat', '', lama(penutup), () => kata(penutup, 'jabat')]); return L;
+  }
+  function tutup() { if (!kini) return; for (const b of bantuan) b.h = 0; kini.pulih?.(); if (kini.lawan) K.ucap('', 0); kini.grup.removeFromParent(); kini.grup.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); }); const l = kini.lama; lepasAlat(); el.hidden = true; document.body.classList.remove('sedang-kerja'); kini = null; P().pose = K.dudukS() ? K.dudukS().q.pose : K.kend() ? 'naik' : 'jalan'; P().aksi = ''; K.sibuk(0); K.aturKamera(...l); }
+  async function langkah(a) { const k = kini; for (const [t, s, al, dt, f] of a) { if (kini !== k) return false; sikap(s, al); f?.(); k.ke = 0; K.sibuk(dt + .3); el.firstElementChild.textContent = t; el.style.setProperty('--t', dt + 's'); el.hidden = !t; await jeda(dt * 1000); } el.hidden = true; return kini === k; }
   /* seluruh pekerjaan berjalan sendiri: gerak, alat, lalu hasilnya. Menggerakkan karakter menghentikannya */
-  async function kerjakan(id, selesai) {
-    if (kini) return; const q = LAKON[id]; if (K.kend() && !(q.kail && K.kend() === 'perahu')) K.turun(); buka(id); const k = kini; if (!await langkah(q.awal)) return;
+  async function kerjakan(id, selesai, tanya) {
+    if (kini) return; const q = LAKON[id]; if (K.kend() && !(q.kail && K.kend() === 'perahu')) K.turun(); buka(id); const k = kini; if (!await langkah(tanya ? percakapan(...tanya) : q.awal)) return;
     if (q.kail) { while (kini === k) { const a = selesai(); if (!a) return tutup(); if (!await langkah(a.dapat ? [[`Dapat ${a.dapat}! ${a.harga}`, 'angkat', 'ikan', 2.4]] : [['Yah, ikannya lepas.', 'geleng', 'joran', 1.6]])) return; if (!a.lagi) return tutup(); if (!await langkah(q.awal)) return; } return; }
     tutup(); P().aksi = 'sorak'; setTimeout(() => { if (P().aksi === 'sorak') P().aksi = ''; }, 1300); selesai();
   }
@@ -122,24 +138,22 @@ export function buatKerja(K) {
     for (const m of k.riak) m.scale.setScalar(m.scale.x + dt * 1.1);
   }
   const riak = (k, o, x = k.fx, z = k.fz) => { const m = k.riak[k.ir = (k.ir || 0) ^ 1]; m.position.set(x, K.air + .03, z); m.scale.setScalar(.15); m.material.opacity = o * .7; };
-  return { kerjakan, singgah, tik, tutup, get aktif() { return !!kini; }, get maju() { return kini?.q.kail ? 2.3 : 0; }, bantuan: () => bantuan.map(b => b.w) };
+  return { kerjakan, singgah, tik, tutup, get aktif() { return !!kini; }, get maju() { return kini?.q.kail ? 2.3 : kini?.tengah || 0; }, bantuan: () => bantuan.map(b => b.w) };
 }
 // ---------- melamar ----------
 const UMUM = [
-  ['Kenapa kamu ingin bekerja di sini?', 'Saya ingin belajar dan membantu warga.', ['Cuma iseng saja.', 'Disuruh teman, sebenarnya malas.']],
-  ['Kalau datang terlambat, apa yang kamu lakukan?', 'Memberi kabar, minta maaf, lalu mengganti waktunya.', ['Diam saja, semoga tidak ketahuan.', 'Pulang lagi saja.']],
-  ['Ada pelanggan yang marah. Apa sikapmu?', 'Mendengarkan dengan tenang, lalu mencari jalan keluar.', ['Ikut marah.', 'Pura-pura tidak dengar.']],
-  ['Kamu menemukan dompet pelanggan. Apa yang kamu lakukan?', 'Menyimpannya dan mengembalikan ke pemiliknya.', ['Mengambil sedikit isinya.', 'Membiarkannya di lantai.']],
-  ['Rekan kerjamu kewalahan. Apa yang kamu lakukan?', 'Membantunya setelah tugas saya beres.', ['Bukan urusan saya.', 'Menertawakannya.']],
+  ['Kenapa kamu ingin bekerja di sini?', 'Saya ingin belajar dan membantu warga.'],
+  ['Kalau datang terlambat, apa yang kamu lakukan?', 'Memberi kabar, minta maaf, lalu mengganti waktunya.'],
+  ['Ada pelanggan yang marah. Apa sikapmu?', 'Mendengarkan dengan tenang, lalu mencari jalan keluar.'],
+  ['Kamu menemukan dompet pelanggan. Apa yang kamu lakukan?', 'Menyimpannya dan mengembalikan ke pemiliknya.'],
+  ['Rekan kerjamu kewalahan. Apa yang kamu lakukan?', 'Membantunya setelah tugas saya beres.'],
 ];
 const KHUSUS = {
-  kasir: ['Belanja Rp13.000 dibayar Rp20.000. Berapa kembaliannya?', 'Rp7.000', ['Rp8.000', 'Rp6.000']], masakan: ['Sebelum memasak, apa yang dilakukan lebih dulu?', 'Mencuci tangan dan bahan.', ['Langsung menggoreng.', 'Mencicipi garam.']], kantor: ['Data warga harus diketik…', 'Teliti dan dijaga kerahasiaannya.', ['Cepat walau salah.', 'Sambil dibagikan ke teman.']], paket: ['Penerima paket tidak ada di rumah. Apa yang kamu lakukan?', 'Menghubunginya, lalu menitipkan bila diizinkan.', ['Melempar paketnya ke halaman.', 'Membawa pulang paketnya.']], keliling: ['Gorengan jualanmu jatuh. Apa yang kamu lakukan?', 'Membuangnya dan tidak menjualnya.', ['Dilap lalu dijual lagi.', 'Dijual lebih murah.']],
-  angkot: ['Kapan sopir harus berhenti?', 'Saat lampu merah dan saat penumpang turun.', ['Kapan saja di tengah jalan.', 'Tidak perlu berhenti.']], ojek: ['Apa yang wajib dipakai penumpang ojek?', 'Helm.', ['Kacamata hitam.', 'Sarung tangan.']], kargo: ['Bagaimana menata barang di kendaraan?', 'Yang berat di bawah dan diikat.', ['Yang berat di atas.', 'Ditumpuk sembarang.']], bangun: ['Apa yang dipakai supaya tembok lurus?', 'Benang dan waterpas.', ['Perkiraan mata.', 'Tali jemuran basah.']], jahit: ['Sebelum memotong kain, apa yang dilakukan?', 'Mengukur dulu.', ['Langsung menggunting.', 'Menyetrika benang.']], montir: ['Apa yang diperiksa kalau motor tidak mau hidup?', 'Bensin, busi, dan aki.', ['Warna catnya.', 'Kaca spionnya.']],
-  posyandu: ['Apa yang dicatat di posyandu?', 'Berat dan tinggi badan balita.', ['Warna bajunya.', 'Nomor sepatunya.']], ajar: ['Muridmu belum paham. Apa yang kamu lakukan?', 'Menjelaskan lagi dengan cara lain.', ['Menyuruhnya keluar.', 'Melanjutkan saja.']], ronda: ['Kamu melihat orang mencurigakan. Apa yang kamu lakukan?', 'Menyapa, lalu memberi tahu warga.', ['Langsung memukul kentongan ke orangnya.', 'Tidur saja.']],
-  setrika: ['Baju sutra disetrika dengan suhu…', 'Rendah.', ['Paling panas.', 'Tidak perlu diatur.']], kemas: ['Barang pecah belah dikemas dengan…', 'Bantalan yang tebal.', ['Kantong plastik tipis.', 'Tanpa kemasan.']], live: ['Penonton bertanya kekurangan barang. Kamu…', 'Menjawab jujur.', ['Mengalihkan pembicaraan.', 'Memarahinya.']], servis: ['Sebelum memperbaiki ponsel, apa yang dilakukan?', 'Mematikannya dan mengamankan data.', ['Mencucinya dengan air.', 'Membantingnya pelan.']], isibensin: ['Apa yang dilarang di SPBU?', 'Merokok.', ['Tersenyum.', 'Mengantre.']], dongeng: ['Supaya anak-anak betah mendengar, kamu…', 'Memakai suara dan gerak yang lucu.', ['Membaca pelan tanpa jeda.', 'Menyuruh mereka diam.']],
+  kasir: ['Belanja Rp13.000 dibayar Rp20.000. Berapa kembaliannya?', 'Rp7.000'], masakan: ['Sebelum memasak, apa yang dilakukan lebih dulu?', 'Mencuci tangan dan bahan.'], kantor: ['Data warga harus diketik…', 'Teliti dan dijaga kerahasiaannya.'], paket: ['Penerima paket tidak ada di rumah. Apa yang kamu lakukan?', 'Menghubunginya, lalu menitipkan bila diizinkan.'], keliling: ['Gorengan jualanmu jatuh. Apa yang kamu lakukan?', 'Membuangnya dan tidak menjualnya.'],
+  angkot: ['Kapan sopir harus berhenti?', 'Saat lampu merah dan saat penumpang turun.'], ojek: ['Apa yang wajib dipakai penumpang ojek?', 'Helm.'], kargo: ['Bagaimana menata barang di kendaraan?', 'Yang berat di bawah dan diikat.'], bangun: ['Apa yang dipakai supaya tembok lurus?', 'Benang dan waterpas.'], jahit: ['Sebelum memotong kain, apa yang dilakukan?', 'Mengukur dulu.'], montir: ['Apa yang diperiksa kalau motor tidak mau hidup?', 'Bensin, busi, dan aki.'],
+  posyandu: ['Apa yang dicatat di posyandu?', 'Berat dan tinggi badan balita.'], ajar: ['Muridmu belum paham. Apa yang kamu lakukan?', 'Menjelaskan lagi dengan cara lain.'], ronda: ['Kamu melihat orang mencurigakan. Apa yang kamu lakukan?', 'Menyapa, lalu memberi tahu warga.'],
+  setrika: ['Baju sutra disetrika dengan suhu…', 'Rendah.'], kemas: ['Barang pecah belah dikemas dengan…', 'Bantalan yang tebal.'], live: ['Penonton bertanya kekurangan barang. Kamu…', 'Menjawab jujur.'], servis: ['Sebelum memperbaiki ponsel, apa yang dilakukan?', 'Mematikannya dan mengamankan data.'], isibensin: ['Apa yang dilarang di SPBU?', 'Merokok.'], dongeng: ['Supaya anak-anak betah mendengar, kamu…', 'Memakai suara dan gerak yang lucu.'],
 };
-/* wawancara tiga pertanyaan; lulus bila paling sedikit dua jawabannya baik */
-export function wawancara({ panel, bunyi }, id, nama, selesai) {
-  const acak = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), soal = [...acak(UMUM).slice(0, 2), KHUSUS[id]]; let i = 0, benar = 0;
-  const lanjut = () => { if (i === soal.length) return selesai(benar >= 2, benar); const [t, b, s] = soal[i]; panel({ judul: `Wawancara: ${nama}`, sub: `Pertanyaan ${i + 1} dari ${soal.length}`, html: `<p>“${t}”</p>`, tutup: () => selesai(null), tombol: acak([b, ...s]).map(x => ({ t: x, f: () => { if (x === b) { benar++; bunyi.uang(); } else bunyi.gagal(); i++; lanjut(); return true; } })) }); }; lanjut();
-}
+const acak = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+/* percakapan yang berjalan sendiri: 't' ucapan lawan bicara, 'j' ucapan pemain, lalu tanggapan */
+export const wawancara = id => [...acak(UMUM).slice(0, 2), KHUSUS[id]].map(([t, j]) => ({ t, j, r: pilih(['Jawaban yang bagus.', 'Baik, saya suka itu.', 'Tepat sekali.']), ok: 1 }));
