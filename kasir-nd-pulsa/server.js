@@ -476,6 +476,18 @@ api.delete('/pengguna/:id', pemilik, h(req => atomik(() => {
   jalan("UPDATE pengguna SET aktif=0,hp='',username=?,sandi=?,dihapus=? WHERE id=?", 'hapus-' + crypto.randomBytes(6).toString('hex'), buatSandi(crypto.randomBytes(24).toString('hex')), new Date().toISOString(), p.id);
   jalan('DELETE FROM sesi WHERE user_id=?', p.id);
 })));
+// data kasir per karyawan, khusus owner. Karyawan yang sudah dihapus tetap muncul bila punya transaksi di rentang ini
+api.get('/karyawan', pemilik, h(req => semua(`SELECT p.id,p.nama,p.username,p.hp,p.peran,p.aktif,p.dihapus<>'' dihapus, COUNT(t.id) jumlah, COALESCE(SUM(t.total),0) omzet, COALESCE(SUM(t.laba),0) laba, MAX(t.waktu) akhir
+  FROM pengguna p LEFT JOIN trx t ON t.user_id=p.id AND t.usaha=? AND t.status='selesai' AND t.tgl BETWEEN ? AND ? GROUP BY p.id HAVING p.dihapus='' OR COUNT(t.id)>0 ORDER BY p.dihapus<>'', p.peran, p.id`, req.us, tglOk(req.query.dari), tglOk(req.query.sampai))));
+api.get('/karyawan/:id', pemilik, h(req => {
+  const p = satu('SELECT id,nama,peran FROM pengguna WHERE id=?', Number(req.params.id) || 0) || tolak('Karyawan tidak ditemukan.', 404), dari = tglOk(req.query.dari), sampai = tglOk(req.query.sampai), a = [p.id, req.us, dari, sampai];
+  const s = satu("SELECT COUNT(*) jumlah, COALESCE(SUM(total),0) omzet, COALESCE(SUM(laba),0) laba FROM trx WHERE user_id=? AND usaha=? AND tgl BETWEEN ? AND ? AND status='selesai'", ...a);
+  return { ...p, ...s,
+    batal: satu("SELECT COUNT(*) n FROM trx WHERE user_id=? AND usaha=? AND tgl BETWEEN ? AND ? AND status='batal'", ...a).n,
+    trx: semua("SELECT t.id,t.no,t.waktu,t.total,t.metode,t.status, (SELECT group_concat(nama || CASE WHEN tujuan<>'' THEN ' · '||tujuan ELSE '' END, ', ') FROM item WHERE trx_id=t.id) isi FROM trx t WHERE t.user_id=? AND t.usaha=? AND t.tgl BETWEEN ? AND ? ORDER BY t.id DESC LIMIT 300", ...a),
+    tutup: semua('SELECT * FROM tutup WHERE user_id=? AND usaha=? ORDER BY id DESC LIMIT 200', p.id, req.us).filter(t => { const x = tanggal(t.waktu); return x >= dari && x <= sampai; }).map(t => ({ ...t, oleh: p.nama, ringkas: JSON.parse(t.ringkas) })),
+    pengeluaran: semua('SELECT k.waktu,k.kategori,k.ket,k.jumlah FROM pengeluaran k JOIN akun a ON a.id=k.akun_id WHERE k.user_id=? AND a.usaha=? AND k.tgl BETWEEN ? AND ? AND k.batal=0 ORDER BY k.id DESC LIMIT 200', ...a) };
+}));
 api.get('/backup', pemilik, (req, res, next) => {
   const f = path.join(DATA_DIR, `unduh-${crypto.randomUUID()}.db`);
   try { db.prepare('VACUUM INTO ?').run(f); } catch (e) { return next(e); }

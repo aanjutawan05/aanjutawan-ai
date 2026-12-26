@@ -36,7 +36,7 @@ test('kasir tidak melihat modal dan laba, tidak bisa membuka menu pemilik', asyn
   assert.equal((await k('POST', '/masuk', { nama: 'Ani Wati', hp: '081234567890', sandi: 'salah12' })).kode, 401);
   assert.equal((await k('POST', '/masuk', { nama: ' ani  WATI ', hp: '0812 3456 7890', sandi: 'rahasia2' })).kode, 200);
   assert.equal((await k('GET', '/produk')).d[0].modal, undefined);
-  for (const u of ['/laporan?dari=2026-01-01&sampai=2026-01-01', '/beranda', '/pengguna', '/backup', '/akun/1/mutasi']) assert.equal((await k('GET', u)).kode, 403, u);
+  for (const u of ['/laporan?dari=2026-01-01&sampai=2026-01-01', '/beranda', '/pengguna', '/karyawan?dari=2026-01-01&sampai=2026-01-01', '/karyawan/1?dari=2026-01-01&sampai=2026-01-01', '/backup', '/akun/1/mutasi']) assert.equal((await k('GET', u)).kode, 403, u);
 });
 test('pulsa: kas bertambah, saldo server berkurang, kirim ulang tidak dobel', async () => {
   const s0 = await saldo(), b = { kunci: 'sama', metode: 'tunai', bayar: 20000, item: [{ id: P('Telkomsel 10.000'), tujuan: '081234567890', harga: 1 }] };
@@ -155,6 +155,10 @@ test('owner menghapus karyawan', async () => {
   assert.equal((await k('DELETE', '/pengguna/' + id)).kode, 403); assert.equal((await a('DELETE', '/pengguna/' + id)).kode, 200);
   assert.equal((await r('GET', '/produk')).kode, 401, 'sesinya langsung berakhir'); assert.equal((await klien()('POST', '/masuk', o)).kode, 401);
   const u = (await a('GET', '/pengguna')).d; assert.ok(!u.some(x => x.id === id)); assert.equal((await a('GET', '/trx/' + t.id)).d.kasir, 'Rudi', 'nama tetap di riwayat');
+  const hr = (await a('GET', '/beranda')).d.tgl, rt = `?dari=${hr}&sampai=${hr}`, ky = (await a('GET', '/karyawan' + rt)).d, lp = (await a('GET', '/laporan' + rt)).d.ringkas, rd = ky.find(x => x.id === id);
+  assert.equal(ky.reduce((n, x) => n + x.omzet, 0), lp.omzet); assert.equal(ky.reduce((n, x) => n + x.laba, 0), lp.laba); assert.equal(rd.dihapus, 1);
+  const dk = (await a('GET', `/karyawan/${id}${rt}`)).d; assert.equal(dk.omzet, rd.omzet); assert.deepEqual(dk.trx.map(x => x.id), [t.id]);
+  assert.ok(!(await a('GET', `/karyawan${rt}&usaha=dagang`)).d.some(x => x.id === id), 'karyawan terhapus tanpa transaksi tidak tampil');
   assert.equal((await a('PUT', '/pengguna/' + id, { ...o, aktif: true })).kode, 404); assert.equal((await a('DELETE', '/pengguna/' + u.find(x => x.username === 'bos').id)).kode, 400);
   assert.equal((await a('POST', '/pengguna', o)).kode, 200, 'nomor HP bisa dipakai lagi');
 });

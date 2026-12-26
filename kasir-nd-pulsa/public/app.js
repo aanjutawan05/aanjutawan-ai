@@ -72,6 +72,7 @@ const IK = {
   minuman: '<path d="M10 2.500h4V6l2 3v11a1.500 1.500 0 0 1-1.500 1.500h-5A1.500 1.500 0 0 1 8 20V9l2-3zM8 12h8M8 16h8"/>', makanan: '<path d="M4 11h16a8 8 0 0 1-16 0zM8 21h8M9 4v3M12 3v4M15 4v3"/>',
   stok: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
   tembak: '<circle cx="12" cy="12" r="7.500"/><circle cx="12" cy="12" r="2.500"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  karyawan: '<circle cx="12" cy="8" r="4"/><path d="M4.500 21c0-4 3.300-6.500 7.500-6.500s7.500 2.500 7.500 6.500"/>',
   beranda: '<path d="M4 20V10l8-6 8 6v10h-5v-6H9v6z"/>', kasir: '<path d="M7 3h8l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M9 11h6v6H9z"/>', riwayat: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   produk: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', utang: '<circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.500 2.500-6 6-6s6 2.500 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.800 3 5.500"/>', saldo: '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7l11-3v3"/><path d="M16 13.500h.01"/>',
   keluar: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', laporan: '<path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/>', tutup: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', setelan: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500h.01"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
@@ -86,7 +87,7 @@ const IK = {
 };
 const menuHal = () => MENU.filter(([k, , o]) => (OWNER ? k !== 'kasir' && o !== 2 : o !== 1) && !(k === 'info' && dagang()));
 const ik = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IK[n]}</svg>`;
-const MENU = [['beranda', 'Beranda', 1], ['kasir', 'Kasir'], ['riwayat', 'Riwayat'], ['produk', 'Produk & stok', 1], ['stok', 'Stok barang', 2], ['utang', 'Pelanggan'], ['saldo', 'Saldo', 1], ['keluar', 'Pengeluaran'], ['tutup', 'Tutup kasir'], ['info', 'Info toko'], ['laporan', 'Laporan', 1], ['setelan', 'Pengaturan']]; // angka 1 = hanya di halaman owner, 2 = hanya di halaman kasir
+const MENU = [['beranda', 'Beranda', 1], ['kasir', 'Kasir'], ['riwayat', 'Riwayat'], ['produk', 'Produk & stok', 1], ['stok', 'Stok barang', 2], ['utang', 'Pelanggan'], ['saldo', 'Saldo', 1], ['keluar', 'Pengeluaran'], ['tutup', 'Tutup kasir'], ['karyawan', 'Karyawan', 1], ['info', 'Info toko'], ['laporan', 'Laporan', 1], ['setelan', 'Pengaturan']]; // angka 1 = hanya di halaman owner, 2 = hanya di halaman kasir
 
 // ---------- dialog, formulir ----------
 function buka(judul, isi, { luas, tutup } = {}) {
@@ -477,7 +478,7 @@ function hitungRentang(s) {
   const k = kini(), b = k.slice(0, 8) + '01', akhirLalu = new Date(Date.parse(b) - 86400e3).toISOString().slice(0, 10);
   const p = { hari: [k, k], kemarin: [kini(-1), kini(-1)], 7: [kini(-6), k], bulan: [b, k], lalu: [akhirLalu.slice(0, 8) + '01', akhirLalu] }[s.r]; if (p) [s.dari, s.sampai] = p; return s;
 }
-const RW = { r: 'hari', q: '' }, LP = { r: 'hari' }, PK = { r: 'bulan' };
+const RW = { r: 'hari', q: '' }, LP = { r: 'hari' }, PK = { r: 'bulan' }, KR = { r: 'hari' };
 HAL.riwayat = async el => {
   hitungRentang(RW); const muat = async () => {
     const d = await api('GET', `/trx?dari=${RW.dari}&sampai=${RW.sampai}&q=${encodeURIComponent(RW.q)}`), w = $('#rw'); if (!w) return;
@@ -672,21 +673,43 @@ HAL.setelan = async el => {
   const sandi = `<section class="kotak"><h2>Ganti kata sandi</h2><form class="f" id="fs">${isian('Kata sandi lama', 'lama', { tipe: 'password', attr: 'required', isi: 'current-password' })}${isian('Kata sandi baru', 'baru', { tipe: 'password', attr: 'required minlength="6"', isi: 'new-password' })}<p class="salah" hidden></p><button class="btn utama">Ganti kata sandi</button></form></section>`;
   const pasangSandi = () => pasang($('#fs'), async d => { await api('POST', '/sandi', d); $('#fs').reset(); toast('Kata sandi diganti'); });
   if (!bos()) { el.innerHTML = hal('Pengaturan', '', `<div class="kisi k2">${kotakPrinter()}${sandi}</div>`); return pasangSandi(); }
-  const u = await api('GET', '/pengguna'), t = S.toko; let qris;
+  const t = S.toko; let qris;
   el.innerHTML = hal('Pengaturan', '', `<div class="kisi k2"><section class="kotak"><h2>Toko dan struk</h2><form class="f" id="ft">${isian(`Nama toko di struk ${USAHA[S.us]}`, 'nama', { nilai: t.nama, attr: 'required maxlength="40"' })}${isian('Alamat', 'alamat', { nilai: t.alamat })}${isian('Nomor HP / WhatsApp', 'hp', { nilai: t.hp })}${isian('Kalimat di bawah struk', 'kaki', { nilai: t.kaki })}<div class="dua">${isian('Lebar kertas struk', 'kertas', { pilihan: [['58', '58 mm'], ['80', '80 mm']], nilai: t.kertas })}${isian('Zona waktu', 'zona', { pilihan: [['7', 'WIB'], ['8', 'WITA'], ['9', 'WIT']], nilai: t.zona })}</div>
   <label class="isian">Rekening toko<textarea name="rekening" rows="5" maxlength="3000">${esc(t.rekening)}</textarea><small>Satu baris satu rekening: Bank | nomor | atas nama. Jangan tulis PIN atau kata sandi.</small></label>
   <label class="isian">Cara cek voucher<textarea name="info" rows="4" maxlength="3000">${esc(t.info)}</textarea><small>Satu baris satu operator: Nama: caranya.</small></label>
   <label class="isian">Gambar QRIS toko<input type="file" accept="image/*" id="qr"><small>Tampil saat pelanggan membayar dengan QRIS.</small></label><div id="qrp">${t.qris ? `<img class="qr" src="${esc(t.qris)}" alt="QRIS toko"><button type="button" class="btn mini" id="qrh" style="margin-top:8px">Hapus gambar</button>` : ''}</div><p class="salah" hidden></p><button class="btn utama">Simpan</button></form></section>
-  <div class="kisi" style="align-content:start"><section class="kotak"><div class="baris" style="justify-content:space-between;margin-bottom:8px"><h2>Pengguna</h2><button class="btn mini" data-aksi="userBaru">Tambah kasir</button></div>${u.map(x => `<div class="brg"><div><b>${esc(x.nama)}</b><div class="kecil redup">${x.peran === 'pemilik' ? `Owner, username ${esc(x.username)}` : `Kasir, ${esc(x.hp) || '<b class="min">nomor HP belum diisi</b>'}`}${x.aktif ? '' : ', nonaktif'}</div></div><button class="btn mini" data-aksi="userUbah" data-id="${x.id}">Ubah</button></div>`).join('')}<p class="kecil redup" style="margin-top:10px">Kasir masuk di ${location.host}/kasir memakai nama, nomor HP, dan kata sandi. Kasir tidak bisa melihat modal, laba, saldo bank, dan laporan, serta tidak bisa membatalkan transaksi.</p></section>
+  <div class="kisi" style="align-content:start"><section class="kotak"><h2>Karyawan</h2><p class="redup" style="margin-bottom:12px">Tambah, ubah, atau hapus karyawan dan lihat data kasirnya.</p><a class="btn" href="#karyawan">Buka Karyawan</a></section>
   ${kotakPrinter()}${sandi}<section class="kotak"><h2>Cadangan data</h2><p class="redup" style="margin-bottom:12px">Server menyimpan cadangan otomatis setiap hari selama 14 hari. Unduh juga sendiri secara rutin.</p><a class="btn" href="/api/backup?h=owner" download>Unduh cadangan</a></section><button class="btn" data-aksi="logout">Keluar dari akun</button></div></div>`);
-  S.pengguna = u; pasangSandi();
+  pasangSandi();
   $('#qr').onchange = async e => { try { qris = await kecilkan(e.target.files[0], 800); $('#qrp').innerHTML = `<img class="qr" src="${qris}" alt="QRIS toko">`; } catch { toast('Gambar tidak bisa dibaca. Coba file JPG atau PNG.', 1); } };
   if ($('#qrh')) $('#qrh').onclick = () => { qris = ''; $('#qrp').innerHTML = ''; };
   pasang($('#ft'), async d => { S.toko = await api('PUT', '/setelan', { ...d, qris }); toast('Pengaturan tersimpan'); });
 };
+// ---------- karyawan (owner) ----------
+HAL.karyawan = async el => {
+  hitungRentang(KR);
+  const muat = async () => {
+    const u = await api('GET', `/karyawan?dari=${KR.dari}&sampai=${KR.sampai}`), w = $('#kry'); if (!w) return; S.pengguna = u;
+    w.innerHTML = u.map(x => `<section class="kotak"><div class="baris" style="justify-content:space-between"><h2>${esc(x.nama)}</h2><span class="lencana ${x.dihapus || !x.aktif ? 'm' : x.peran === 'pemilik' ? 'k' : 'h'}">${x.dihapus ? 'Sudah dihapus' : !x.aktif ? 'Nonaktif' : x.peran === 'pemilik' ? 'Owner' : 'Kasir'}</span></div>
+    <p class="kecil redup" style="margin-bottom:10px">${x.dihapus ? 'Riwayatnya tetap tersimpan' : x.hp ? esc(x.hp) : x.peran === 'pemilik' ? 'Username ' + esc(x.username) : '<b class="min">Nomor HP belum diisi</b>'}</p>
+    <div class="rinci"><div><span>Transaksi</span><b>${x.jumlah}</b></div><div><span>Omzet</span><b>${rp(x.omzet)}</b></div><div><span>Laba kotor</span><b>${rp(x.laba)}</b></div><div><span>Transaksi terakhir</span><span>${x.akhir ? waktu(x.akhir) : 'Belum ada'}</span></div></div>
+    <div class="baris" style="margin-top:14px"><button class="btn mini utama" data-aksi="dataKasir" data-id="${x.id}">Data kasir</button>${x.dihapus ? '' : `<button class="btn mini" data-aksi="userUbah" data-id="${x.id}">Ubah</button>${x.id === S.user.id ? '' : `<button class="btn mini bahaya" data-aksi="userHapus" data-id="${x.id}" data-n="${esc(x.nama)}">Hapus</button>`}`}</div></section>`).join('');
+  }, rg = pakaiRentang(KR, () => muat().catch(e => toast(e.message, 1)));
+  el.innerHTML = hal(`Karyawan ${USAHA[S.us]}`, `${rg.html}<button class="btn utama" data-aksi="userBaru">Tambah karyawan</button>`, `<div class="kisi k2" id="kry" style="align-items:start"><p class="kosong">Memuat…</p></div><p class="kecil redup" style="margin-top:12px">Karyawan masuk di ${location.host}/kasir memakai nama, nomor HP, dan kata sandi. Karyawan tidak bisa melihat modal, laba, saldo bank, dan laporan, serta tidak bisa membatalkan transaksi.</p>`);
+  rg.pasang(el); await muat();
+};
+async function dataKasir(id) {
+  const d = await api('GET', `/karyawan/${id}?dari=${KR.dari}&sampai=${KR.sampai}`), sub = x => `<h2 style="margin:18px 0 8px">${x}</h2>`, kosong = x => `<p class="redup">${x}</p>`; riwayatTutup = d.tutup;
+  buka(`Data kasir ${d.nama}`, `<p class="redup">${USAHA[S.us]} · ${tglPendek(KR.dari)}${KR.dari === KR.sampai ? '' : ' sampai ' + tglPendek(KR.sampai)}</p>
+  <div class="rinci"><div><span>Transaksi</span><b>${d.jumlah}</b></div><div><span>Omzet</span><b>${rp(d.omzet)}</b></div><div><span>Laba kotor</span><b>${rp(d.laba)}</b></div>${d.batal ? `<div><span>Transaksi dibatalkan</span><b class="min">${d.batal}</b></div>` : ''}</div>
+  ${sub('Transaksi')}${d.trx.length ? `${d.trx.length === 300 ? kosong('Menampilkan 300 terbaru.') : ''}<div class="rinci terjual">${d.trx.map(t => `<div><span><small>${waktu(t.waktu)} · ${t.no}</small>${esc(t.isi)}<small>${t.status === 'batal' ? '<b class="min">Dibatalkan</b>' : METODE[t.metode]}</small></span><span>${rp(t.total)}<br><button class="btn mini" style="margin-top:4px" data-aksi="trx" data-id="${t.id}">Lihat</button></span></div>`).join('')}</div>` : kosong('Belum ada transaksi.')}
+  ${sub('Tutup kasir')}${d.tutup.length ? `<div class="rinci terjual">${d.tutup.map((t, i) => `<div><span>${waktu(t.waktu)}<small>Uang di laci ${rp(t.fisik)}${t.catatan ? ' · ' + esc(t.catatan) : ''}</small></span><span><b class="${t.selisih < 0 ? 'min' : 'plus'}">${t.selisih ? `${t.selisih < 0 ? 'Kurang' : 'Lebih'} ${rp(Math.abs(t.selisih))}` : 'Pas'}</b><br><button class="btn mini" style="margin-top:4px" data-aksi="rinciTutup" data-i="${i}">Pembukuan</button></span></div>`).join('')}</div>` : kosong('Belum pernah tutup kasir.')}
+  ${d.pengeluaran.length ? `${sub('Pengeluaran')}<div class="rinci terjual">${d.pengeluaran.map(k => `<div><span>${esc(k.kategori)}<small>${waktu(k.waktu)}${k.ket ? ' · ' + esc(k.ket) : ''}</small></span><span>${rp(k.jumlah)}</span></div>`).join('')}</div>` : ''}
+  <button class="btn utama besar" data-aksi="tutupDlg">Selesai</button>`);
+}
 const formUser = x => {
   const o = x?.peran === 'pemilik';
-  return formulir(x ? `Ubah akun ${o ? 'owner' : 'kasir'}` : 'Tambah kasir', `${isian('Nama', 'nama', { nilai: x?.nama, attr: 'required', ket: o ? '' : 'Dipakai kasir untuk masuk.' })}${isian(o ? 'Nomor HP (opsional)' : 'Nomor HP', 'hp', { tipe: 'tel', nilai: x?.hp, attr: o ? '' : 'required' })}${isian(x ? 'Kata sandi baru (kosongkan bila tetap)' : 'Kata sandi', 'sandi', { tipe: 'password', isi: 'new-password', attr: x ? '' : 'required minlength="6"', ket: 'Minimal 6 karakter.' })}${x ? `<label class="cek"><input type="checkbox" name="aktif" ${x.aktif ? 'checked' : ''}> Boleh masuk</label>` : ''}`,
+  return formulir(x ? `Ubah akun ${o ? 'owner' : 'kasir'}` : 'Tambah karyawan', `${isian('Nama', 'nama', { nilai: x?.nama, attr: 'required', ket: o ? '' : 'Dipakai kasir untuk masuk.' })}${isian(o ? 'Nomor HP (opsional)' : 'Nomor HP', 'hp', { tipe: 'tel', nilai: x?.hp, attr: o ? '' : 'required' })}${isian(x ? 'Kata sandi baru (kosongkan bila tetap)' : 'Kata sandi', 'sandi', { tipe: 'password', isi: 'new-password', attr: x ? '' : 'required minlength="6"', ket: 'Minimal 6 karakter.' })}${x ? `<label class="cek"><input type="checkbox" name="aktif" ${x.aktif ? 'checked' : ''}> Boleh masuk</label>` : ''}`,
     async d => { await api(x ? 'PUT' : 'POST', '/pengguna' + (x ? '/' + x.id : ''), { ...d, peran: x?.peran || 'kasir' }); toast('Akun tersimpan'); segar(); },
     { ekstra: x && x.id !== S.user.id ? `<button class="btn bahaya" data-aksi="userHapus" data-id="${x.id}" data-n="${esc(x.nama)}">Hapus ${o ? 'akun ini' : 'karyawan'}</button>` : '' });
 };
@@ -722,7 +745,7 @@ const A = {
   keluarBaru: () => formulir('Catat pengeluaran', `${isian('Keperluan', 'kategori', { attr: 'required list="kk"' })}<datalist id="kk"><option>Listrik<option>Internet<option>Gaji<option>Sewa<option>Makan<option>Perlengkapan</datalist>${isian('Jumlah', 'jumlah', { uang: 1, attr: 'class="duit" required' })}${bos() ? isian('Dibayar dari', 'akun_id', { pilihan: akunPilih() }) : '<p class="redup kecil">Diambil dari kas laci.</p>'}${isian('Keterangan (opsional)', 'ket')}`, async d => { await api('POST', '/pengeluaran', d); toast('Pengeluaran tercatat'); segar(); }),
   keluarHapus: d => yakin('Hapus pengeluaran?', 'Uangnya dikembalikan ke saldo asal.', 'Hapus', async () => { await api('DELETE', '/pengeluaran/' + d.id); segar(); }),
   userBaru: () => formUser(), userHapus: d => yakin(`Hapus ${d.n}?`, 'Akun ini langsung tidak bisa masuk lagi. Riwayat transaksinya tetap tersimpan.', 'Hapus', async () => { await api('DELETE', '/pengguna/' + d.id); toast('Akun dihapus'); segar(); }),
-  userUbah: d => formUser(cari(S.pengguna, d)),
+  userUbah: d => formUser(cari(S.pengguna, d)), dataKasir: d => dataKasir(d.id),
 };
 document.addEventListener('click', async e => { const b = e.target.closest('[data-aksi]'); if (!b || b.disabled) return; try { await A[b.dataset.aksi](b.dataset); } catch (x) { toast(x.message, 1); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('tr[data-aksi]')) e.target.click(); if (e.key === 'F2' && $('#nota') && !dlg.open && S.cart.length) { e.preventDefault(); bayar(); } });
