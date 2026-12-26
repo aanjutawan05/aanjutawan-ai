@@ -1,5 +1,6 @@
 // Tempat nyata di satu desa (masjid, sekolah, toko, kafe, dan lain-lain) untuk membentuk bangunannya di game.
 // Sumbernya daftar pengelola lebih dulu, lalu OpenStreetMap lewat Overpass. Hasil disimpan di disk: satu desa ditanyakan sekali saja.
+// Jalan, gang, dan bangunan di sekitar pusat desa ikut diambil supaya denahnya sama dengan peta.
 import fs from 'node:fs';
 import path from 'node:path';
 import { jenisOsm, jenisTempat, JENIS_T } from './public/kampung/js/jenis.js';
@@ -14,24 +15,45 @@ function desa(kode, data) {
 const aman = s => s.replace(/[^A-Za-z0-9 .'-]/g, '').replace(/[.]/g, '\\\\.').replace(/[ '-]+/g, "[ '-]*");
 /* batas desa di OpenStreetMap bila ada; kalau tidak, sekitar titik namanya */
 export const tanyaOverpass = d => { const n = aman(d.nama), r = `(around:14000,${d.lat.toFixed(4)},${d.lon.toFixed(4)})`, f = '[name][~"^(amenity|shop|tourism|office|healthcare)$"~"."]';
-  return `[out:json][timeout:20];rel${r}[boundary=administrative][admin_level~"^[789]$"][name~"^((desa|kelurahan|kampung|nagari|gampong) )?${n}$",i]->.r;.r map_to_area->.a;node${r}[place~"^(village|suburb|town|quarter|neighbourhood|hamlet)$"][name~"^${n}$",i]->.p;(nwr(area.a)${f};nwr(around.p:1300)${f};);out tags center 250;`; };
-export function saring(elemen, d) {
+  return `[out:json][timeout:20];rel${r}[boundary=administrative][admin_level~"^[789]$"][name~"^((desa|kelurahan|kampung|nagari|gampong) )?${n}$",i]->.r;.r map_to_area->.a;node${r}[place~"^(village|suburb|town|quarter|neighbourhood|hamlet)$"][name~"^${n}$",i]->.p;.p out;.r out tags center;(nwr(area.a)${f};nwr(around.p:1300)${f};);out tags center 250;`; };
+// ---------- jalan, gang, dan bangunan di sekitar pusat desa ----------
+const JARI = 620, KELAS = { trunk: 0, primary: 0, secondary: 0, tertiary: 0, trunk_link: 0, primary_link: 0, secondary_link: 0, tertiary_link: 0, residential: 1, unclassified: 1, living_street: 1, road: 1, service: 2, pedestrian: 2, footway: 2, path: 2, track: 2, steps: 2, cycleway: 2 };
+const tanyaPeta = (lat, lon) => { const a = `(around:${JARI},${lat.toFixed(5)},${lon.toFixed(5)})`; return `[out:json][timeout:20];way${a}[highway~"^(${Object.keys(KELAS).join('|')})$"][footway!~"^(sidewalk|crossing)$"];out tags geom 420;way${a}[building];out center 900;way${a}[waterway~"^(river|stream|canal)$"];out tags geom 30;`; };
+const tanyaRamai = d => { const n = aman(d.nama); return `[out:json][timeout:20];rel(around:14000,${d.lat.toFixed(4)},${d.lon.toFixed(4)})[boundary=administrative][admin_level~"^[789]$"][name~"^((desa|kelurahan|kampung|nagari|gampong) )?${n}$",i];map_to_area->.a;way(area.a)[highway~"^(residential|living_street|tertiary|secondary|unclassified)$"];out center 500;`; };
+const meter = (c, p) => [(p.lon - c[1]) * 111200 * Math.cos(c[0] * Math.PI / 180), (c[0] - p.lat) * 111200], angka = Number.isFinite;
+/* titik yang hampir segaris dibuang supaya berkas kecil */
+function ringkas(t, e = 1.6) { if (t.length < 3) return t; const [a, z] = [t[0], t[t.length - 1]], l = Math.hypot(z[0] - a[0], z[1] - a[1]); let k = 0, m = 0; for (let i = 1; i < t.length - 1; i++) { const d = l < .01 ? Math.hypot(t[i][0] - a[0], t[i][1] - a[1]) : Math.abs((z[0] - a[0]) * (a[1] - t[i][1]) - (a[0] - t[i][0]) * (z[1] - a[1])) / l; if (d > m) { m = d; k = i; } } return m > e ? [...ringkas(t.slice(0, k + 1), e).slice(0, -1), ...ringkas(t.slice(k), e)] : [a, z]; }
+export function susunPeta(elemen, c) {
+  const j = [], b = [], w = []; for (const e of elemen || []) { const t = e.tags || {}; if (e.center && !e.geometry) { const q = meter(c, e.center); if (q.every(angka)) b.push(Math.round(q[0]), Math.round(q[1])); continue; } if (!e.geometry) continue; const g = ringkas(e.geometry.filter(p => p && angka(p.lat) && angka(p.lon)).map(p => meter(c, p))).flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]); if (g.length < 4) continue; if (t.waterway) w.push(g); else j.push([KELAS[t.highway] ?? 1, String(t.name || '').replace(/\s+/g, ' ').trim().slice(0, 40), g]); } return { j, b, w };
+}
+export const pusatDesa = (elemen, d) => { const dekat = a => a.map(p => p.center || p).filter(p => angka(p.lat) && angka(p.lon)).sort((a, b) => km(d, a) - km(d, b))[0], p = dekat((elemen || []).filter(e => e.tags?.place && e.type === 'node')), r = dekat((elemen || []).filter(e => e.tags?.boundary)); return { pasti: p && [p.lat, p.lon], kira: r && [r.lat, r.lon] }; };
+/* pusat dengan jalan terbanyak bila titik nama desanya tidak ada di peta */
+export function palingRamai(elemen) { const a = (elemen || []).map(e => e.center).filter(Boolean); let t, n = 0; for (const p of a) { const k = a.filter(q => km(p, q) < .3).length; if (k > n) { n = k; t = p; } } return t && [t.lat, t.lon]; }
+export function saring(elemen, d, c) {
   const lihat = new Set(), per = {}, semua = [];
-  for (const e of elemen || []) { const t = e.tags || {}, n = String(t.name || '').replace(/\s+/g, ' ').trim().slice(0, 48), k = rata(n); if (k.length < 3 || lihat.has(k) || /^(atm|toilet|parkir|parking)/i.test(n) || /^(parking|bench|toilets|atm|waste|drinking|shelter|information|grave)/.test(t.amenity || t.tourism || '')) continue; const g = ['shop', 'amenity', 'tourism', 'office', 'healthcare'].find(x => t[x]), j = jenisOsm(g, t[g], t.religion, n); if (!JENIS_T[j]) continue; lihat.add(k); const p = e.center || e; semua.push({ n, j, m: Number.isFinite(p.lat) ? km(d, p) : 99, w: t.wikidata || t.website || t.phone ? 0 : 1 }); }
-  semua.sort((a, b) => a.w - b.w || a.m - b.m || (a.n < b.n ? -1 : 1)); return semua.filter(x => (per[x.j] = (per[x.j] || 0) + 1) <= JENIS_T[x.j][2] + 1).slice(0, 36).map(({ n, j }) => ({ n, j }));
+  for (const e of elemen || []) { const t = e.tags || {}, n = String(t.name || '').replace(/\s+/g, ' ').trim().slice(0, 48), k = rata(n); if (k.length < 3 || lihat.has(k) || /^(atm|toilet|parkir|parking)/i.test(n) || /^(parking|bench|toilets|atm|waste|drinking|shelter|information|grave)/.test(t.amenity || t.tourism || '')) continue; const g = ['shop', 'amenity', 'tourism', 'office', 'healthcare'].find(x => t[x]), j = jenisOsm(g, t[g], t.religion, n); if (!JENIS_T[j]) continue; lihat.add(k); const p = e.center || e; semua.push({ n, j, m: Number.isFinite(p.lat) ? km(c ? { lat: c[0], lon: c[1] } : d, p) : 99, q: c && Number.isFinite(p.lat) ? meter(c, p).map(Math.round) : null, w: t.wikidata || t.website || t.phone ? 0 : 1 }); }
+  semua.sort((a, b) => a.w - b.w || a.m - b.m || (a.n < b.n ? -1 : 1)); return semua.filter(x => (per[x.j] = (per[x.j] || 0) + 1) <= JENIS_T[x.j][2] + 1).slice(0, 36).map(({ n, j, q }) => q ? { n, j, x: q[0], z: q[1] } : { n, j });
 }
 export function tempatDesa({ folder, data, daftar, batas }) {
   const dir = path.join(folder, 'kampung-desa'), jalan = new Map(), gagal = new Map(); let giliran = Promise.resolve(), antre = 0;
   const berkas = k => path.join(dir, k + '.json'), baca = k => { try { return JSON.parse(fs.readFileSync(berkas(k), 'utf8')); } catch { return null; } };
-  async function ambil(kode, d) { let salah; for (const u of SUMBER) { try { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'KampungGame/1.0' }, body: 'data=' + encodeURIComponent(tanyaOverpass(d)), signal: AbortSignal.timeout(24000) }); if (!r.ok) throw new Error('status ' + r.status); const j = await r.json(); if (j.remark && !j.elements?.length) throw new Error('belum selesai'); const v = { t: Date.now(), a: saring(j.elements, d) }; fs.mkdirSync(dir, { recursive: true }); const s = berkas(kode) + '.' + process.pid; fs.writeFileSync(s, JSON.stringify(v)); fs.renameSync(s, berkas(kode)); return v; } catch (e) { salah = e; } } gagal.set(kode, Date.now()); if (gagal.size > 500) gagal.delete(gagal.keys().next().value); throw salah; }
+  async function tanya(q) { let salah; for (const u of SUMBER) { try { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'KampungGame/1.0' }, body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(24000) }); if (!r.ok) throw new Error('status ' + r.status); const j = await r.json(); if (j.remark && !j.elements?.length) throw new Error('belum selesai'); return j.elements || []; } catch (e) { salah = e; } } throw salah; }
+  /* tempat dulu, lalu jalan dan bangunan di sekitar pusatnya; keduanya disimpan bersama */
+  async function ambil(kode, d) {
+    try {
+      const e = await tanya(tanyaOverpass(d)), { pasti, kira } = pusatDesa(e, d), dk = daftar().filter(t => km(d, t) < 14 && (t.w || []).some(w => rata(w) === rata(d.nama)))[0]; let c = pasti || kira || (dk && [dk.lat, dk.lon]), p = null, utuh = true;
+      try { if (c) p = susunPeta(await tanya(tanyaPeta(...c)), c); if (kira && !pasti && (p?.j.length || 0) < 8) { const c2 = palingRamai(await tanya(tanyaRamai(d))); if (c2) { const p2 = susunPeta(await tanya(tanyaPeta(...c2)), c2); if (p2.j.length > (p?.j.length || 0)) { p = p2; c = c2; } } } } catch { utuh = false; }
+      const v = { v: 2, t: utuh ? Date.now() : Date.now() - UMUR + 36e5, c, a: saring(e.filter(x => !x.tags?.place && !x.tags?.boundary), d, c), p }; fs.mkdirSync(dir, { recursive: true }); const s = berkas(kode) + '.' + process.pid; fs.writeFileSync(s, JSON.stringify(v)); fs.renameSync(s, berkas(kode)); return v;
+    } catch (e) { gagal.set(kode, Date.now()); if (gagal.size > 500) gagal.delete(gagal.keys().next().value); throw e; }
+  }
   return async (req, res) => {
     const kode = String(req.query.kode || ''), d = desa(kode, data); if (!d) return res.status(400).json({ error: 'Desa tidak dikenal.' });
     // tempat yang didaftarkan pengelola: nama wilayahnya cocok dan letaknya memang dekat
-    const milik = daftar().filter(t => km(d, t) < 14 && (t.w || []).some(w => rata(w) === rata(d.nama))).slice(0, 8).map(t => ({ n: t.n, j: jenisTempat(t.n, t.jt || t.j), m: 1 }));
-    let v = baca(kode), baru = false; if (!v || Date.now() - v.t > UMUR) {
+    const milik = daftar().filter(t => km(d, t) < 14 && (t.w || []).some(w => rata(w) === rata(d.nama))).slice(0, 8);
+    let v = baca(kode), baru = false; if (!v || v.v !== 2 || Date.now() - v.t > UMUR) {
       if (!jalan.has(kode) && antre < 12 && Date.now() - (gagal.get(kode) || 0) > 6e5 && !batas(req)) { antre++; const p = giliran.then(() => ambil(kode, d)).finally(() => { antre--; jalan.delete(kode); }); p.catch(() => {}); giliran = p.then(() => {}, () => {}); jalan.set(kode, p); }
       if (jalan.has(kode)) { try { v = await jalan.get(kode); } catch { baru = true; } } else baru = !v;
     }
-    const nm = new Set(milik.map(t => rata(t.n))); res.setHeader('Cache-Control', baru ? 'no-store' : 'private, max-age=900'); res.json({ tempat: [...milik, ...(v?.a || []).filter(t => !nm.has(rata(t.n)))], lengkap: !baru });
+    const punya = milik.map(t => { const q = v?.c && Number.isFinite(t.lat) ? meter(v.c, t).map(Math.round) : null; return { n: t.n, j: jenisTempat(t.n, t.jt || t.j), m: 1, ...(q && { x: q[0], z: q[1] }) }; }), nm = new Set(punya.map(t => rata(t.n))); res.setHeader('Cache-Control', baru ? 'no-store' : 'private, max-age=900'); res.json({ peta: v?.p?.j?.length ? v.p : null, tempat: [...punya, ...(v?.a || []).filter(t => !nm.has(rata(t.n)))], lengkap: !baru });
   };
 }
