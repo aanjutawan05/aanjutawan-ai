@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, DATA_DIR, semua, satu, jalan, sisip, atomik, setelan, tanggal, backupHarian } from './db.js';
 import { AKUN, PRODUK } from './contoh.js';
+import { excel } from './excel.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -189,13 +190,18 @@ api.post('/produk/:id/stok', pemilik, h(req => atomik(() => {
 const SQL_UTANG = "(SELECT COALESCE(SUM(utang),0) FROM trx WHERE pelanggan_id=p.id AND status='selesai') - (SELECT COALESCE(SUM(jumlah),0) FROM utang_bayar WHERE pelanggan_id=p.id)";
 const pelangganAda = id => satu(`SELECT p.*, ${SQL_UTANG} utang FROM pelanggan p WHERE id=? AND aktif=1`, Number(id) || 0) || tolak('Pelanggan tidak ditemukan.', 404);
 // nomor: nomor selain HP milik pelanggan (token PLN, PDAM, rekening, ...), jenis: kategorinya
-const JENIS_NOMOR = ['pln', 'pdam', 'bank', 'ewallet', 'game', 'lainnya'];
+const JENIS_NOMOR = { pln: 'Token PLN', pdam: 'PDAM', bank: 'Rekening', ewallet: 'E-wallet', game: 'ID game', lainnya: 'Nomor lain' };
 const bacaPelanggan = b => {
   let nomor = teks(b.nomor, 'Nomor lain', { maks: 40 }); if (/^[\d\s.-]+$/.test(nomor)) nomor = nomor.replace(/\D/g, '');
-  const jenis = nomor ? String(b.jenis || 'lainnya') : ''; if (nomor && !JENIS_NOMOR.includes(jenis)) tolak('Kategori nomor tidak dikenal.');
+  const jenis = nomor ? String(b.jenis || 'lainnya') : ''; if (nomor && !Object.hasOwn(JENIS_NOMOR, jenis)) tolak('Kategori nomor tidak dikenal.');
   return { nama: teks(b.nama, 'Nama pelanggan', { wajib: true, maks: 60 }), hp: String(b.hp || '').replace(/[^\d+]/g, '').slice(0, 16), catatan: teks(b.catatan, 'Catatan', { maks: 200 }), jenis, nomor };
 };
 api.get('/pelanggan', masuk, h(() => semua(`SELECT p.*, ${SQL_UTANG} utang FROM pelanggan p WHERE aktif=1 ORDER BY utang DESC, nama`)));
+api.get('/pelanggan.xlsx', pemilik, h((req, res) => {
+  const d = semua(`SELECT p.*, ${SQL_UTANG} utang FROM pelanggan p WHERE aktif=1 ORDER BY nama COLLATE NOCASE, id`);
+  res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="pelanggan-${tanggal()}.xlsx"`, 'Cache-Control': 'no-store' });
+  res.send(excel('Pelanggan', [['No', 6], ['Nama', 34], ['Nomor HP', 18], ['Kategori nomor lain', 20], ['Nomor lain', 22], ['Catatan', 32], ['Utang (Rp)', 14]], d.map((p, i) => [i + 1, p.nama, p.hp, JENIS_NOMOR[p.jenis] || '', p.nomor, p.catatan, p.utang])));
+}));
 api.post('/pelanggan', masuk, h(req => ({ id: sisip('pelanggan', bacaPelanggan(req.body)) })));
 api.put('/pelanggan/:id', masuk, h(req => { const p = pelangganAda(req.params.id), o = bacaPelanggan(req.body); jalan('UPDATE pelanggan SET nama=?,hp=?,catatan=?,jenis=?,nomor=? WHERE id=?', o.nama, o.hp, o.catatan, o.jenis, o.nomor, p.id); }));
 api.delete('/pelanggan/:id', pemilik, h(req => { const p = pelangganAda(req.params.id); if (p.utang) tolak('Utang pelanggan ini belum nol.'); jalan('UPDATE pelanggan SET aktif=0 WHERE id=?', p.id); }));

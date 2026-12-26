@@ -160,3 +160,10 @@ test('kategori nomor pelanggan', async () => {
   await k('PUT', '/pelanggan/' + id, { nama: 'Depot', jenis: 'bank', nomor: '' }); assert.equal((await ambil()).jenis, '', 'kategori kosong bila nomornya kosong');
   assert.equal((await k('POST', '/pelanggan', { nama: 'X', jenis: 'pin', nomor: '1' })).kode, 400);
 });
+test('unduh pelanggan dalam bentuk Excel hanya untuk owner', async () => {
+  await a('POST', '/pelanggan', { nama: 'Tes <Excel> & "kutip"', hp: '0812 0000 1111', jenis: 'pln', nomor: '00123456789', catatan: '=1+1' });
+  assert.equal((await k('GET', '/pelanggan.xlsx')).kode, 403); assert.equal((await klien()('GET', '/pelanggan.xlsx')).kode, 401);
+  const { excel } = await import('../excel.js'), zlib = await import('node:zlib'), b = excel('Uji', [['Nama', 10], ['Utang', 9]], [['0812 <a> & "b"', 1500], ['=1+1', 0]]);
+  const n = 'xl/worksheets/sheet1.xml', i = b.indexOf(n), isi = zlib.inflateRawSync(b.subarray(i + n.length, i + n.length + b.readUInt32LE(i - 12))).toString();
+  assert.match(isi, /0812 &lt;a&gt; &amp; &quot;b&quot;/); assert.match(isi, /<v>1500<\/v>/); assert.ok(!isi.includes('<f>') && isi.includes('=1+1'), 'rumus tetap jadi teks');
+});
