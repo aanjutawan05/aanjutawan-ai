@@ -10,7 +10,7 @@ export const JENIS_T = {
 };
 // nama orang Indonesia untuk usahanya biasanya sudah menyebut jenisnya
 const NAMA = [[/\b(musholl?a|mushala|langgar|surau|mus[ao]la)\b/, 'musholla'], [/\b(mas?jid|mesjid|islamic center)\b/, 'masjid'], [/\b(gereja|gbi|gki|gkp|gpib|hkbp|gmim|gmit|katedral|kapel|paroki)\b/, 'gereja'], [/\bpura\b/, 'pura'], [/\b(vihara|wihara|kelenteng|klenteng)\b/, 'vihara'],
-  [/\b(tk|paud|ra|kelompok bermain|taman kanak)\b/, 'tk'], [/\b(sd(n|s|it|k)?|smp(n|s|it|k)?|sma(n|s|it|k)?|smk(n|s)?|slb|mi|min|mis|mtsn?|man|sekolah|universitas|institut|kampus|pesantren|ponpes|dayah|madrasah|politeknik|akademi|perpustakaan|taman baca)\b/, 'sekolah'],
+  [/\b(tk|paud|ra|kelompok bermain|taman kanak)\b/, 'tk'], [/\b(sd(n|s|it|k)?|smp(n|s|it|k)?|sma(n|s|it|k)?|smk(n|s)?|slb|mi|min|mis|mtsn?|man|sekolah|universitas|univ|fakultas|institut|kampus|pesantren|ponpes|dayah|madrasah|politeknik|akademi|perpustakaan|taman baca)\b/, 'sekolah'],
   [/\b(apotek|apotik)\b/, 'apotek'], [/\b(klinik|puskesmas|pustu|posyandu|rs|rsud|rsia|rumah sakit|bidan|dokter|praktek)\b/, 'klinik'],
   [/\b(olshop|online ?shop|olstore)\b/, 'olshop'], [/\b(indomaret|alfamart|alfamidi|minimarket|mini market|swalayan|supermarket|mart)\b/, 'minimarket'], [/\b(salon|barber ?shop|barber|pangkas|potong rambut)\b/, 'salon'], [/\b(laundry|londri|penatu)\b/, 'laundry'],
   [/\b(bengkel|ban|servis motor|service motor|cuci motor|cuci mobil|dealer|ahass|motor)\b/, 'bengkel'], [/\b(spbu|pertamina|pom bensin|pertashop|shell)\b/, 'spbu'],

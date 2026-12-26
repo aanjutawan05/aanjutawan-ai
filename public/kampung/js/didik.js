@@ -14,6 +14,9 @@ export function jenjang(n = '') {
   if (/\bsmks?\b|\bsmkn\b|\bstm\b|kejuruan/.test(s)) return 'smk';
   if (/\bsma(n|s|it|k)?\b|\bsmu\b|menengah atas/.test(s)) return 'sma';
   if (/\bsmp(n|s|it|k)?\b|\bsltp\b|menengah pertama/.test(s)) return 'smp';
+  // singkatan universitas terakhir, sebab sekolah laboratorium juga memakainya (SMA UM, SD Laboratorium UM)
+  if (/\bsd(n|s|it|k)?\b|sekolah dasar/.test(s)) return 'sd';
+  if (/\b(fakultas|univ|pascasarjana|rektorat|unand|unri|unja|unsri|unila|unib|usu|unimed|unsyiah|usk|undip|unnes|uns|unsoed|uny|unesa|um|ub|unej|udayana|undiksha|unram|undana|untan|ulm|unmul|unhas|unm|untad|uho|unsrat|unpatti|uncen|unipa|untirta|unj|ui)\b/.test(s)) return 'kampus';
   return 'sd';
 }
 export const WARNA = { sd: '#b23a30', smp: '#27508a', sma: '#7b838b', smk: '#5b6b7d', madrasah: '#1f8a5b', pesantren: '#2f7d4f', kampus: '#c98a2a', perpus: '#8a5a34' };
@@ -51,6 +54,6 @@ M.sekolah = (b, g, r, ak, l0, n = '') => {
   kelas(b, g, l, { w, d: d - 1.2, z: -.6, lt: 2, k: t === 'sma' ? 4 : 5, c, lengkung: t === 'madrasah' }); if (t === 'madrasah') kubah(b, 0, d / 2 + .9, 6.7, .5, c); tiang(); return { h: 7.6, papan: [3.05, d / 2 + .55, 4.6], w: c };
 };
 /* sekolah utama desa: SD memakai deretan kelas khas SD negeri; jenjang lain ikut warna dan bentuknya */
-{ const sd = LAYANAN.sekolah; LAYANAN.sekolah = (b, g, r, l, n = '') => { const t = jenjang(n), c = WARNA[t]; if (t === 'sd') return sd(b, g, r, l); const w = 18, d = 6; b.box(0, 0, .9, w + 1, .4, d + 3, '#c7bfae beton'); const lt = t === 'perpus' ? 1 : 2, H = kelas(b, g, l, { w, d: d - .6, lt, k: 7, c, y0: .4, h: 2.3, lengkung: ['madrasah', 'pesantren'].includes(t) }); if (['madrasah', 'pesantren'].includes(t)) for (const s of [-1, 1]) { b.box(s * 9.9, 0, 3, 1, 7.4, 1, PT); b.box(s * 9.9, 7.4, 3, 1.3, .2, 1.3, c + ' cat'); kubah(b, s * 9.9, 3, 7.6, .5, c); } b.box(0, 0, 9.4, 2, .3, 2, '#b9b2a4 beton'); b.sub(0, .3, 9.4, 0, () => bendera(b, 0, 0)); return { hw: w / 2 + .2, hd: d / 2 + .2, h: H + 2 }; }; }
+{ const sd = LAYANAN.sekolah; LAYANAN.sekolah = (b, g, r, l, n = '') => { const t = jenjang(n), c = WARNA[t]; if (t === 'sd') return sd(b, g, r, l); const w = 18, d = 6; b.box(0, 0, .9, w + 1, .4, d + 3, '#c7bfae beton'); const lt = t === 'perpus' ? 1 : t === 'kampus' ? 3 : 2, H = kelas(b, g, l, { w, d: d - .6, lt, k: 7, c, y0: .4, h: 2.3, lengkung: ['madrasah', 'pesantren'].includes(t) }); if (['madrasah', 'pesantren'].includes(t)) for (const s of [-1, 1]) { b.box(s * 9.9, 0, 3, 1, 7.4, 1, PT); b.box(s * 9.9, 7.4, 3, 1.3, .2, 1.3, c + ' cat'); kubah(b, s * 9.9, 3, 7.6, .5, c); } b.box(0, 0, 9.4, 2, .3, 2, '#b9b2a4 beton'); b.sub(0, .3, 9.4, 0, () => bendera(b, 0, 0)); return { hw: w / 2 + .2, hd: d / 2 + .2, h: H + 2 }; }; }
 /* TK tetap warna-warni, atapnya ikut daerah */
 { const tk = M.tk; M.tk = (b, g, r, ak, l, n) => { if (!l || !(['gadang', 'tongkonan', 'joglo', 'kebaya', 'sulah'].includes(l.budaya.gaya) || l.budaya.nama === 'bali')) return tk(b, g, r, ak, l, n); b.atap = o => { delete b.atap; atapDaerah(b, l, { ...o, dinding: '#bfe3f4' }); }; try { return tk(b, g, r, ak, l, n); } finally { delete b.atap; } }; }
