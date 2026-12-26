@@ -1,6 +1,7 @@
 // Pemain Kampung Indonesia yang sedang daring. Semua di memori: tidak ada akun, tidak ada data pribadi yang disimpan.
 import crypto from 'node:crypto';
 import http from 'node:http';
+import net from 'node:net';
 import express from 'express';
 const HIDUP = 9000, MAKS = 600, PER_IP = 40, SEKITAR = 24, POSE = ['jalan', 'dadah', 'tari', 'tani', 'pancing', 'duduk', 'lompat', 'layang', 'ngetik', 'tepuk', 'naik', 'makan', 'baca', 'lesehan', 'rebah', 'sujud', 'masak', 'sapu', 'mandi'], KEND = ['', 'sepeda', 'motor', 'trail', 'pikap', 'mobil', 'angkot', 'sport', 'perahu'];
 const KODE = /^\d{2}\.\d{2}\.\d{2}\.\d{4}$/, RUANG = /^[a-z]{0,10}[0-9a-f]{0,10}$/, WARNA = /^#[0-9a-f]{6}$/i, BURUK = /anjing|bangsat|kontol|memek|ngentot|jancok|babi|tolol|goblok|bajingan|pelacur|lonte|perek|fuck|shit|bitch|nigger|porn|bokep|telanjang/i;
@@ -42,7 +43,8 @@ export function kampungOnline() {
 export function kampungBersama(kunci) {
   const soket = '\0kampung-' + crypto.createHash('sha256').update('kampung' + kunci).digest('hex').slice(0, 24), lokal = kampungOnline(), induk = express(); let peran = '', tunggu = null;
   induk.use(express.json({ limit: '20kb' }), (q, r, n) => { q.alamat = String(q.headers['x-alamat'] || ''); n(); }, lokal);
-  const rebut = () => tunggu ||= new Promise(ok => { try { const s = http.createServer(induk); s.once('error', e => { peran = e.code === 'EADDRINUSE' ? 'cabang' : 'sendiri'; ok(); }); s.listen(soket, () => { peran = 'induk'; ok(); }); s.unref(); } catch { peran = 'sendiri'; ok(); } }).finally(() => { tunggu = null; });
+  const rebut = () => tunggu ||= new Promise(ok => { try { // net.Server, bukan http.Server: LiteSpeed/Passenger membajak listen() milik http.Server sehingga panggilan kedua tidak pernah selesai
+    const h = http.createServer(induk), s = net.createServer(c => h.emit('connection', c)), batas = setTimeout(() => { peran ||= 'sendiri'; ok(); }, 2000); s.once('error', e => { clearTimeout(batas); peran = e.code === 'EADDRINUSE' ? 'cabang' : 'sendiri'; ok(); }); s.listen(soket, () => { clearTimeout(batas); peran = 'induk'; ok(); }); s.unref(); } catch { peran = 'sendiri'; ok(); } }).finally(() => { tunggu = null; });
   const terus = (req, isi) => new Promise((ok, no) => { const r = http.request({ socketPath: soket, method: req.method, path: req.url, timeout: 4000, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(isi), 'X-Alamat': req.ip || '' } }, j => { const b = []; j.on('data', d => b.push(d)); j.on('end', () => ok([j.statusCode, Buffer.concat(b)])); j.on('error', no); }); r.on('timeout', () => r.destroy(new Error('lama'))); r.on('error', no); r.end(isi); });
   return async (req, res, next) => {
     if (!peran) await rebut();
