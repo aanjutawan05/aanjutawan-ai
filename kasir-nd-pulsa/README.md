@@ -56,6 +56,8 @@ Printer Bluetooth 58/80 mm dicetak langsung dari browser dengan perintah ESC/POS
 
 Tombol di atas halaman memilih usaha. Produk, akun saldo, transaksi (nomor `ND-` dan `UD-`), pengeluaran, tutup kasir, utang, dan laporan dipisah lewat kolom `usaha`; hanya daftar nama pelanggan dan akun pengguna yang dipakai bersama. Browser mengirim header `X-Usaha: dagang` (atau `?usaha=dagang` untuk unduhan).
 
+Setelah tutup kasir muncul daftar produk terjual. Di halaman owner daftar itu dilengkapi pembukuan (`GET /api/tutup/:id/buku`): modal + biaya admin + untung barang - diskon = total penjualan, lalu dikurangi pengeluaran dan ditambah selisih laci. Halaman kasir tidak menerima angka modal dan keuntungan.
+
 ## Foto produk
 
 Pemilik bisa memasang foto per produk di Produk & stok, Ubah. Foto dikecilkan di browser dan disimpan di database.

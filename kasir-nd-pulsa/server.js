@@ -384,9 +384,23 @@ api.post('/tutup', masuk, h(req => atomik(() => {
   mutasi(kas.id, fisik - r.sistem, 'selisih kasir', 'Tutup kasir', req.u.id);
   // +1 md supaya mutasi selisih di atas tidak ikut ke periode berikutnya
   const t = { usaha: req.us, waktu: Date.now() + 1, sejak: r.sejak, user_id: req.u.id, sistem: r.sistem, fisik, selisih: fisik - r.sistem, ringkas: JSON.stringify(r), catatan: teks(req.body.catatan, 'Catatan', { maks: 200 }) };
-  sisip('tutup', t);
-  return { ...t, ringkas: r, oleh: req.u.nama };
+  const id = sisip('tutup', t);
+  return { id, ...t, ringkas: r, oleh: req.u.nama };
 })));
+
+// pembukuan satu masa tutup kasir, khusus owner. Dihitung dari transaksinya, jadi nota yang dibatalkan belakangan ikut dikeluarkan.
+// modal + admin + untung barang - diskon = total penjualan
+api.get('/tutup/:id/buku', pemilik, h(req => {
+  const t = satu('SELECT * FROM tutup WHERE id=? AND usaha=?', Number(req.params.id) || 0, req.us) || tolak('Catatan tutup kasir tidak ditemukan.', 404), masa = [req.us, t.sejak, t.waktu];
+  const produk = semua(`SELECT i.nama, i.tipe IN ('jasa','tarik') jasa, SUM(i.qty) qty, SUM(i.modal*i.qty) modal, SUM((i.harga-i.modal)*i.qty) untung, SUM(i.harga*i.qty) total, MAX(i.tipe IN ('fisik','digital') AND i.modal=0) kosong
+    FROM item i JOIN trx t ON t.id=i.trx_id WHERE t.usaha=? AND t.waktu>? AND t.waktu<=? AND t.status='selesai' GROUP BY i.produk_id, CASE WHEN i.kategori='tembak' THEN i.nama END ORDER BY qty DESC, total DESC`, ...masa);
+  const jml = (k, f = () => true) => produk.filter(f).reduce((n, p) => n + p[k], 0);
+  const b = { produk, modal: jml('modal'), admin: jml('untung', p => p.jasa), barang: jml('untung', p => !p.jasa), selisih: t.selisih,
+    diskon: satu("SELECT COALESCE(SUM(diskon),0) n FROM trx WHERE usaha=? AND waktu>? AND waktu<=? AND status='selesai'", ...masa).n,
+    pengeluaran: satu('SELECT COALESCE(SUM(k.jumlah),0) n FROM pengeluaran k JOIN akun a ON a.id=k.akun_id WHERE a.usaha=? AND k.waktu>? AND k.waktu<=? AND k.batal=0', ...masa).n };
+  b.total = jml('total') - b.diskon; b.laba = b.total - b.modal; b.bersih = b.laba - b.pengeluaran + b.selisih;
+  return b;
+}));
 
 // ---------- laporan ----------
 function laporan(us, dari, sampai) {
