@@ -548,6 +548,8 @@ app.get('/reset', page('reset.html'));
 // alamat kanonik selalu https (kecuali saat dicoba di komputer sendiri)
 const siteUrl = req => CFG.baseUrl || `${/^(localhost|127\.|\[::1\])/.test(req.get('host') || '') ? req.protocol : 'https'}://${req.get('host')}`;
 const PUBLIC_PAGES = [['/', 'index.html'], ['/panduan', 'panduan.html'], ['/syarat', 'syarat.html'], ['/privasi', 'privasi.html']];
+// domain yang khusus untuk game: HALAMAN_UTAMA=/kampung/ membuat alamat utama langsung membuka game
+const utama = env('HALAMAN_UTAMA'); if (/^\/[a-z0-9-]+\/?$/i.test(utama)) app.get('/', (req, res) => res.redirect(302, utama));
 const SITEMAP_PAGES = [...PUBLIC_PAGES, ['/kampung/', 'kampung/index.html']];
 const waNumber = n => String(n || '').replace(/\D/g, '').replace(/^0/, '62');
 // profil media sosial resmi, dipakai di data terstruktur (sameAs) dan footer
