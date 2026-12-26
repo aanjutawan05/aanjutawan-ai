@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<title>Kampung Indonesia</title>
+<meta name="claude:search" content="Kampung Indonesia adalah game simulasi kehidupan desa 3D di browser. Pemain memilih satu dari 83.762 desa dan kelurahan di Indonesia di peta, lalu bertani, memancing, berdagang, sekolah, ronda, dan menyapa tetangga. Tampilan low-poly cerah dengan rumah adat tiap provinsi. Mirip game life simulation dan farming.">
+<meta name="description" content="Game 3D kehidupan kampung: pilih satu dari 83.762 desa dan kelurahan di Indonesia, lalu bertani, memancing, berdagang, sekolah, dan ronda bersama warga.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0b6477">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d8202a'/%3E%3Cpath d='M4 17L16 6l12 11h-4v9H8v-9z' fill='%23fff6df'/%3E%3Cpath d='M13 26v-6h6v6z' fill='%23d8202a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Titan+One&display=swap">
+<link rel="stylesheet" href="gaya.css"></head><body>
+<canvas id="dunia" aria-label="Dunia kampung 3D" tabindex="-1"></canvas>
+<main id="awal">
+  <header class="judul"><h1>Kampung Indonesia</h1><p>Pilih desamu di peta, lalu hidup sebagai warganya: bertani, melaut, jualan, sekolah, ronda.</p><button id="lanjut" hidden></button></header>
+  <section id="peta-awal" class="peta"></section>
+  <footer id="kaki"><div class="pilih-t"><b id="pilihan-desa">Belum ada desa terpilih</b><span id="pilihan-ket">Klik provinsi di peta atau cari nama desa</span></div><button id="ke-tokoh" class="besar" disabled>Tinggal di sini</button></footer>
+  <p class="sumber">Nama wilayah: Kepmendagri No. 300.2.2-2430 Tahun 2025. Batas wilayah: BPS (2020) via HDX, CC BY 3.0 IGO. Tata letak kampung adalah rekaan.</p>
+</main>
+<div id="hud" hidden>
+  <section id="tl"><div id="tempat-nama"><b></b><span></span></div><div id="butuh"></div><button id="misi"></button></section>
+  <section id="tr"><div id="dompet"><b></b><span></span></div><canvas id="mini" width="300" height="300" role="img" aria-label="Peta kecil desa"></canvas></section>
+  <nav id="menu"><button data-m="tas">Tas</button><button data-m="peta">Pergi</button><button data-m="warga">Warga</button><button data-m="bantuan">Cara main</button><button data-m="suara" id="tb-suara">Suara: nyala</button></nav>
+  <div id="stik" aria-hidden="true"><i></i></div>
+  <div id="aksi"><button id="tb-kendaraan">Sepeda</button><button id="tb-aksi" hidden></button></div>
+  <div id="tugas" hidden></div>
+</div>
+<div id="label" aria-hidden="true"></div>
+<div id="kabar" role="status"></div>
+<div id="dialog" hidden></div>
+<div id="redup"><p></p></div>
+<div id="muat"><p>Menyiapkan peta Indonesia…</p></div>
+<script type="module" src="js/game.js"></script>
+</body></html>

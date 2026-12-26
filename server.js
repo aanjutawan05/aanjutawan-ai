@@ -464,6 +464,7 @@ app.get('/reset', page('reset.html'));
 // alamat kanonik selalu https (kecuali saat dicoba di komputer sendiri)
 const siteUrl = req => CFG.baseUrl || `${/^(localhost|127\.|\[::1\])/.test(req.get('host') || '') ? req.protocol : 'https'}://${req.get('host')}`;
 const PUBLIC_PAGES = [['/', 'index.html'], ['/panduan', 'panduan.html'], ['/syarat', 'syarat.html'], ['/privasi', 'privasi.html']];
+const SITEMAP_PAGES = [...PUBLIC_PAGES, ['/kampung/', 'kampung/index.html']];
 const waNumber = n => String(n || '').replace(/\D/g, '').replace(/^0/, '62');
 // profil media sosial resmi, dipakai di data terstruktur (sameAs) dan footer
 const SOCIAL = [['Instagram', 'https://www.instagram.com/aanjutawan05']];
@@ -554,12 +555,18 @@ Disallow: /lupa
 Sitemap: ${siteUrl(req)}/sitemap.xml
 `));
 app.get('/sitemap.xml', (req, res) => {
-  const base = siteUrl(req), urls = PUBLIC_PAGES.map(([p, f]) => `  <url><loc>${base}${p}</loc><lastmod>${new Date(fs.statSync(path.join(ROOT, 'public', f)).mtime).toISOString().slice(0, 10)}</lastmod></url>`);
+  const base = siteUrl(req), urls = SITEMAP_PAGES.map(([p, f]) => `  <url><loc>${base}${p}</loc><lastmod>${new Date(fs.statSync(path.join(ROOT, 'public', f)).mtime).toISOString().slice(0, 10)}</lastmod></url>`);
   res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
 });
 app.get('/admin', (req, res) => req.user?.admin ? res.sendFile(path.join(ROOT, 'app', 'admin.html')) : res.redirect('/masuk?next=/admin'));
 app.get('/studio', (req, res) => !req.user ? res.redirect('/masuk?next=/studio') : !(req.user.paid || req.user.admin) ? res.redirect('/akun') : res.sendFile(path.join(ROOT, 'app', 'studio.html')));
 app.get('/carousel', (req, res) => !req.user ? res.redirect('/masuk?next=/carousel') : !(req.user.paid || req.user.admin) ? res.redirect('/akun') : res.sendFile(path.join(ROOT, 'app', 'carousel.html')));
+// ---------- game Kampung Indonesia ----------
+// berkas game selalu divalidasi ulang (ETag) supaya pembaruan langsung terpakai
+const GAME = path.join(ROOT, 'public', 'kampung');
+app.get('/kampung', (req, res) => req.path.endsWith('/') ? res.sendFile(path.join(GAME, 'index.html')) : res.redirect(301, '/kampung/'));
+app.use('/kampung', express.static(GAME, { index: false, redirect: false, setHeaders: r => r.setHeader('Cache-Control', 'no-cache') }));
+
 app.use(express.static(path.join(ROOT, 'public'), { index: false, maxAge: '7d' }));
 app.use((req, res) => res.status(404).sendFile(path.join(ROOT, 'public', '404.html')));
 

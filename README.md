@@ -10,6 +10,7 @@ Website pembuat video Reels otomatis: landing page, akun, pembayaran sekali baya
 | `public/` | Halaman publik: landing (`index.html`), masuk/daftar, akun, syarat layanan, kebijakan privasi, gambar dan video contoh |
 | `app/studio.html` | Studio pembuat video (hanya untuk pengguna yang sudah bayar) |
 | `app/admin.html` | Panel admin |
+| `public/kampung/` | Game 3D Kampung Indonesia, terbuka untuk umum di `/kampung/` |
 | `~/aanjutawan-ai-data/` | Dibuat otomatis **di luar folder aplikasi**: `db.json` (pengguna, pesanan, pengaturan), `secret.key`, dan backup harian. Tidak terhapus saat update. |
 | `.env.example` | Contoh pengaturan (semuanya opsional) |
 
@@ -150,3 +151,13 @@ Pembuatan video cepat (lebih cepat dari durasi video) memakai WebCodecs: Chrome,
 - Font Sora, Inter, Caveat, Permanent Marker, VT323, Playfair Display, Bebas Neue, Press Start 2P - SIL Open Font License, dimuat dari Google Fonts
 
 Halaman Syarat Layanan dan Kebijakan Privasi adalah draf umum. Sesuaikan dengan usahamu, dan sebaiknya diperiksa oleh ahli hukum sebelum mulai berjualan.
+
+## Game Kampung Indonesia (`/kampung/`)
+
+Game simulasi kehidupan desa 3D yang berjalan sepenuhnya di browser (HP dan laptop), tanpa login dan tanpa server tambahan. Pemain memilih satu dari 83.762 desa/kelurahan, lalu bertani, memancing, berdagang, sekolah, narik ojek, ronda, main bola, tampil di panggung seni, dan bepergian ke desa lain.
+
+- **Nama wilayah asli, tata letak rekaan.** Desa disusun otomatis dari kode wilayahnya, jadi desa yang sama selalu tampil sama. Pesisir dan arah gunung mengikuti data lokasi; jalan dan bangunannya bukan peta asli.
+- **Ciri daerah** (rumah adat, salam, makanan, kesenian, hasil bumi) diatur per provinsi di `public/kampung/js/budaya.js`.
+- **Simpanan** ada di browser pemain (localStorage), belum di akun.
+- **Memperbarui data wilayah:** ambil paket `@nusawilayah/data` dan `@nusawilayah/geo-data`, lalu jalankan `node tools/bangun-data-kampung.mjs <dist data> <dist geo-data>`.
+- **Sumber:** Kepmendagri No. 300.2.2-2430 Tahun 2025 (nama); BPS 2020 via HDX, CC BY 3.0 IGO (batas wilayah, wajib dicantumkan); three.js (MIT).

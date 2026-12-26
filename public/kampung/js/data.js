@@ -1,0 +1,34 @@
+import { GUNUNG, BUDAYA } from './budaya.js';
+const cache = new Map();
+export const ambil = n => { if (!cache.has(n)) cache.set(n, fetch(`data/${n}.json`).then(r => { if (!r.ok) throw Error('Data ' + n + ' gagal dimuat'); return r.json(); }).catch(e => { cache.delete(n); throw e; })); return cache.get(n); };
+export let PETA = [];
+export async function muatPeta() { PETA = await ambil('peta'); return PETA; }
+export const prov = k => PETA.find(p => p[0] === k);
+export const acak = s => { let h = 1779033703 ^ s.length; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  return () => { h |= 0; h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+export const jarak = (a, b) => { const R = Math.PI / 180, x = Math.sin((b.lat - a.lat) * R / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin((b.lon - a.lon) * R / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+const pisah = s => s ? s.split(';').map(d => [d.slice(0, 4), d.slice(4)]) : [];
+export const daftarDesa = kec => pisah(kec[5]);
+// objek lokasi lengkap dari potongan data
+export function lokasi(kp, kab, kec, d) {
+  const l = { kode: `${kp}.${kab[0]}.${kec[0]}.${d[0]}`, desa: d[1], kel: d[0][0] === '1', kec: kec[1], kab: kab[1], prov: prov(kp)[1], kp, lon: kec[2], lat: kec[3], pesisir: !!kec[4], budaya: BUDAYA[kp] };
+  l.kota = l.kel && (/^Kota /.test(l.kab) || kp === '31');
+  let g = null; for (const [n, la, lo, t] of GUNUNG) { const km = jarak(l, { lat: la, lon: lo }); if (km < 45 && (!g || km / t < g.km / g.t)) g = { n, km, t, arah: Math.atan2(lo - l.lon, la - l.lat) }; }
+  l.gunung = g;
+  l.alam = l.pesisir ? 'pesisir' : l.kota ? 'kota' : (g && g.km < 15) || kp === '95' ? 'pegunungan' : kp === '53' ? 'sabana' : ['61', '62', '64', '65', '93', '14'].includes(kp) ? 'sungai' : 'persawahan';
+  l.sebut = kp === '13' && !l.kel ? 'Nagari' : kp[0] === '9' && !l.kel ? 'Kampung' : kp === '11' && !l.kel ? 'Gampong' : l.kel ? 'Kelurahan' : 'Desa';
+  return l;
+}
+export async function dariKode(kode) { const [p, k, c, d] = kode.split('.'), a = await ambil(p), kab = a.find(x => x[0] === k), kec = kab?.[5].find(x => x[0] === c), ds = kec && daftarDesa(kec).find(x => x[0] === d); return ds ? lokasi(p, kab, kec, ds) : null; }
+export async function acakDesa(kp, r = Math.random) { const p = kp || PETA[Math.floor(r() * PETA.length)][0], a = await ambil(p), kab = a[Math.floor(r() * a.length)], kec = kab[5][Math.floor(r() * kab[5].length)], ds = daftarDesa(kec); return ds.length ? lokasi(p, kab, kec, ds[Math.floor(r() * ds.length)]) : acakDesa(kp, r); }
+export async function cari(q, kemajuan) {
+  q = q.trim().toLowerCase(); if (q.length < 3) return [];
+  let n = 0; const semua = await Promise.all(PETA.map(async p => { const a = await ambil(p[0]); kemajuan?.(++n, PETA.length); return [p[0], a]; }));
+  const kata = q.split(/[\s,]+/), hasil = [];
+  for (const [kp, a] of semua) for (const kab of a) for (const kec of kab[5]) {
+    const atas = `${kec[1]} ${kab[1]} ${prov(kp)[1]}`.toLowerCase();
+    if (!kec[5].toLowerCase().includes(kata[0]) && !atas.includes(kata[0])) continue;
+    for (const d of daftarDesa(kec)) { const n = d[1].toLowerCase(), t = n + ' ' + atas; if (kata.every(k => t.includes(k))) hasil.push([n === q ? 0 : n.startsWith(q) ? 1 : n.includes(q) ? 2 : n.startsWith(kata[0]) ? 3 : kec[1].toLowerCase().startsWith(kata[0]) ? 4 : 5, kp, kab, kec, d]); }
+  }
+  return hasil.sort((x, y) => x[0] - y[0] || x[4][1].localeCompare(y[4][1])).slice(0, 40).map(h => lokasi(...h.slice(1)));
+}
