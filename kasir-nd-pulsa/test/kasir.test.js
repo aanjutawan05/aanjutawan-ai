@@ -108,3 +108,8 @@ test('tarif admin bertingkat', async () => {
   assert.deepEqual(p.tarif, [[100000, 2000], [200000, 3000], [null, 5000]]); assert.equal(p.harga, 2000);
   for (const tarif of ['100.000', 'abc = 2', '200 = 1\n100 = 2', 'seterusnya = 1\n100 = 2', '100 = -1', '100 =']) assert.equal((await a('POST', '/produk', { ...b, tarif })).kode, 400, tarif);
 });
+test('alamat app.js dan app.css berubah mengikuti isinya', async () => {
+  const asal = URL_.replace('/api', ''), r = await fetch(asal + '/'), t = await r.text(), v = t.match(/\/app\.(?:js|css)\?v=[0-9a-f]{12}"/g);
+  assert.equal(r.headers.get('cache-control'), 'no-cache'); assert.equal(v?.length, 2);
+  for (const x of v) assert.equal((await fetch(asal + x.slice(0, -1))).status, 200);
+});
