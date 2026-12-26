@@ -578,7 +578,8 @@ HAL.setelan = async el => {
 const formUser = x => {
   const o = x?.peran === 'pemilik';
   return formulir(x ? `Ubah akun ${o ? 'owner' : 'kasir'}` : 'Tambah kasir', `${isian('Nama', 'nama', { nilai: x?.nama, attr: 'required', ket: o ? '' : 'Dipakai kasir untuk masuk.' })}${isian(o ? 'Nomor HP (opsional)' : 'Nomor HP', 'hp', { tipe: 'tel', nilai: x?.hp, attr: o ? '' : 'required' })}${isian(x ? 'Kata sandi baru (kosongkan bila tetap)' : 'Kata sandi', 'sandi', { tipe: 'password', isi: 'new-password', attr: x ? '' : 'required minlength="6"', ket: 'Minimal 6 karakter.' })}${x ? `<label class="cek"><input type="checkbox" name="aktif" ${x.aktif ? 'checked' : ''}> Boleh masuk</label>` : ''}`,
-    async d => { await api(x ? 'PUT' : 'POST', '/pengguna' + (x ? '/' + x.id : ''), { ...d, peran: x?.peran || 'kasir' }); toast('Akun tersimpan'); segar(); });
+    async d => { await api(x ? 'PUT' : 'POST', '/pengguna' + (x ? '/' + x.id : ''), { ...d, peran: x?.peran || 'kasir' }); toast('Akun tersimpan'); segar(); },
+    { ekstra: x && x.id !== S.user.id ? `<button class="btn bahaya" data-aksi="userHapus" data-id="${x.id}" data-n="${esc(x.nama)}">Hapus ${o ? 'akun ini' : 'karyawan'}</button>` : '' });
 };
 
 // ---------- semua tombol ----------
@@ -610,7 +611,8 @@ const A = {
   mutasi: async d => { const l = await api('GET', `/akun/${d.id}/mutasi`); buka('Mutasi ' + cari(S.akun, d).nama, l.length ? `<div class="gulung"><table><thead><tr><th>Waktu</th><th>Keterangan</th><th class="kanan">Jumlah</th><th class="kanan">Saldo</th></tr></thead><tbody>${l.map(m => `<tr><td class="redup" style="white-space:nowrap">${waktu(m.waktu)}</td><td>${esc(m.jenis[0].toUpperCase() + m.jenis.slice(1))}<div class="kecil redup">${esc(m.ket)}</div></td><td class="kanan ${m.jumlah < 0 ? 'min' : 'plus'}">${m.jumlah > 0 ? '+' : ''}${rp(m.jumlah)}</td><td class="kanan">${rp(m.saldo)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="kosong">Belum ada mutasi.</p>', { luas: 1 }); },
   keluarBaru: () => formulir('Catat pengeluaran', `${isian('Keperluan', 'kategori', { attr: 'required list="kk"' })}<datalist id="kk"><option>Listrik<option>Internet<option>Gaji<option>Sewa<option>Makan<option>Perlengkapan</datalist>${isian('Jumlah', 'jumlah', { uang: 1, attr: 'class="duit" required' })}${bos() ? isian('Dibayar dari', 'akun_id', { pilihan: akunPilih() }) : '<p class="redup kecil">Diambil dari kas laci.</p>'}${isian('Keterangan (opsional)', 'ket')}`, async d => { await api('POST', '/pengeluaran', d); toast('Pengeluaran tercatat'); segar(); }),
   keluarHapus: d => yakin('Hapus pengeluaran?', 'Uangnya dikembalikan ke saldo asal.', 'Hapus', async () => { await api('DELETE', '/pengeluaran/' + d.id); segar(); }),
-  userBaru: () => formUser(), userUbah: d => formUser(cari(S.pengguna, d)),
+  userBaru: () => formUser(), userHapus: d => yakin(`Hapus ${d.n}?`, 'Akun ini langsung tidak bisa masuk lagi. Riwayat transaksinya tetap tersimpan.', 'Hapus', async () => { await api('DELETE', '/pengguna/' + d.id); toast('Akun dihapus'); segar(); }),
+  userUbah: d => formUser(cari(S.pengguna, d)),
 };
 document.addEventListener('click', async e => { const b = e.target.closest('[data-aksi]'); if (!b || b.disabled) return; try { await A[b.dataset.aksi](b.dataset); } catch (x) { toast(x.message, 1); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('tr[data-aksi]')) e.target.click(); if (e.key === 'F2' && $('#nota') && !dlg.open && S.cart.length) { e.preventDefault(); bayar(); } });
