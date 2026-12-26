@@ -36,3 +36,7 @@ Semua data ada di `kasir.db` (SQLite). Cadangan harian disimpan 14 hari di folde
 - Pembatalan mengembalikan saldo dan stok, tetapi riwayatnya tidak dihapus.
 
 Font Archivo: SIL Open Font License (`public/assets/archivo.LICENSE.txt`).
+
+## Logo
+
+`public/assets/logo/` berisi ikon aplikasi resmi tiap brand (sumber: Google Play), dipakai hanya untuk menandai layanan yang dijual. Merek dagang tetap milik pemiliknya. Logo dicocokkan otomatis dari isian Operator / merek, lalu dari nama produk (`LOGO` di `public/app.js`). Produk tanpa brand memakai ikon gambar.

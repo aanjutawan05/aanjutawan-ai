@@ -113,3 +113,9 @@ test('alamat app.js dan app.css berubah mengikuti isinya', async () => {
   assert.equal(r.headers.get('cache-control'), 'no-cache'); assert.equal(v?.length, 2);
   for (const x of v) assert.equal((await fetch(asal + x.slice(0, -1))).status, 200);
 });
+test('bayar tagihan pelanggan: saldo server berkurang sebesar tagihan, admin jadi laba', async () => {
+  const { d } = await a('POST', '/produk', { nama: 'Kredit Motor Honda (FIF)', kategori: 'tagihan', tipe: 'jasa', modal: 0, harga: 0, akun_id: akun[1].id, tarif: '500.000 = 4.000\nseterusnya = 7.000' }), s0 = await saldo();
+  const t = await jual(a, { item: [{ id: d.id, tujuan: '1234567890 a.n. Budi', nominal: 850000, admin: 7000 }] });
+  assert.equal(t.d.total, 857000); assert.equal(t.d.laba, 7000); const s1 = await saldo();
+  assert.equal(s1.server, s0.server - 850000); assert.equal(s1.kas, s0.kas + 857000);
+});
