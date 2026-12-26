@@ -11,6 +11,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { cariTempat, bacaDaftar } from './kampung-tempat.js';
 import { cuacaDesa } from './kampung-cuaca.js';
+import { simpananGame, semuaSimpanan, pulihkanSimpanan } from './kampung-simpanan.js';
 import { kampungBersama } from './kampung-online.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -215,6 +216,7 @@ const PRIVATE = /^\/(api\/|akun|admin|studio|carousel|masuk|lupa|reset|auth\/)/;
 app.use((req, res, next) => { if (PRIVATE.test(req.path)) { res.setHeader('Cache-Control', 'private, no-store, max-age=0'); res.setHeader('Vary', 'Cookie'); } next(); });
 app.get('/api/kampung/cuaca', cuacaDesa(req => limited('cuaca:' + req.ip, 60, 6e4)));
 app.get('/api/kampung/tempat', cariTempat({ daftar: () => { syncDb(); return db.tempat || []; }, batas: (req, j) => limited('tempat' + j + ':' + req.ip, j === 'l' ? 120 : 20, 6e4) }));
+app.use('/api/kampung/simpanan', simpananGame({ folder: DATA_DIR, pengguna: req => { syncDb(); return readSession(req); }, batas: req => limited('simpan:' + req.user.id, 40, 6e4) }));
 app.use('/api/kampung', kampungBersama(DATA_DIR)); // pemain game yang sedang daring, tanpa database
 app.use((req, res, next) => { syncDb(); req.user = readSession(req); next(); });
 const needLogin = (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Silakan masuk dulu.' });
@@ -538,7 +540,7 @@ app.post('/api/admin/payment', needAdmin, async (req, res) => {
 // unduh seluruh data (akun, pesanan, pengaturan) sebagai satu file JSON
 app.get('/api/admin/backup', needAdmin, (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="aanjutawan-backup-${new Date().toISOString().slice(0, 10)}.json"`);
-  res.type('application/json').send(JSON.stringify(db, null, 1));
+  res.type('application/json').send(JSON.stringify({ ...db, simpananGame: semuaSimpanan(DATA_DIR) }, null, 1));
 });
 // pulihkan dari file backup; data saat ini disimpan dulu ke folder backups
 app.post('/api/admin/restore', needAdmin, async (req, res) => {
@@ -546,7 +548,7 @@ app.post('/api/admin/restore', needAdmin, async (req, res) => {
   if (!Array.isArray(b.users) || !Array.isArray(b.orders) || !b.users.every(u => u && u.id && u.email && u.pass)) return res.status(400).json({ error: 'File ini bukan backup Aanjutawan Ai yang valid.' });
   if (!b.users.some(u => u.admin)) return res.status(400).json({ error: 'Backup tidak berisi akun admin, jadi tidak dipulihkan.' });
   try { fs.mkdirSync(BACKUP_DIR, { recursive: true }); fs.writeFileSync(path.join(BACKUP_DIR, `sebelum-pulih-${Date.now()}.json`), JSON.stringify(db)); } catch (e) { return res.status(500).json({ error: 'Gagal menyimpan data saat ini sebelum memulihkan.' }); }
-  db = Object.assign(JSON.parse(EMPTY_DB), b); await persist();
+  const { simpananGame: sg, ...isi } = b; db = Object.assign(JSON.parse(EMPTY_DB), isi); await persist(); try { pulihkanSimpanan(DATA_DIR, sg); } catch (e) { return res.status(500).json({ error: 'Akun dan pesanan sudah pulih, tetapi kemajuan game gagal dipulihkan.' }); }
   res.json({ ok: true, users: db.users.length, orders: db.orders.length });
 });
 // link reset manual untuk dikirim admin lewat WhatsApp

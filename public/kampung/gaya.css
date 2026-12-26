@@ -76,3 +76,5 @@ kbd{font:700 14px Figtree,sans-serif;background:var(--garis);border-radius:6px;p
 @media(max-height:520px){#menu{grid-template-columns:repeat(4,1fr);width:min(600px,74vw)}}
 #hud.buka #stik,#hud:has(#tl.buka) #stik{display:none}
 #muat button{min-height:48px;padding:10px 26px;border:0;border-radius:14px;background:var(--merah,#d8202a);color:#fff;font:800 17px Figtree,sans-serif;justify-self:center}
+#b-simpan{flex-basis:100%;margin:0;font-size:14.5px;font-weight:600}#beranda footer #b-simpan a[hidden],#b-akun[hidden]{display:none}#beranda footer #b-simpan a{min-height:36px}
+.pilih-simpanan{display:grid;gap:12px;width:min(440px,100%)}.pilih-simpanan p{margin:0 0 6px}#muat .pilih-simpanan button{display:grid;gap:3px;width:100%;text-align:left;padding:14px 18px;background:#fff;color:#10242b}#muat .pilih-simpanan button small{font:600 14px/1.4 Figtree,sans-serif}#muat .pilih-simpanan>small{font-size:14px}
