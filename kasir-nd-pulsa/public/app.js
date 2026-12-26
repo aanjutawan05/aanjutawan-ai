@@ -41,7 +41,7 @@ const waNomor = s => rapiNomor(s).replace(/^0/, '62');
 // ---------- logo otomatis: dicocokkan dari operator / merek, lalu dari nama produk ----------
 const LOGO = [['bri', /\bbri(va|mo|zzi)?\b/], ['bca', /\bbca\b/], ['mandiri', /mandiri|livin/], ['seabank', /sea ?bank/],
   ['telkomsel', /telkomsel|\btsel\b|simpati/], ['byu', /\bby\.?u\b|\bbayu\b/], ['indosat', /indosat|\b[ia]m3\b|\bisat\b/], ['axis', /\baxis\b/], ['xl', /\bxl\b/], ['tri', /\b(tri|three)\b/], ['smartfren', /smart ?fr/],
-  ['dana', /\bdana\b/], ['ovo', /\bovo\b/], ['gopay', /go-?pay|gojek/], ['linkaja', /link ?aja/], ['shopeepay', /shopee/], ['maxim', /maxim/], ['fif', /honda|\bfif/], ['adira', /adira/], ['baf', /yamaha|\bbaf\b/], ['bpjs', /bpjs/], ['pln', /\bpln\b|listrik/]];
+  ['dana', /\bdana\b/], ['ovo', /\bovo\b/], ['gojek', /gojek/], ['grab', /\bgrab\b/], ['gopay', /go-?pay/], ['astrapay', /astra ?pay/], ['isaku', /\bi\.?saku\b/], ['doku', /\bdoku\b/], ['linkaja', /link ?aja/], ['shopeepay', /shopee/], ['maxim', /maxim/], ['fif', /honda|\bfif/], ['adira', /adira/], ['baf', /yamaha|\bbaf\b/], ['bpjs', /bpjs/], ['pln', /\bpln\b|listrik/]];
 const cariLogo = t => { t = String(t || '').toLowerCase(); return LOGO.filter(([, r]) => r.test(t)).map(x => x[0]); };
 const GAMBAR = [[/kabel/, 'kabel'], [/charger|adaptor|kepala/, 'charger'], [/headset|handset|earphone|tws/, 'headset'], [/parfum/, 'parfum'], [/tali/, 'tali'], [/pdam|\bair\b/, 'air'], [/bpjs/, 'sehat'], [/wifi|internet|indihome/, 'data'], [/\btv\b/, 'tv'], [/motor/, 'motor'], [/bank/, 'bank'], [/kredit|cicilan|angsuran/, 'kalender'], [/pascabayar/, 'pulsa'], [/tagihan/, 'riwayat'], [/tarik tunai/, 'tunai'], [/transfer|bank/, 'bank'], [/nelp|telp/, 'telepon']];
 // nomor: untuk produk semua operator, logo mengikuti nomor HP yang diketik
@@ -209,9 +209,10 @@ function tambah(p) {
   tanyaItem(p, { tujuan: no }, c => { S.cart.push(c); S.q = $('#q').value = ''; rak(); });
 }
 // kolom nomor per layanan: labelnya mengikuti nama produk, mis. Nomor DANA, Nomor rekening, Nomor meter
+const EWALLET = { dana: 'DANA', gopay: 'GoPay', ovo: 'OVO', shopeepay: 'ShopeePay', linkaja: 'LinkAja', astrapay: 'AstraPay', 'i.saku': 'i.saku', doku: 'DOKU' };
 const BANK = ['BRI', 'BCA', 'BNI', 'Mandiri', 'BSI', 'BTN', 'CIMB Niaga', 'Danamon', 'Permata', 'SeaBank', 'Bank Jago', 'Allo Bank', 'Neo Commerce', 'blu by BCA', 'Jenius'];
 function isianNomor(p) {
-  const n = p.nama, k = p.kategori, ada = re => re.test(n), ew = /\b(dana|gopay|ovo|shopeepay|linkaja)\b/i.exec(`${p.operator} ${n}`)?.[1];
+  const n = p.nama, k = p.kategori, ada = re => re.test(n), ew = /\b(dana|gopay|ovo|shopeepay|linkaja|astrapay|i\.saku|doku)\b/i.exec(`${p.operator} ${n}`)?.[1];
   if (p.tipe === 'tarik') return { label: 'Nomor rekening / e-wallet pelanggan (opsional)', bank: BANK, bankOpsional: 1, nama: 'Nama pelanggan (opsional)', hp: 1 };
   if (['pulsa', 'data'].includes(k)) return { label: 'Nomor HP' };
   if (k === 'pln') return { label: 'Nomor meter / ID pelanggan', nama: 'Nama pelanggan (opsional)', hp: 1 };
@@ -219,8 +220,9 @@ function isianNomor(p) {
   if (k === 'tagihan') return ada(/kredit|cicilan|pinjaman|utang/i) ? { label: 'Nomor kontrak', nama: 'Nama pelanggan', wajibNama: 1, hp: 1 } : { label: ada(/pulsa/i) ? 'Nomor HP' : 'Nomor / ID pelanggan', nama: 'Nama pelanggan (opsional)', hp: !ada(/pulsa/i) };
   if (ada(/briva/i)) return { label: 'Nomor BRIVA', nama: 'Atas nama (opsional)', hp: 1 };
   if (ada(/brizzi|e-?money|flazz|tapcash/i)) return { label: 'Nomor kartu', hp: 1 };
-  if (ada(/maxim|grab|gojek|driver/i) && !ew) return { label: 'Nomor HP / ID driver', nama: 'Nama driver (opsional)' };
-  if (ew || k === 'ewallet') return { label: ew ? `Nomor ${ { dana: 'DANA', gopay: 'GoPay', ovo: 'OVO', shopeepay: 'ShopeePay', linkaja: 'LinkAja' }[ew.toLowerCase()]}` : 'Nomor HP e-wallet', nama: 'Atas nama (opsional)' };
+  if (k === 'ewallet' && ada(/lainnya/i)) return { label: 'Nomor HP e-wallet', bank: ['Sakuku', 'Flip'], namaBank: 'Nama e-wallet', nama: 'Atas nama (opsional)' };
+  if (ada(/driver/i) || (ada(/maxim|grab|gojek/i) && !ew)) return { label: 'Nomor HP / ID driver', nama: 'Nama driver (opsional)' };
+  if (ew || k === 'ewallet') return { label: ew ? `Nomor ${EWALLET[ew.toLowerCase()]}` : 'Nomor HP e-wallet', nama: 'Atas nama (opsional)' };
   if (ada(/transfer|kirim uang/i)) { const b = BANK.filter(x => new RegExp(`\\b${x}\\b`, 'i').test(n)); return { label: 'Nomor rekening', bank: b.length ? b : BANK, pilih: b.length > 0, nama: 'Atas nama', wajibNama: 1, hp: 1, rek: 1 }; }
   return { label: 'Nomor tujuan', nama: 'Atas nama (opsional)', hp: 1 };
 }
@@ -229,7 +231,7 @@ function tanyaItem(p, c, simpan) {
   const I = isianNomor(p), label = I.label;
   const angkaSaja = (['pulsa', 'data', 'ewallet', 'pln'].includes(p.kategori) || I.rek) && p.tipe !== 'tarik', min = I.rek ? 6 : butuhPanjang(p), bebas = p.tipe === 'jasa' || p.tipe === 'tarik', akun = S.akun.find(a => a.id === p.akun_id)?.nama || 'rekening';
   const f = formulir(p.nama, `${bebas ? isian('Nominal', 'nominal', { uang: 1, nilai: c.nominal || '', attr: 'class="duit" required' }) + isian('Biaya admin', 'admin', { uang: 1, nilai: c.admin ?? p.harga }) : ''}
-    ${!I.bank ? '' : I.pilih ? isian('Bank tujuan', 'bank', { nilai: c.bank || '', attr: 'required', pilihan: [['', 'Pilih bank'], ...I.bank.map(b => [b, b])] }) : isian(I.bankOpsional ? 'Bank / e-wallet (opsional)' : 'Bank tujuan', 'bank', { nilai: c.bank || '', attr: `list="lb" maxlength="40" ${I.bankOpsional ? '' : 'required'}` }) + `<datalist id="lb">${I.bank.map(b => `<option value="${b}">`).join('')}</datalist>`}
+    ${!I.bank ? '' : I.pilih ? isian('Bank tujuan', 'bank', { nilai: c.bank || '', attr: 'required', pilihan: [['', 'Pilih bank'], ...I.bank.map(b => [b, b])] }) : isian(I.namaBank || (I.bankOpsional ? 'Bank / e-wallet (opsional)' : 'Bank tujuan'), 'bank', { nilai: c.bank || '', attr: `list="lb" maxlength="40" ${I.bankOpsional ? '' : 'required'}` }) + `<datalist id="lb">${I.bank.map(b => `<option value="${b}">`).join('')}</datalist>`}
     ${isian(label, 'tujuan', { nilai: c.tujuan || '', attr: `${p.tipe === 'tarik' ? '' : 'required'} maxlength="60" ${angkaSaja ? 'inputmode="tel" class="duit"' : ''}` })}
     ${I.nama ? isian(I.nama, 'penerima', { nilai: c.penerima || '', attr: `maxlength="60" ${I.wajibNama ? 'required' : ''}` }) : ''}${I.hp ? isian('Nomor HP pelanggan (opsional)', 'hp', { tipe: 'tel', nilai: c.hp || '' }) : ''}<p class="info" id="ket" hidden></p>`,
     d => {
