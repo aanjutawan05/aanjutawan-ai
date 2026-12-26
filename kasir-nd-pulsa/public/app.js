@@ -366,34 +366,69 @@ dlg.addEventListener('change', e => { if (e.target.dataset?.sn) simpanSn().then(
 const PRN = { get cara() { try { return localStorage.getItem('nd_printer') || ''; } catch { return ''; } }, set cara(v) { try { localStorage.setItem('nd_printer', v); } catch {} }, alat: null, jalur: null, sibuk: false };
 const LAYANAN = ['000018f0-0000-1000-8000-00805f9b34fb', '0000ff00-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
 const batasWaktu = (j, ms, pesan) => { let w; return Promise.race([j, new Promise((_, x) => { w = setTimeout(() => x(new Error(pesan)), ms); })]).finally(() => clearTimeout(w)); };
+// jalur tulis yang biasa dipakai tiap layanan di atas, untuk browser yang tidak melaporkan sifat jalurnya
+const TULIS = ['00002af1-0000-1000-8000-00805f9b34fb', '0000ff02-0000-1000-8000-00805f9b34fb', '0000ffe1-0000-1000-8000-00805f9b34fb', '0000fff2-0000-1000-8000-00805f9b34fb', '0000ae01-0000-1000-8000-00805f9b34fb', '49535343-8841-43f4-a8d4-ecbe34729bb3', 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f', '6e400002-b5a3-f393-e0a9-e50e24dcca9e'];
+// browser Bluetooth di iPhone bisa menulis UUID dengan huruf besar atau bentuk pendek ("18F0")
+const uuid = v => { const x = String(v ?? '').toLowerCase().replace(/^0x/, ''); return /^[0-9a-f]{4}$/.test(x) ? `0000${x}-0000-1000-8000-00805f9b34fb` : /^[0-9a-f]{8}$/.test(x) ? `${x}-0000-1000-8000-00805f9b34fb` : x; };
+const namaPrinter = n => /print|rpp|rp\d|pos|mtp|mpt|pt-?\d|xp-|thermal|58|80/i.test(n || '');
+async function cariJalur(g, nama, catat) {
+  const calon = [], periksa = async (l, id) => {
+    const u = uuid(l.uuid) || id, n = LAYANAN.indexOf(u); let isi = [];
+    try { isi = await batasWaktu(l.getCharacteristics(), 5000, 'lama'); } catch (e) { catat.push(`${u.slice(0, 8)} gagal ${e.name}`); return; }
+    for (const c of isi) {
+      const p = c.properties || {}, v = uuid(c.uuid), bisa = p.write || p.writeWithoutResponse, kenal = n >= 0 && v === TULIS[n]; catat.push(`${u.slice(0, 8)}/${v.slice(0, 8)} ${p.write ? 'W' : ''}${p.writeWithoutResponse ? 'N' : ''}`);
+      if (n >= 0 && (bisa || kenal)) calon.push([n * 2 + (kenal ? 0 : 1), c]);
+      // layanan tak dikenal hanya dipakai bila nama alatnya memang printer, supaya struk tidak terkirim ke alat lain
+      else if (n < 0 && bisa && namaPrinter(nama) && !/^000018/.test(u)) calon.push([100, c]);
+    }
+  }, terbaik = () => calon.sort((a, b) => a[0] - b[0])[0]?.[1] || null;
+  for (let i = 0; i < 2; i++) {
+    if (i) await new Promise(r => setTimeout(r, 700)); // sebagian printer baru siap sesaat setelah tersambung
+    let l = []; try { l = await batasWaktu(g.getPrimaryServices(), 5000, 'lama'); } catch (e) { catat.push(`daftar gagal ${e.name}`); }
+    for (const x of l) await periksa(x, '');
+    if (terbaik()) return terbaik();
+  }
+  for (const id of LAYANAN) { // minta satu per satu bila browser tidak mau memberi daftar lengkap
+    let l; try { l = await batasWaktu(g.getPrimaryService(id), 1500, 'lama'); } catch { continue; }
+    if (l) await periksa(l, id); if (terbaik()) return terbaik();
+  }
+  return null;
+}
 async function sambungPrinter() {
   if (PRN.jalur && PRN.alat?.gatt.connected) return PRN.jalur;
   PRN.jalur = null;
   try {
     PRN.alat ||= await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: LAYANAN });
   } catch (e) { throw new Error(e.name === 'NotFoundError' ? 'Printer belum dipilih. Nyalakan printer dan Bluetooth, lalu tekan Cetak struk lagi.' : 'Bluetooth tidak bisa dibuka. Nyalakan Bluetooth dan izinkan browser memakainya.'); }
+  const nama = PRN.alat.name || 'Tanpa nama', catat = []; let g;
   try {
     toast('Menyambungkan ke printer…');
-    await batasWaktu((async () => {
-      const g = await PRN.alat.gatt.connect(), semua = [];
-      for (const l of await g.getPrimaryServices()) for (const c of await l.getCharacteristics()) if (c.properties.write || c.properties.writeWithoutResponse) semua.push([LAYANAN.indexOf(l.uuid), c]);
-      PRN.jalur = semua.filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0])[0]?.[1] || null;
-    })(), 12000, 'lama');
+    g = await batasWaktu(PRN.alat.gatt.connect(), 12000, 'lama');
   } catch { lepasPrinter(); throw new Error('Printer tidak tersambung. Pastikan printer menyala, dekat, dan tidak sedang dipakai HP lain, lalu coba lagi.'); }
-  if (!PRN.jalur) { lepasPrinter(); throw new Error('Alat ini tidak dikenali sebagai printer struk. Tekan Cetak struk lagi, lalu pilih alat yang lain.'); }
+  PRN.jalur = await cariJalur(g || PRN.alat.gatt, nama, catat);
+  if (!PRN.jalur) { lepasPrinter(); alatAsing(nama, catat); throw new Error('Jalur cetak tidak ditemukan di alat ini.'); }
   return PRN.jalur;
+}
+function alatAsing(nama, catat) {
+  const t = `Alat: ${nama}\n${[...new Set(catat)].join('\n') || 'Tidak ada layanan yang terbaca'}\n${navigator.userAgent}`;
+  buka('Printer belum bisa dipakai', `<p><b>${esc(nama)}</b> tersambung, tetapi jalur cetaknya tidak ditemukan.</p><ol class="langkah"><li>Pastikan yang dipilih memang printernya.</li><li>Matikan printer, nyalakan lagi, lalu coba sekali lagi.</li><li>Kalau tetap gagal, kirim tangkapan layar halaman ini ke pembuat aplikasi.</li></ol><pre class="kecil" style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--latar,#F3F6F4);border-radius:10px;padding:10px 12px">${esc(t)}</pre><button class="btn besar" data-aksi="salin" data-t="${esc(t)}">Salin keterangan</button>`);
 }
 function lepasPrinter() { try { PRN.alat?.gatt.disconnect(); } catch {} PRN.alat = PRN.jalur = null; }
 async function kirimPrinter(isi) {
   if (PRN.sibuk) throw new Error('Struk sebelumnya masih dicetak. Tunggu sebentar.');
   PRN.sibuk = true;
   try {
-    const c = await sambungPrinter(), balas = c.properties.write;
+    const c = await sambungPrinter(), p = c.properties || {}, tunda = () => new Promise(r => setTimeout(r, 20));
+    const dgn = ['writeValueWithResponse', 'writeValue'], tanpa = ['writeValueWithoutResponse', 'writeValue'];
+    // cara kirim yang dilaporkan printer dicoba dulu; bila potongan pertama ditolak, pakai cara lain
+    const cara = [...new Set(p.write || !p.writeWithoutResponse ? [...dgn, ...tanpa] : [...tanpa, ...dgn])].filter(m => typeof c[m] === 'function');
     // potongan 20 byte: batas aman untuk printer Bluetooth kecil
     try {
+      const kirim = b => batasWaktu(c[cara[0]](b), 5000, 'lama');
       for (let i = 0; i < isi.length; i += 20) {
-        const p = isi.slice(i, i + 20), f = balas ? c.writeValueWithResponse : c.writeValueWithoutResponse;
-        await batasWaktu((f || c.writeValue).call(c, p), 5000, 'lama'); if (!balas) await new Promise(r => setTimeout(r, 20));
+        const b = isi.slice(i, i + 20);
+        for (;;) try { await kirim(b); break; } catch (e) { if (i || cara.length < 2 || e.message === 'lama') throw e; cara.shift(); }
+        if (cara[0] !== 'writeValueWithResponse') await tunda();
       }
     } catch { lepasPrinter(); throw new Error('Sambungan ke printer terputus. Struk mungkin tidak lengkap, coba cetak lagi.'); }
   } finally { PRN.sibuk = false; }
