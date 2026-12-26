@@ -79,7 +79,7 @@ Halaman `/panduan` berisi video tutorial bernarasi bahasa Indonesia (versi layar
 
 - Tanpa Midtrans, pembeli melihat QRIS (nominal terisi otomatis), daftar rekening bank dan e-wallet, plus **kode unik 3 digit** di nominal supaya mudah dicocokkan dengan mutasi.
 - Pembeli klik **Saya sudah bayar** (boleh melampirkan foto bukti). Admin mendapat daftar **Pembayaran perlu dicek** di `/admin`; klik **Sudah masuk, buka akses** dan akses pembeli langsung aktif. Kalau email SMTP diatur, admin juga dikirimi email.
-- Rekening, e-wallet dan QRIS diubah di `/admin` bagian **Rekening & QRIS** (QRIS bisa diunggah dari gambar QR asli).
+- Rekening, e-wallet dan QRIS diubah di `/admin` bagian **Rekening dan QRIS** (QRIS bisa diunggah dari gambar QR asli).
 - Kalau Midtrans diisi, pembeli bisa memilih bayar otomatis atau manual.
 
 ## Campur gaya (sutradara gaya)
@@ -98,7 +98,8 @@ Studio bisa membuat suara narasi dengan Gemini TTS memakai API key Gemini gratis
 
 ## Data pelanggan dan update
 
-- Data disimpan di folder **`aanjutawan-ai-data`** di folder utama akun hosting (di luar folder aplikasi), jadi update atau deploy ulang dari GitHub tidak menghapusnya. Lokasi persisnya tampil di `/admin` bagian **Data & backup**. Bisa diganti dengan variabel `DATA_DIR`.
+- Data disimpan di folder **`aanjutawan-ai-data`** di folder utama akun hosting (di luar folder aplikasi), jadi update atau deploy ulang dari GitHub tidak menghapusnya. Lokasi persisnya tampil di `/admin` bagian **Data dan backup**. Bisa diganti dengan variabel `DATA_DIR`.
+- Di Hostinger, folder itu terpisah untuk tiap domain (`/home/<akun>/domains/<domain>/aanjutawan-ai-data`), jadi akun dan pesanan dua domain tidak otomatis sama. Supaya sama, isi `DATA_DIR` keduanya dengan folder yang sama.
 - Versi lama menyimpan data di `folder-aplikasi/data`. Saat versi baru pertama kali jalan, data itu otomatis disalin ke folder baru.
 - Backup otomatis dibuat setiap hari di `aanjutawan-ai-data/backups` (14 hari terakhir).
 - Di `/admin` ada tombol **Unduh backup** (simpan ke HP/laptop) dan **Pulihkan dari file**.
@@ -113,7 +114,7 @@ Studio bisa membuat suara narasi dengan Gemini TTS memakai API key Gemini gratis
 
 Pengguna yang lupa kata sandi klik **Lupa kata sandi?** di halaman masuk.
 
-- **Dengan email (otomatis):** buat akun email di cPanel > Email Accounts (misalnya `noreply@domainkamu.com`). Lalu di `/admin` bagian **Email lupa kata sandi**, isi server SMTP (lihat "Connect Devices" di cPanel, biasanya `mail.domainkamu.com`), port `465`, alamat email dan kata sandinya. Klik **Kirim email tes** untuk mencoba. Setelah itu, pengguna langsung menerima link reset di email (berlaku 1 jam, sekali pakai).
+- **Dengan email (otomatis):** buat akun email di cPanel > Email Accounts (misalnya `noreply@domainkamu.com`). Lalu di `/admin` bagian **Email**, isi server SMTP (lihat "Connect Devices" di cPanel, biasanya `mail.domainkamu.com`), port `465`, alamat email dan kata sandinya. Klik **Kirim email tes** untuk mencoba. Setelah itu, pengguna langsung menerima link reset di email (berlaku 1 jam, sekali pakai).
 - **Tanpa email (manual):** kalau pengaturan email kosong, pengguna diarahkan chat WhatsApp admin. Admin membuka `/admin`, klik **Link reset sandi** pada pengguna tersebut, lalu salin dan kirim link-nya.
 
 Setelah kata sandi diganti, semua perangkat lain yang masih masuk dengan akun itu otomatis keluar. Pengguna juga bisa mengganti kata sandi sendiri di halaman `/akun`.

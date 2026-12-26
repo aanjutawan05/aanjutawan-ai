@@ -4,183 +4,234 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Admin · Aanjutawan Ai</title>
+<title>Admin · Aanjutawan</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/assets/site.css">
 <style>
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:22px 0}
-.stat{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px}
-.stat span{color:var(--muted);font-size:14px}.stat b{display:block;font:800 28px var(--display);margin-top:4px;white-space:nowrap}
-@media (max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.tbl{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:18px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
-th{font-weight:600;color:var(--muted);background:var(--soft)}
-td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 10px;cursor:pointer}
-.head{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:34px 0 12px}
-.head h2{font-size:22px}
-#q{max-width:280px}
-.setgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px}
-.setgrid label{margin-top:0}
-.setact{grid-column:1/-1;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-.setact .msg{margin:0}
-@media (max-width:760px){.setgrid{grid-template-columns:minmax(0,1fr)}}
-.rv{display:grid;gap:12px}
-.rvc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;background:#fff;border:2px solid #ffb020;border-radius:18px;padding:14px 16px}
-.rvc .amt{font:800 24px var(--display)}
-.rvc .who{font-size:14px;color:var(--muted);line-height:1.5}
-.rvc .who b{color:var(--ink);font-size:15px}
-.rvc img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
-.rvc .noimg{width:64px;height:64px;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-size:11px;color:var(--muted);text-align:center}
-.rvc .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.rvc .ok{background:#16a34a;color:#fff;border-color:#16a34a}
-@media (max-width:700px){.rvc{grid-template-columns:auto minmax(0,1fr)}.rvc .acts{grid-column:1/-1;justify-content:stretch}.rvc .acts button{flex:1}}
-.empty{color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:18px;padding:18px;margin:0}
-.pmrow{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
-.pmrow select,.pmrow input{margin:0}
-@media (max-width:760px){.pmrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.badge-st{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--soft)}
-.badge-st.review{background:#fff3d6;color:#8a5a00}.badge-st.paid{background:#dcfce7;color:#166534}.badge-st.failed{background:#fde2e8;color:#9f1239}
+html{scroll-behavior:auto}body{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100vh}
+#sisi{background:var(--night);color:#fff;position:sticky;top:0;height:100vh;overflow-y:auto;padding:20px 14px;display:flex;flex-direction:column;gap:18px}
+#sisi .brand{padding:0 8px;font-size:18px}#sisi .brand svg{width:32px;height:32px}
+#menu{display:flex;flex-direction:column;gap:2px;flex:1}#menu span{font-size:13px;color:#a79fb0;padding:16px 12px 6px}
+#menu a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;text-decoration:none;font-size:15px;color:#ddd7e2}
+#menu a b{font-weight:500}#menu a:hover{background:#ffffff12;color:#fff}#menu a.on{background:var(--accent);color:#fff}
+#menu svg,#tautan svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}
+#menu i{margin-left:auto;font:600 13px/22px var(--text);min-width:22px;text-align:center;padding:0 6px;border-radius:11px;background:#ffb020;color:#2b1c00}
+#tautan{display:grid;gap:2px;border-top:1px solid #ffffff1f;padding-top:12px}#tautan a{font-size:14px;color:#c9c2d0;text-decoration:none;padding:9px 12px;border-radius:10px}#tautan a:hover{background:#ffffff12;color:#fff}
+main{padding:30px clamp(16px,3vw,44px) 70px;max-width:1240px;width:100%}
+main>header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}main h1{font-size:30px}
+.bagian{display:grid;gap:18px;padding:0}.bagian h2{font-size:19px}
+.kotak{border:1px solid var(--line);border-radius:14px;padding:20px;background:#fff}.kotak>h2+p,.kotak>p.ket{color:var(--muted);font-size:15px;margin:6px 0 0;max-width:70ch}
+.angka{display:grid;grid-template-columns:1.300fr repeat(3,1fr);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.angka>*{padding:20px;border-left:1px solid var(--line);text-decoration:none}.angka>*:first-child{border:0;background:var(--accent);color:#fff}
+.angka span{font-size:15px;color:var(--muted)}.angka>*:first-child span{color:#fff}.angka b{display:block;font:800 30px/1.200 var(--display);margin-top:6px;white-space:nowrap}
+.dua{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.graf{display:flex;align-items:flex-end;gap:5px;height:130px;margin-top:18px}.graf div{flex:1;height:100%;display:flex;align-items:flex-end;position:relative}.graf div i{display:block;width:100%;min-height:3px;border-radius:4px 4px 0 0;background:var(--accent)}.graf div i.nol{background:var(--line)}.graf div:hover i,.graf div:focus i{background:var(--ink)}
+.kaki{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:8px}.graf-ket{font-size:15px;color:var(--muted);margin:6px 0 0;min-height:1.600em}
+.cek{list-style:none;margin:12px 0 0;padding:0}.cek li{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line);font-size:15px}.cek li:first-child{border:0}.cek em{font-style:normal;margin-left:auto;font-weight:600;font-size:14px;color:#8a5a00}.cek .ya em{color:var(--ok)}.cek a{font-weight:600}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:14px}table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:12px 14px;border-top:1px solid var(--line);vertical-align:middle}thead th{border:0;font-weight:600;font-size:14px;color:var(--muted);background:var(--soft)}td.aksi{white-space:nowrap}
+.kecil{font:600 14px var(--text);border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;min-height:36px;padding:0 12px;cursor:pointer;margin:2px 6px 2px 0}.kecil:hover{border-color:var(--ink)}
+.alat{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.alat input{max-width:320px}.saring{display:flex;gap:4px;flex-wrap:wrap}.saring button{font:600 14px var(--text);border:0;background:var(--soft);color:var(--ink);border-radius:9px;min-height:40px;padding:0 14px;cursor:pointer}.saring button[aria-pressed=true]{background:var(--ink);color:#fff}
+.st{display:inline-block;border-radius:7px;padding:2px 9px;font-size:13px;font-weight:600;background:var(--soft);white-space:nowrap}.st.review,.st.no{background:#fff0cc;color:#7a4f00}.st.paid{background:#dcf5e5;color:#14532d}.st.failed{background:#fde2e8;color:#9f1239}.st.adm{background:var(--ink);color:#fff}
+.rvc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;border:2px solid #ffb020;border-radius:14px;padding:14px 16px;background:#fff}.rvc+.rvc{margin-top:10px}.rvc .amt{font:800 22px var(--display)}.rvc .who{font-size:14px;color:var(--muted)}.rvc .who b{color:var(--ink);font-size:15px}.rvc img,.noimg{width:64px;height:64px;object-fit:cover;border-radius:9px;background:var(--soft);display:grid;place-items:center;font-size:13px;color:var(--muted);text-align:center}.acts{display:flex;gap:8px;flex-wrap:wrap}.rvc .ok{background:#15803d;color:#fff}
+.kosong{color:var(--muted);margin:0;padding:22px;text-align:center;border:1px dashed var(--line);border-radius:14px}
+.isian{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin-top:16px}.isian label{margin-top:0}.penuh{grid-column:1/-1}.simpan{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px}.simpan .msg{margin:0}.btn{white-space:nowrap}
+.salin{display:flex;gap:8px;margin-top:10px}.salin code{flex:1;background:var(--soft);border-radius:9px;padding:11px 12px;font-size:14px;overflow-wrap:anywhere}
+.pmrow,.tprow{display:grid;grid-template-columns:120px 1fr 1fr 1fr auto;gap:8px;margin-bottom:8px;align-items:center}.tprow{grid-template-columns:1.100fr 1.600fr 150px auto}.pmrow .btn,.tprow .btn{border-color:var(--line);padding:0 14px}
+#pop{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;z-index:9;max-width:calc(100vw - 32px)}
+dialog{border:0;border-radius:16px;padding:24px;width:min(520px,calc(100vw - 32px));color:var(--ink)}dialog::backdrop{background:#121016b3}
+@media(max-width:1000px){.dua{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){body{display:block}#sisi{position:sticky;height:auto;padding:10px 0 0;gap:8px;z-index:5;overflow:visible}#sisi .brand{padding:0 16px}#menu{flex-direction:row;overflow-x:auto;padding:0 12px 10px;gap:4px}#menu span,#tautan a:nth-child(2),main>header .btn{display:none}#sisi{display:grid;grid-template-columns:1fr auto;align-items:center}#menu{grid-row:2;grid-column:1/-1}#tautan{display:flex;gap:0;border:0;padding:0 8px 0 0}#tautan a{padding:12px 8px}#menu a{flex:none}main{padding-top:22px}.angka{grid-template-columns:1fr 1fr}.angka>*{border-top:1px solid var(--line)}.angka>*:nth-child(3){border-left:0}}
+@media(max-width:640px){.isian{grid-template-columns:minmax(0,1fr)}.angka b{font-size:23px}.angka>*{padding:15px}.pmrow,.tprow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-bottom:12px;border-bottom:1px solid var(--line)}.tprow input{grid-column:1/-1}.rvc{grid-template-columns:auto minmax(0,1fr)}.acts{grid-column:1/-1}.acts .btn{padding:10px 14px;font-size:15px}.acts .ok{flex:1}
+table thead{display:none}tr{display:block;padding:10px 0;border-top:1px solid var(--line)}tr:first-child{border:0}td{display:flex;gap:12px;border:0;padding:4px 14px;overflow-wrap:anywhere}td::before{content:attr(data-l);flex:0 0 84px;color:var(--muted);font-size:14px}td:empty{display:none}td.aksi{display:block;white-space:normal;padding-top:8px}td.aksi::before{display:none}.salin{flex-wrap:wrap}.alat input{max-width:none}}
 </style>
 </head>
 <body>
-<nav class="nav"><div class="wrap">
-  <a class="brand" href="/"><svg viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="15" fill="#e6235a"/><path d="M21 16 L39 27 L21 38 Z" fill="#fff"/></svg><span>Aanjutawan <b>Ai</b> · Admin</span></a>
-  <ul><li><a href="/studio">Studio</a></li><li><a href="/akun">Akun</a></li></ul>
-</div></nav>
-<main class="page"><div class="wrap">
-  <h1 style="font-size:34px">Ringkasan</h1>
-  <div class="stats"><div class="stat"><span>Pengguna</span><b id="sUsers">0</b></div><div class="stat"><span>Akses aktif</span><b id="sPaid">0</b></div><div class="stat"><span>Pendapatan</span><b id="sRev">Rp0</b></div><div class="stat"><span>Perlu dicek</span><b id="sPending">0</b></div></div>
-  <div class="head"><h2>Pembayaran perlu dicek</h2></div>
-  <div class="rv" id="review"></div>
-  <div class="head"><h2>Pengaturan</h2></div>
-  <form id="setForm" class="setgrid" novalidate>
-    <div><label for="fPrice">Harga akses (Rp)</label><input id="fPrice" type="number" min="1000" step="1000" required></div>
-    <div><label for="fStrike">Harga coret (Rp, 0 = tidak ada)</label><input id="fStrike" type="number" min="0" step="1000"></div>
-    <div><label for="fWa">WhatsApp admin</label><input id="fWa" inputmode="tel" placeholder="081234567890"></div>
-    <div><label for="fEmail">Email kontak</label><input id="fEmail" type="email" placeholder="halo@domainkamu.com"></div>
-    <div class="setact"><button class="btn btn-primary" id="fSave">Simpan pengaturan</button><span class="msg" id="setMsg"></span></div>
-  </form>
-  <div class="head"><h2>Rekening &amp; QRIS</h2></div>
-  <form id="payForm" class="setgrid" novalidate autocomplete="off">
-    <div class="setact" style="display:block">
-      <p style="color:var(--muted);font-size:14px;margin:0 0 10px">Ditampilkan ke pembeli di halaman Akun saat klik Bayar sekarang.</p>
-      <label for="qCode" style="margin-top:0">QRIS</label>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><label class="btn btn-ghost" style="margin:0;cursor:pointer">Unggah gambar QRIS<input type="file" id="qFile" accept="image/*" hidden></label><span id="qInfo" class="msg" style="margin:0"></span></div>
-      <textarea id="qCode" rows="2" placeholder="Atau tempel kode QRIS (diawali 000201...)" style="margin-top:8px;font-family:monospace;font-size:12px"></textarea>
-      <label class="check" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="qUnique" style="width:auto;margin:0">Tambahkan kode unik 3 digit di nominal (mempermudah mencocokkan transfer)</label>
-      <label style="margin-top:14px">Rekening bank dan e-wallet</label>
-      <div id="pmRows"></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px"><button type="button" class="btn btn-ghost" id="pmAdd">+ Tambah rekening</button><button class="btn btn-primary" id="pmSave">Simpan pembayaran</button><span class="msg" id="pmMsg"></span></div>
+<aside id="sisi">
+  <a class="brand" href="/"><svg viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="15" fill="#e6235a"/><path d="M21 16 L39 27 L21 38 Z" fill="#fff"/></svg><span>Aanjutawan</span></a>
+  <nav id="menu" aria-label="Menu admin"><a href="#ringkasan" data-n="ringkasan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/></svg><b>Ringkasan</b></a><span>Game</span><a href="#pemain" data-n="pemain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.8 3.500 2.800 3.500 5.500"/></svg><b>Pemain online</b></a><a href="#tempat" data-n="tempat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/></svg><b>Tempat di game</b></a><span>Pelanggan</span><a href="#pesanan" data-n="pesanan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><b>Pesanan</b><i id="nCek" hidden></i></a><a href="#pengguna" data-n="pengguna"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.500-7 8-7s8 3 8 7"/></svg><b>Pengguna</b></a><span>Pengaturan</span><a href="#harga" data-n="harga"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9zM16 8h.01"/></svg><b>Harga dan kontak</b></a><a href="#rekening" data-n="rekening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18M7 15h4"/></svg><b>Rekening dan QRIS</b></a><a href="#login" data-n="login"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5zM12 15v2"/></svg><b>Login pelanggan</b></a><a href="#email" data-n="email"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><b>Email</b></a><a href="#data" data-n="data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.700 3.600-3 8-3s8 1.300 8 3-3.600 3-8 3-8-1.300-8-3zM4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/></svg><b>Data dan backup</b></a></nav>
+  <div id="tautan"><a href="/kampung/">Game</a><a href="/studio">Studio</a><a href="/akun">Akun</a><a href="/akun" id="keluar">Keluar</a></div>
+</aside>
+<main>
+  <header><h1 id="judul">Ringkasan</h1><a class="btn btn-ghost" href="/kampung/" target="_blank" rel="noopener">Lihat game</a></header>
+
+  <section class="bagian" data-b="ringkasan">
+    <div class="angka"><a href="#pemain"><span>Pemain online sekarang</span><b id="sOn">0</b></a><a href="#pengguna"><span>Pengguna terdaftar</span><b id="sUsers">0</b></a><a href="#pengguna"><span>Akses studio aktif</span><b id="sPaid">0</b></a><a href="#pesanan"><span>Pendapatan</span><b id="sRev">Rp0</b></a></div>
+    <div id="review0"></div>
+    <div class="dua">
+      <div class="kotak"><h2>Pendaftar baru</h2><p class="graf-ket" id="k1"></p><div class="graf" id="g1"></div><div class="kaki"><span>13 hari lalu</span><span>Hari ini</span></div></div>
+      <div class="kotak"><h2>Pendapatan harian</h2><p class="graf-ket" id="k2"></p><div class="graf" id="g2"></div><div class="kaki"><span>13 hari lalu</span><span>Hari ini</span></div></div>
     </div>
-  </form>
-  <div class="head"><h2>Data &amp; backup</h2></div>
-  <div class="setgrid">
-    <div class="setact" style="display:block">
-      <p style="margin:0 0 6px">Data pelanggan disimpan di folder hosting: <b id="dDir" style="word-break:break-all"></b></p>
-      <p id="dWarn" class="msg err" hidden style="margin:0 0 6px">Folder data masih di dalam folder aplikasi, jadi bisa ikut terhapus saat update. Isi DATA_DIR di pengaturan hosting dengan folder di luar aplikasi.</p>
-      <p style="color:var(--muted);font-size:14px;margin:0 0 12px">Backup otomatis dibuat setiap hari (14 hari terakhir disimpan di folder <code>backups</code>). Terakhir: <span id="dLast">belum ada</span>. Sebelum update besar, unduh backup juga ke HP atau laptop.</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><a class="btn btn-primary" href="/api/admin/backup" download>Unduh backup</a><label class="btn btn-ghost" style="margin:0;cursor:pointer">Pulihkan dari file<input type="file" id="dFile" accept=".json,application/json" hidden></label><span class="msg" id="dMsg"></span></div>
-    </div>
-  </div>
-  <div class="head"><h2>Email lupa kata sandi</h2></div>
-  <form id="smtpForm" class="setgrid" novalidate autocomplete="off">
-    <p class="setact" style="color:var(--muted);font-size:14px;margin:0">Pakai akun email dari hosting (cPanel &gt; Email Accounts). Lihat datanya di "Connect Devices": server keluar (SMTP), port 465. Kalau kosong, pengguna yang lupa kata sandi diarahkan menghubungi WhatsApp admin, lalu admin membuat link reset dari tabel pengguna di bawah.</p>
-    <div><label for="mHost">Server SMTP</label><input id="mHost" placeholder="smtp.hostinger.com" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url"></div>
-    <div><label for="mPort">Port</label><input id="mPort" type="number" value="465"></div>
-    <div><label for="mUser">Username (alamat email)</label><input id="mUser" placeholder="noreply@domainkamu.com" autocomplete="off"></div>
-    <div><label for="mPass">Kata sandi email</label><input id="mPass" type="password" autocomplete="new-password"></div>
-    <div><label for="mName">Nama pengirim</label><input id="mName" placeholder="Aanjutawan Ai"></div>
-    <div><label for="mFrom">Email pengirim (opsional)</label><input id="mFrom" type="email" placeholder="sama dengan username"></div>
-    <div class="setact"><button class="btn btn-primary" id="mSave">Simpan email</button><button type="button" class="btn btn-ghost" id="mTest">Kirim email tes</button><span class="msg" id="mMsg"></span></div>
-  </form>
-  <div class="head"><h2>Login Google</h2></div>
-  <form id="gForm" class="setgrid" novalidate autocomplete="off">
-    <div class="setact" style="display:block;color:var(--muted);font-size:14px"><p style="margin:0 0 6px">Di <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Google Cloud Console</a>, buat OAuth client jenis Web application. Isi Authorized redirect URI dengan alamat ini:</p><p style="margin:0"><code id="gUri" style="word-break:break-all;user-select:all"></code></p></div>
-    <div><label for="gId">Client ID</label><input id="gId" placeholder="123-abc.apps.googleusercontent.com" autocapitalize="off" spellcheck="false"></div>
-    <div><label for="gSecret">Client secret</label><input id="gSecret" type="password" autocomplete="new-password"></div>
-    <div class="setact"><button class="btn btn-primary">Simpan login Google</button><span class="msg" id="gMsg" role="status"></span></div>
-  </form>
-  <div class="head"><h2>Login Instagram</h2></div>
-  <form id="iForm" class="setgrid" novalidate autocomplete="off">
-    <div class="setact" style="display:block;color:var(--muted);font-size:14px"><p style="margin:0 0 6px">Di <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">Meta for Developers</a>, buat app dengan produk Instagram (API setup with Instagram login). Isi OAuth redirect URI dengan alamat ini:</p><p style="margin:0 0 6px"><code id="iUri" style="word-break:break-all;user-select:all"></code></p><p style="margin:0">Meta hanya mengizinkan akun Bisnis atau Kreator, dan app harus lolos App Review sebelum bisa dipakai umum.</p></div>
-    <div><label for="iId">Instagram App ID</label><input id="iId" inputmode="numeric" autocomplete="off"></div>
-    <div><label for="iSecret">Instagram App Secret</label><input id="iSecret" type="password" autocomplete="new-password"></div>
-    <div class="setact"><button class="btn btn-primary">Simpan login Instagram</button><span class="msg" id="iMsg" role="status"></span></div>
-  </form>
-  <div class="head"><h2>Tempat di Kampung Indonesia</h2></div>
-  <form id="tForm" class="setgrid" novalidate>
-    <div class="setact" style="display:block"><label for="tTeks">Daftar tempat, satu per baris</label><textarea id="tTeks" rows="5" spellcheck="false" style="width:100%" placeholder="Toko Pak Budi | -6.2001, 106.8166 | toko"></textarea><p style="color:var(--muted);font-size:14px;margin:6px 0 0">Bentuk: nama | koordinat atau tautan Google Maps | jenis (rumah, toko, warung, ibadah, sekolah, pasar, puskesmas, balai, terminal). Tempat ini muncul paling atas saat pemain mencari namanya. Cantumkan alamat rumah hanya atas izin pemiliknya.</p></div>
-    <div class="setact"><button class="btn btn-primary">Simpan tempat</button><span class="msg" id="tMsg" role="status"></span></div>
-  </form>
-  <div id="linkBox" hidden class="setgrid" style="margin-top:14px"><div class="setact" style="display:block"><b id="linkFor"></b><p style="color:var(--muted);font-size:14px;margin:6px 0 10px">Link berlaku 1 jam dan hanya bisa dipakai sekali. Kirim ke pengguna lewat WhatsApp atau email.</p><input id="linkOut" readonly><div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn btn-primary" id="linkCopy">Salin link</button><button type="button" class="btn btn-ghost" id="linkClose">Tutup</button></div></div></div>
-  <div class="head"><h2>Pengguna</h2><input id="q" placeholder="Cari email atau nama" aria-label="Cari pengguna"></div>
-  <div class="tbl"><table><thead><tr><th>Nama</th><th>Email</th><th>Daftar</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="users"></tbody></table></div>
-  <div class="head"><h2>Pesanan</h2></div>
-  <div class="tbl"><table><thead><tr><th>Nomor</th><th>Email</th><th>Jumlah</th><th>Status</th><th>Metode</th><th>Waktu</th></tr></thead><tbody id="orders"></tbody></table></div>
-  <p class="msg" id="msg"></p>
-</div></main>
+    <div class="kotak"><h2>Kesiapan website</h2><ul class="cek" id="cek"></ul></div>
+  </section>
+
+  <section class="bagian" data-b="pemain" hidden>
+    <div class="kotak"><h2><span id="pOn">0</span> pemain sedang bermain</h2><p>Diperbarui setiap 10 detik. Nama tokoh dipilih sendiri oleh pemain dan tidak terhubung ke akun.</p></div>
+    <div id="desa"></div>
+  </section>
+
+  <section class="bagian" data-b="tempat" hidden>
+    <form id="tForm" class="kotak" novalidate><h2>Tempat yang bisa dicari pemain</h2><p>Isi nama dan tautan Google Maps (atau koordinat). Saat pemain mencari nama itu, tempat ini muncul paling atas dan game langsung menuju ke sana. Cantumkan alamat rumah hanya atas izin pemiliknya.</p>
+      <div id="tpRows" style="margin-top:16px"></div>
+      <div class="simpan"><button type="button" class="btn btn-ghost" id="tpAdd">Tambah tempat</button><button class="btn btn-primary">Simpan tempat</button><span class="msg" id="tMsg" role="status"></span></div></form>
+  </section>
+
+  <section class="bagian" data-b="pesanan" hidden>
+    <div><h2 style="margin-bottom:12px">Perlu dicek</h2><div id="review"></div></div>
+    <div class="alat"><h2 style="margin-right:auto">Semua pesanan</h2><div class="saring" id="fO"></div></div>
+    <div class="tbl"><table><thead><tr><th>Pembeli</th><th>Jumlah</th><th>Status</th><th>Metode</th><th>Waktu</th><th>Nomor</th></tr></thead><tbody id="orders"></tbody></table></div>
+  </section>
+
+  <section class="bagian" data-b="pengguna" hidden>
+    <div class="alat"><input id="q" placeholder="Cari nama atau email" aria-label="Cari pengguna"><div class="saring" id="fU"></div></div>
+    <div class="tbl"><table><thead><tr><th>Nama</th><th>Email</th><th>Daftar</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="users"></tbody></table></div>
+  </section>
+
+  <section class="bagian" data-b="harga" hidden>
+    <form id="setForm" class="kotak" novalidate><h2>Harga dan kontak</h2><p>Harga akses studio video dan kontak yang tampil di website. Game tetap gratis.</p><div class="isian">
+      <div><label for="fPrice">Harga akses (Rp)</label><input id="fPrice" type="number" min="1000" step="1000" required></div>
+      <div><label for="fStrike">Harga coret (Rp, 0 = tidak ada)</label><input id="fStrike" type="number" min="0" step="1000"></div>
+      <div><label for="fWa">WhatsApp admin</label><input id="fWa" inputmode="tel" placeholder="081234567890"></div>
+      <div><label for="fEmail">Email kontak</label><input id="fEmail" type="email" placeholder="halo@domainkamu.com"></div></div>
+      <div class="simpan"><button class="btn btn-primary">Simpan harga dan kontak</button><span class="msg" id="setMsg" role="status"></span></div></form>
+  </section>
+
+  <section class="bagian" data-b="rekening" hidden>
+    <form id="payForm" class="kotak" novalidate autocomplete="off"><h2>Rekening dan QRIS</h2><p>Tampil ke pembeli di halaman Akun saat menekan Bayar sekarang.</p>
+      <label for="qCode" style="margin-top:18px">QRIS</label>
+      <div class="alat"><label class="btn btn-ghost" style="margin:0;cursor:pointer">Unggah gambar QRIS<input type="file" id="qFile" accept="image/*" hidden></label><span id="qInfo" class="msg" style="margin:0"></span></div>
+      <textarea id="qCode" rows="2" placeholder="Atau tempel kode QRIS (diawali 000201...)" style="margin-top:10px"></textarea>
+      <label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="checkbox" id="qUnique" style="width:20px;height:20px;margin:0">Tambahkan kode unik 3 digit di nominal, supaya transfer mudah dicocokkan</label>
+      <label style="margin-top:20px">Rekening bank dan e-wallet</label><div id="pmRows"></div>
+      <div class="simpan"><button type="button" class="btn btn-ghost" id="pmAdd">Tambah rekening</button><button class="btn btn-primary">Simpan pembayaran</button><span class="msg" id="pmMsg" role="status"></span></div></form>
+  </section>
+
+  <section class="bagian" data-b="login" hidden>
+    <form id="gForm" class="kotak" novalidate autocomplete="off"><h2>Login Google</h2><p>Di <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Google Cloud Console</a>, buat OAuth client jenis Web application. Isi Authorized redirect URI dengan alamat ini:</p>
+      <div class="salin"><code id="gUri"></code><button type="button" class="kecil" data-salin="gUri">Salin</button></div><div class="isian">
+      <div><label for="gId">Client ID</label><input id="gId" placeholder="123-abc.apps.googleusercontent.com" autocapitalize="off" spellcheck="false"></div>
+      <div><label for="gSecret">Client secret</label><input id="gSecret" type="password" autocomplete="new-password"></div></div>
+      <div class="simpan"><button class="btn btn-primary">Simpan login Google</button><span class="msg" id="gMsg" role="status"></span></div></form>
+    <form id="iForm" class="kotak" novalidate autocomplete="off"><h2>Login Instagram</h2><p>Di <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">Meta for Developers</a>, buat app dengan produk Instagram (API setup with Instagram login). Meta hanya mengizinkan akun Bisnis atau Kreator, dan app harus lolos App Review sebelum dipakai umum. Isi OAuth redirect URI dengan alamat ini:</p>
+      <div class="salin"><code id="iUri"></code><button type="button" class="kecil" data-salin="iUri">Salin</button></div><div class="isian">
+      <div><label for="iId">Instagram App ID</label><input id="iId" inputmode="numeric" autocomplete="off"></div>
+      <div><label for="iSecret">Instagram App Secret</label><input id="iSecret" type="password" autocomplete="new-password"></div></div>
+      <div class="simpan"><button class="btn btn-primary">Simpan login Instagram</button><span class="msg" id="iMsg" role="status"></span></div></form>
+  </section>
+
+  <section class="bagian" data-b="email" hidden>
+    <form id="smtpForm" class="kotak" novalidate autocomplete="off"><h2>Email lupa kata sandi</h2><p>Pakai akun email dari hosting. Kalau kosong, pengguna yang lupa kata sandi diarahkan menghubungi WhatsApp admin, lalu admin membuat link reset dari menu Pengguna.</p><div class="isian">
+      <div><label for="mHost">Server SMTP</label><input id="mHost" placeholder="smtp.hostinger.com" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url"></div>
+      <div><label for="mPort">Port</label><input id="mPort" type="number" value="465"></div>
+      <div><label for="mUser">Username (alamat email)</label><input id="mUser" placeholder="noreply@domainkamu.com" autocomplete="off"></div>
+      <div><label for="mPass">Kata sandi email</label><input id="mPass" type="password" autocomplete="new-password"></div>
+      <div><label for="mName">Nama pengirim</label><input id="mName" placeholder="Aanjutawan"></div>
+      <div><label for="mFrom">Email pengirim (opsional)</label><input id="mFrom" type="email" placeholder="sama dengan username"></div></div>
+      <div class="simpan"><button class="btn btn-primary">Simpan email</button><button type="button" class="btn btn-ghost" id="mTest">Kirim email tes</button><span class="msg" id="mMsg" role="status"></span></div></form>
+  </section>
+
+  <section class="bagian" data-b="data" hidden>
+    <div class="kotak"><h2>Data dan backup</h2><p>Backup dibuat otomatis setiap hari dan disimpan 14 hari. Terakhir: <b id="dLast">belum ada</b>. Sebelum perubahan besar, unduh juga salinannya ke HP atau laptop. File backup berisi data pelanggan, jadi simpan di tempat aman.</p>
+      <p id="dWarn" class="msg err" hidden>Folder data masih di dalam folder aplikasi, jadi bisa ikut terhapus saat update. Isi DATA_DIR di pengaturan hosting dengan folder di luar aplikasi.</p>
+      <div class="simpan"><a class="btn btn-primary" href="/api/admin/backup" download>Unduh backup</a><label class="btn btn-ghost" style="margin:0;cursor:pointer">Pulihkan dari file<input type="file" id="dFile" accept=".json,application/json" hidden></label><span class="msg" id="dMsg" role="status"></span></div>
+      <p class="ket" style="margin-top:18px">Lokasi data: <span id="dDir" style="overflow-wrap:anywhere"></span></p></div>
+  </section>
+</main>
+<dialog id="linkBox"><h2 id="linkFor" style="font-size:19px"></h2><p style="color:var(--muted);font-size:15px">Link berlaku 1 jam dan hanya bisa dipakai sekali. Kirim ke pengguna lewat WhatsApp atau email.</p><input id="linkOut" readonly aria-label="Link reset"><div class="simpan"><button type="button" class="btn btn-primary" id="linkCopy">Salin link</button><button type="button" class="btn btn-ghost" id="linkClose">Tutup</button></div></dialog>
+<div id="pop" role="alert" hidden></div>
 <script src="/assets/site.js"></script>
 <script src="/vendor/jsQR.js"></script>
 <script>
 {
   const $ = s => document.querySelector(s), d = s => s ? new Date(s).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '';
-  const td = (t) => { const e = document.createElement('td'); e.textContent = t; return e; };
-  let data = null;
-  async function load() { const r = await fetch('/api/admin/summary'); if (!r.ok) { location.href = '/masuk?next=/admin'; return; } data = await r.json(); fillSettings(); fillSmtp(); fillGoogle(); fillData(); if (!payDirty) fillPay(); draw(); }
-  function draw() {
-    const s = data.stats; $('#sUsers').textContent = s.users; $('#sPaid').textContent = s.paid; $('#sRev').textContent = AJ.rupiah(s.revenue); $('#sPending').textContent = s.review || 0;
-    const q = $('#q').value.trim().toLowerCase(), tb = $('#users'); tb.textContent = '';
-    data.users.filter(u => !q || (u.email + ' ' + u.name).toLowerCase().includes(q)).forEach(u => {
-      const tr = document.createElement('tr'), act = document.createElement('td'), b = document.createElement('button');
-      b.textContent = u.paid ? 'Cabut akses' : 'Aktifkan akses'; b.onclick = async () => { if (!confirm2(b)) return; try { await AJ.post('/api/admin/access', { userId: u.id, paid: !u.paid }); await load(); } catch (e) { $('#msg').textContent = e.message; } };
-      const rl = document.createElement('button'); rl.textContent = 'Link reset sandi'; rl.style.marginLeft = '6px'; rl.onclick = () => resetLink(u);
-      const ad = document.createElement('button'); ad.textContent = u.admin ? 'Cabut admin' : 'Jadikan admin'; ad.style.marginLeft = '6px';
-      ad.onclick = async () => { if (!confirm2(ad)) return; try { await AJ.post('/api/admin/role', { userId: u.id, admin: !u.admin }); await load(); } catch (e) { $('#msg').textContent = e.message; } };
-      if (!u.admin) act.append(b); act.append(rl); if (u.id !== data.me) act.append(ad); tr.append(td(u.name), td(u.email), td(d(u.createdAt)), td(u.admin ? 'Admin' : u.paid ? 'Aktif' : 'Belum bayar'), act); tb.append(tr);
-    });
-    const ob = $('#orders'); ob.textContent = '';
-    const ST = { paid: 'Lunas', pending: 'Belum bayar', review: 'Perlu dicek', failed: 'Gagal/ditolak' };
-    data.orders.forEach(o => { const tr = document.createElement('tr'), st = document.createElement('td'), sp = document.createElement('span'); sp.className = 'badge-st ' + o.status; sp.textContent = ST[o.status] || o.status; st.append(sp); tr.append(td(o.id), td(o.email), td(AJ.rupiah(o.amount)), st, td(o.paymentType || o.method || (o.manual ? 'manual' : '')), td(d(o.updatedAt || o.confirmedAt || o.createdAt))); ob.append(tr); });
-    const rv = $('#review'); rv.textContent = ''; const list = data.orders.filter(o => o.status === 'review');
-    if (!list.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Tidak ada pembayaran yang menunggu dicek.'; rv.append(p); }
-    list.forEach(o => {
-      const c = document.createElement('div'); c.className = 'rvc';
-      const pic = o.proof ? Object.assign(document.createElement('a'), { href: '/api/admin/proof/' + o.id, target: '_blank', title: 'Lihat bukti' }) : Object.assign(document.createElement('div'), { className: 'noimg', textContent: 'tanpa bukti' });
-      if (o.proof) pic.append(Object.assign(document.createElement('img'), { src: '/api/admin/proof/' + o.id, alt: 'Bukti bayar' }));
-      const info = document.createElement('div'), amt = document.createElement('div'), who = document.createElement('div'); amt.className = 'amt'; amt.textContent = AJ.rupiah(o.amount); who.className = 'who';
-      const nm = document.createElement('b'); nm.textContent = `${o.name} · ${o.email}`; who.append(nm, document.createElement('br'), `Lewat ${o.method || '-'}${o.sender ? ' · pengirim: ' + o.sender : ''}`, document.createElement('br'), `${d(o.confirmedAt)} · ${o.id}`); info.append(amt, who);
-      const acts = document.createElement('div'), ok = document.createElement('button'), no = document.createElement('button'); acts.className = 'acts';
-      ok.className = 'btn ok'; ok.textContent = 'Sudah masuk, buka akses'; no.className = 'btn btn-ghost'; no.textContent = 'Tolak';
-      ok.onclick = async () => { if (!confirm2(ok)) return; try { await AJ.post('/api/admin/order', { id: o.id, action: 'paid' }); await load(); } catch (e) { $('#msg').textContent = e.message; } };
-      no.onclick = async () => { const note = prompt('Alasan ditolak (dikirim ke pembeli):', 'Pembayaran belum ditemukan di mutasi'); if (note === null) return; try { await AJ.post('/api/admin/order', { id: o.id, action: 'reject', note }); await load(); } catch (e) { $('#msg').textContent = e.message; } };
-      acts.append(ok, no); c.append(pic, info, acts); rv.append(c);
-    });
+  const el = (t, p = {}, ...a) => { const e = Object.assign(document.createElement(t), p); e.append(...a); return e; };
+  const td = (l, ...a) => { const e = el('td', {}, ...a); e.dataset.l = l; return e; };
+  let data = null, popT, sar = { o: '', u: '' }, online = null;
+  const pop = t => { const p = $('#pop'); p.textContent = t; p.hidden = false; clearTimeout(popT); popT = setTimeout(() => p.hidden = true, 5000); };
+  const aksi = async (url, isi, ok) => { try { await AJ.post(url, isi); await segarkan(); if (ok) pop(ok); } catch (e) { pop(e.message); } };
+  // ---------- menu ----------
+  function buka() { let b = location.hash.slice(1); if (!$(`[data-b="${CSS.escape(b)}"]`)) b = 'ringkasan'; document.querySelectorAll('[data-b]').forEach(e => e.hidden = e.dataset.b !== b); document.querySelectorAll('#menu a').forEach(a => { const on = a.dataset.n === b; a.classList.toggle('on', on); if (on) { a.setAttribute('aria-current', 'page'); $('#judul').textContent = a.querySelector('b').textContent; const m = $('#menu'); m.scrollLeft = a.offsetLeft - m.clientWidth / 2 + a.offsetWidth / 2; } else a.removeAttribute('aria-current'); }); scrollTo(0, 0); }
+  addEventListener('hashchange', buka); buka();
+  const ambil = async () => { const r = await fetch('/api/admin/summary'); if (r.status === 401 || r.status === 403) { location.href = '/masuk?next=/admin'; throw Error('Silakan masuk lagi.'); } if (!r.ok) throw Error('Data gagal dimuat.'); return r.json(); };
+  async function segarkan() { const j = await ambil(); Object.assign(data, { users: j.users, orders: j.orders, stats: j.stats }); draw(); }
+  async function load() { try { data = await ambil(); } catch (e) { return pop(e.message); } fillSettings(); fillSmtp(); fillLogin(); fillTempat(); fillData(); if (!payDirty) fillPay(); draw(); pemain(); }
+  // ---------- ringkasan ----------
+  const hariK = x => { const t = new Date(x); return `${t.getFullYear()}-${t.getMonth()}-${t.getDate()}`; };
+  function graf(id, ket, baris, bentuk, total) {
+    const g = $(id), k = $(ket), hr = [...Array(14)].map((_, i) => { const t = new Date(); t.setDate(t.getDate() - 13 + i); return t; }), v = hr.map(t => baris.filter(b => hariK(b[0]) === hariK(t)).reduce((s, b) => s + b[1], 0)), m = Math.max(...v, 1), awal = total(v.reduce((a, b) => a + b, 0)); g.textContent = ''; k.textContent = awal;
+    v.forEach((n, i) => { const t = `${hr[i].toLocaleDateString('id-ID', { day: 'numeric', month: 'long' })}: ${bentuk(n)}`, c = el('div', { tabIndex: 0, onmouseenter: () => k.textContent = t, onfocus: () => k.textContent = t, onmouseleave: () => k.textContent = awal, onblur: () => k.textContent = awal }, el('i', { className: n ? '' : 'nol' })); c.setAttribute('role', 'img'); c.setAttribute('aria-label', t); c.firstChild.style.height = n / m * 100 + '%'; g.append(c); });
   }
+  function siap() {
+    const s = data.settings, L = [[data.google.id && data.google.hasSecret, 'Login Google', 'login'], [data.instagram.id && data.instagram.hasSecret, 'Login Instagram (opsional)', 'login'], [data.smtp?.hasPass, 'Email lupa kata sandi', 'email'], [s.contactWa || s.contactEmail, 'Kontak admin', 'harga'], [data.payment?.qris || data.payment?.methods?.length, 'Rekening atau QRIS', 'rekening'], [data.tempat, 'Tempat khusus di game', 'tempat'], [data.data?.backups?.length, 'Backup harian', 'data']];
+    $('#cek').replaceChildren(...L.map(([ok, n, b]) => el('li', { className: ok ? 'ya' : '' }, el('a', { href: '#' + b, textContent: n }), el('em', { textContent: ok ? 'Siap' : 'Belum diatur' }))));
+  }
+  const ST = { paid: 'Lunas', pending: 'Belum bayar', review: 'Perlu dicek', failed: 'Ditolak' };
+  const kosong = t => el('p', { className: 'kosong', textContent: t });
+  const saring = (id, k, L) => $(id).replaceChildren(...L.map(([v, t]) => { const b = el('button', { type: 'button', textContent: t, onclick: () => { sar[k] = v; draw(); } }); b.setAttribute('aria-pressed', sar[k] === v); return b; }));
+  function draw() {
+    const s = data.stats, cekN = s.review || 0; $('#sUsers').textContent = s.users; $('#sPaid').textContent = s.paid; $('#sRev').textContent = AJ.rupiah(s.revenue); $('#nCek').hidden = !cekN; $('#nCek').textContent = cekN;
+    graf('#g1', '#k1', data.users.map(u => [u.createdAt, 1]), n => `${n} orang`, n => `${n} orang dalam 14 hari`); graf('#g2', '#k2', data.orders.filter(o => o.status === 'paid').map(o => [o.updatedAt || o.confirmedAt || o.createdAt, o.amount]), AJ.rupiah, n => `${AJ.rupiah(n)} dalam 14 hari`); siap();
+    const q = $('#q').value.trim().toLowerCase(), F = { '': () => 1, aktif: u => u.paid && !u.admin, belum: u => !u.paid && !u.admin, admin: u => u.admin };
+    saring('#fU', 'u', [['', 'Semua'], ['aktif', 'Akses aktif'], ['belum', 'Belum bayar'], ['admin', 'Admin']]);
+    const us = data.users.filter(u => F[sar.u](u) && (!q || (u.email + ' ' + u.name).toLowerCase().includes(q)));
+    $('#users').replaceChildren(...us.map(u => {
+      const tb = (t, f) => el('button', { type: 'button', className: 'kecil', textContent: t, onclick: e => f(e.currentTarget) }), a = td('');
+      a.className = 'aksi'; if (!u.admin) a.append(tb(u.paid ? 'Cabut akses' : 'Aktifkan akses', b => yakin(b) && aksi('/api/admin/access', { userId: u.id, paid: !u.paid }, 'Akses diperbarui.')));
+      if (!/\(Instagram\)$/.test(u.email)) a.append(tb('Link reset sandi', () => resetLink(u))); if (u.id !== data.me) a.append(tb(u.admin ? 'Cabut admin' : 'Jadikan admin', b => yakin(b) && aksi('/api/admin/role', { userId: u.id, admin: !u.admin }, 'Peran diperbarui.')));
+      return el('tr', {}, td('Nama', u.name), td('Email', u.email), td('Daftar', d(u.createdAt)), td('Status', el('span', { className: 'st ' + (u.admin ? 'adm' : u.paid ? 'paid' : 'no'), textContent: u.admin ? 'Admin' : u.paid ? 'Aktif' : 'Belum bayar' })), a);
+    })); if (!us.length) $('#users').append(el('tr', {}, Object.assign(td('', q ? 'Tidak ada pengguna yang cocok.' : 'Belum ada pengguna di sini.'), { colSpan: 5 })));
+    saring('#fO', 'o', [['', 'Semua'], ['review', 'Perlu dicek'], ['paid', 'Lunas'], ['pending', 'Belum bayar'], ['failed', 'Ditolak']]);
+    const os = data.orders.filter(o => !sar.o || o.status === sar.o);
+    $('#orders').replaceChildren(...os.map(o => el('tr', {}, td('Pembeli', o.name || o.email || 'Akun dihapus'), td('Jumlah', AJ.rupiah(o.amount)), td('Status', el('span', { className: 'st ' + o.status, textContent: ST[o.status] || o.status })), td('Metode', o.paymentType || o.method || (o.manual ? 'manual' : '')), td('Waktu', d(o.updatedAt || o.confirmedAt || o.createdAt)), td('Nomor', o.id)))); if (!os.length) $('#orders').append(el('tr', {}, Object.assign(td('', 'Belum ada pesanan di sini.'), { colSpan: 6 })));
+    const list = data.orders.filter(o => o.status === 'review'); $('#review').replaceChildren(...(list.length ? list.map(kartu) : [kosong('Tidak ada pembayaran yang menunggu dicek.')])); $('#review0').replaceChildren(...list.slice(0, 3).map(kartu)); $('#review0').hidden = !list.length;
+  }
+  function kartu(o) {
+    const pic = o.proof ? el('a', { href: '/api/admin/proof/' + o.id, target: '_blank', title: 'Lihat bukti' }, el('img', { src: '/api/admin/proof/' + o.id, alt: 'Bukti bayar' })) : el('div', { className: 'noimg', textContent: 'Tanpa bukti' });
+    const ok = el('button', { className: 'btn ok', textContent: 'Sudah masuk, buka akses', onclick: () => yakin(ok) && aksi('/api/admin/order', { id: o.id, action: 'paid' }, 'Akses pembeli sudah dibuka.') });
+    const no = el('button', { className: 'btn btn-ghost', textContent: 'Tolak', onclick: () => { const note = prompt('Alasan ditolak (dikirim ke pembeli):', 'Pembayaran belum ditemukan di mutasi'); if (note !== null) aksi('/api/admin/order', { id: o.id, action: 'reject', note }, 'Pembayaran ditolak.'); } });
+    return el('div', { className: 'rvc' }, pic, el('div', {}, el('div', { className: 'amt', textContent: AJ.rupiah(o.amount) }), el('div', { className: 'who' }, el('b', { textContent: `${o.name}, ${o.email}` }), el('br'), `Lewat ${o.method || 'tidak diisi'}${o.sender ? ', pengirim ' + o.sender : ''}`, el('br'), d(o.confirmedAt))), el('div', { className: 'acts' }, ok, no));
+  }
+  function yakin(b) { if (b.dataset.sure) return true; const t = b.textContent; b.dataset.sure = '1'; b.textContent = 'Klik lagi untuk yakin'; setTimeout(() => { delete b.dataset.sure; b.textContent = t; }, 3500); return false; }
+  $('#q').oninput = () => data && draw();
+  // ---------- pemain online ----------
+  const wil = new Map(), berkas = n => { if (!wil.has(n)) wil.set(n, fetch(`/kampung/data/${n}.json`).then(r => r.json()).catch(() => { wil.delete(n); return []; })); return wil.get(n); };
+  async function namaDesa(k) { const [p, b, c, s] = k.split('.'), [pt, a] = await Promise.all([berkas('peta'), berkas(p)]), kb = a.find(x => x[0] === b), kc = kb?.[5].find(x => x[0] === c), ds = kc?.[5].split(';').find(x => x.slice(0, 4) === s); return ds ? [ds.slice(4), `${kc[1]}, ${kb[1]}, ${pt.find(x => x[0] === p)?.[1] || ''}`] : [k, '']; }
+  async function pemain() {
+    try { const r = await fetch('/api/kampung/ramai'); if (!r.ok) throw 0; online = await r.json(); } catch { $('#sOn').textContent = '?'; $('#desa').replaceChildren(kosong('Daftar pemain belum bisa dimuat. Dicoba lagi sebentar.')); return; }
+    $('#sOn').textContent = $('#pOn').textContent = online.on;
+    if (!online.desa.length) return $('#desa').replaceChildren(kosong('Belum ada yang bermain bersama saat ini.'));
+    const nm = await Promise.all(online.desa.map(x => namaDesa(x.k)));
+    $('#desa').replaceChildren(el('div', { className: 'tbl' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Desa', 'Wilayah', 'Pemain', 'Nama tokoh'].map(t => el('th', { textContent: t })))), el('tbody', {}, ...online.desa.map((x, i) => el('tr', {}, td('Desa', nm[i][0]), td('Wilayah', nm[i][1]), td('Pemain', String(x.n)), td('Tokoh', x.nama.join(', ') + (x.n > x.nama.length ? ', dan lainnya' : ''))))))));
+  }
+  // ---------- formulir ----------
+  const psn = (m, t, k = '') => { $(m).className = 'msg ' + k; $(m).textContent = t; };
+  const kirim = (f, m, url, isi, ok) => $(f).onsubmit = async e => { e.preventDefault(); psn(m, 'Menyimpan…'); try { const r = await AJ.post(url, isi()), j = await ambil(); for (const k of ['google', 'instagram', 'smtp', 'settings', 'tempat']) data[k] = j[k]; siap(); psn(m, ok(r), 'ok'); } catch (err) { psn(m, err.message, 'err'); } };
   function fillSettings() { const c = data.settings; $('#fPrice').value = c.price; $('#fStrike').value = c.priceStrike || 0; $('#fWa').value = c.contactWa || ''; $('#fEmail').value = c.contactEmail || ''; }
-  $('#setForm').onsubmit = async e => { e.preventDefault(); const m = $('#setMsg'); m.className = 'msg'; m.textContent = 'Menyimpan...'; try { const r = await AJ.post('/api/admin/settings', { price: $('#fPrice').value, priceStrike: $('#fStrike').value, contactWa: $('#fWa').value, contactEmail: $('#fEmail').value }); data.settings = r.settings; m.className = 'msg ok'; m.textContent = 'Tersimpan. Harga dan kontak di website sudah berubah.'; } catch (err) { m.className = 'msg err'; m.textContent = err.message; } };
+  kirim('#setForm', '#setMsg', '/api/admin/settings', () => ({ price: $('#fPrice').value, priceStrike: $('#fStrike').value, contactWa: $('#fWa').value, contactEmail: $('#fEmail').value }), () => 'Tersimpan. Harga dan kontak di website sudah berubah.');
   function fillSmtp() { const c = data.smtp || {}; $('#mHost').value = c.host || ''; $('#mPort').value = c.port || 465; $('#mUser').value = c.user || ''; $('#mPass').value = ''; $('#mPass').placeholder = c.hasPass ? 'tersimpan (isi untuk mengganti)' : ''; $('#mName').value = c.fromName || ''; $('#mFrom').value = c.fromEmail || ''; }
-  const mMsg = (t, k = '') => { const m = $('#mMsg'); m.className = 'msg ' + k; m.textContent = t; };
-  $('#smtpForm').onsubmit = async e => { e.preventDefault(); mMsg('Menyimpan...'); try { await AJ.post('/api/admin/smtp', { host: $('#mHost').value, port: $('#mPort').value, user: $('#mUser').value, pass: $('#mPass').value, fromName: $('#mName').value, fromEmail: $('#mFrom').value }); const r = await (await fetch('/api/admin/summary')).json(); data.smtp = r.smtp; fillSmtp(); mMsg(data.smtp ? 'Tersimpan. Klik "Kirim email tes" untuk mencoba.' : 'Pengaturan email dihapus.', 'ok'); } catch (err) { mMsg(err.message, 'err'); } };
-  $('#mTest').onclick = async () => { mMsg('Mengirim email tes...'); $('#mTest').disabled = true; try { const r = await AJ.post('/api/admin/smtp-test', {}); mMsg('Terkirim ke ' + r.to + '. Cek kotak masuk dan folder spam.', 'ok'); } catch (err) { mMsg(err.message, 'err'); } $('#mTest').disabled = false; };
-  function fillGoogle() { const c = data.google; $('#gUri').textContent = c.redirect; $('#gId').value = c.id; $('#gSecret').value = ''; $('#gSecret').placeholder = c.hasSecret ? 'tersimpan (isi untuk mengganti)' : ''; $('#gId').disabled = $('#gSecret').disabled = c.env; if (c.env) { $('#gMsg').textContent = 'Diatur lewat pengaturan hosting.'; } const i = data.instagram; $('#iUri').textContent = i.redirect; $('#iId').value = i.id; $('#iSecret').value = ''; $('#iSecret').placeholder = i.hasSecret ? 'tersimpan (isi untuk mengganti)' : ''; $('#iId').disabled = $('#iSecret').disabled = i.env; $('#tTeks').value = data.tempat; }
-  const kirim = (f, m, url, isi, ok) => $(f).onsubmit = async e => { e.preventDefault(); const p = $(m); p.className = 'msg'; p.textContent = 'Menyimpan...'; try { const r = await AJ.post(url, isi()); const d = await (await fetch('/api/admin/summary')).json(); data.google = d.google; data.instagram = d.instagram; data.tempat = d.tempat; fillGoogle(); p.className = 'msg ok'; p.textContent = ok(r); } catch (err) { p.className = 'msg err'; p.textContent = err.message; } };
-  kirim('#gForm', '#gMsg', '/api/admin/google', () => ({ id: $('#gId').value, secret: $('#gSecret').value }), r => r.aktif ? 'Tersimpan. Tombol Google sudah tampil di halaman masuk.' : 'Login Google dimatikan.');
-  kirim('#iForm', '#iMsg', '/api/admin/instagram', () => ({ id: $('#iId').value, secret: $('#iSecret').value }), r => r.aktif ? 'Tersimpan. Tombol Instagram sudah tampil di halaman masuk.' : 'Login Instagram dimatikan.');
-  kirim('#tForm', '#tMsg', '/api/admin/tempat', () => ({ teks: $('#tTeks').value }), r => `Tersimpan, ${r.jumlah} tempat.`);
-  async function resetLink(u) { try { const r = await AJ.post('/api/admin/reset-link', { userId: u.id }); $('#linkFor').textContent = 'Link reset untuk ' + r.name + ' (' + r.email + ')'; $('#linkOut').value = r.link; $('#linkBox').hidden = false; $('#linkBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { $('#msg').textContent = e.message; } }
+  kirim('#smtpForm', '#mMsg', '/api/admin/smtp', () => ({ host: $('#mHost').value, port: $('#mPort').value, user: $('#mUser').value, pass: $('#mPass').value, fromName: $('#mName').value, fromEmail: $('#mFrom').value }), () => { fillSmtp(); return data.smtp ? 'Tersimpan. Tekan "Kirim email tes" untuk mencoba.' : 'Pengaturan email dihapus.'; });
+  $('#mTest').onclick = async () => { psn('#mMsg', 'Mengirim email tes…'); $('#mTest').disabled = true; try { const r = await AJ.post('/api/admin/smtp-test', {}); psn('#mMsg', 'Terkirim ke ' + r.to + '. Cek kotak masuk dan folder spam.', 'ok'); } catch (err) { psn('#mMsg', err.message, 'err'); } $('#mTest').disabled = false; };
+  function fillLogin() { for (const [k, c] of [['g', data.google], ['i', data.instagram]]) { $(`#${k}Uri`).textContent = c.redirect; $(`#${k}Id`).value = c.id; $(`#${k}Secret`).value = ''; $(`#${k}Secret`).placeholder = c.hasSecret ? 'tersimpan (isi untuk mengganti)' : ''; $(`#${k}Id`).disabled = $(`#${k}Secret`).disabled = c.env; if (c.env) $(`#${k}Msg`).textContent = 'Diatur lewat pengaturan hosting.'; } }
+  kirim('#gForm', '#gMsg', '/api/admin/google', () => ({ id: $('#gId').value, secret: $('#gSecret').value }), r => { fillLogin(); return r.aktif ? 'Tersimpan. Tombol Google sudah tampil di halaman masuk.' : 'Login Google dimatikan.'; });
+  kirim('#iForm', '#iMsg', '/api/admin/instagram', () => ({ id: $('#iId').value, secret: $('#iSecret').value }), r => { fillLogin(); return r.aktif ? 'Tersimpan. Tombol Instagram sudah tampil di halaman masuk.' : 'Login Instagram dimatikan.'; });
+  document.querySelectorAll('[data-salin]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText($('#' + b.dataset.salin).textContent); b.textContent = 'Tersalin'; setTimeout(() => b.textContent = 'Salin', 1500); } catch { pop('Tidak bisa menyalin otomatis. Tekan lama alamatnya untuk menyalin.'); } });
+  const JENIS = [['', 'Otomatis'], ['rumah', 'Rumah'], ['toko', 'Toko'], ['warung', 'Warung'], ['ibadah', 'Tempat ibadah'], ['sekolah', 'Sekolah'], ['pasar', 'Pasar'], ['puskesmas', 'Puskesmas'], ['balai', 'Balai'], ['terminal', 'Terminal']];
+  function tpRow(n = '', a = '', j = '') { const s = el('select', {}, ...JENIS.map(([v, t]) => el('option', { value: v, textContent: t }))), x = el('input', { value: n, placeholder: 'Nama tempat' }), y = el('input', { value: a, placeholder: 'Tautan Google Maps atau koordinat' }), r = el('div', { className: 'tprow' }, x, y, s, el('button', { type: 'button', className: 'btn btn-ghost', textContent: 'Hapus', onclick: () => r.remove() })); x.setAttribute('aria-label', 'Nama tempat'); y.setAttribute('aria-label', 'Tautan atau koordinat'); s.setAttribute('aria-label', 'Jenis'); s.value = JENIS.some(q => q[0] === j) ? j : ''; $('#tpRows').append(r); }
+  function fillTempat() { $('#tpRows').textContent = ''; const L = data.tempat ? data.tempat.split('\n').map(b => b.split(' | ')) : []; L.forEach(b => tpRow(...b)); if (!L.length) tpRow(); }
+  $('#tpAdd').onclick = () => { tpRow(); $('#tpRows').lastChild.querySelector('input').focus(); };
+  kirim('#tForm', '#tMsg', '/api/admin/tempat', () => ({ teks: [...document.querySelectorAll('.tprow')].map(r => [...r.querySelectorAll('input,select')].map(i => i.value.replace(/[|\n]/g, ' ').trim())).filter(b => b[0] || b[1]).map(b => b.filter((v, i) => i < 2 || v).join(' | ')).join('\n') }), r => { fillTempat(); return `Tersimpan, ${r.jumlah} tempat.`; });
+  // ---------- link reset, data ----------
+  async function resetLink(u) { try { const r = await AJ.post('/api/admin/reset-link', { userId: u.id }); $('#linkFor').textContent = 'Link reset untuk ' + r.name; $('#linkOut').value = r.link; $('#linkBox').showModal(); } catch (e) { pop(e.message); } }
   $('#linkCopy').onclick = async () => { const i = $('#linkOut'); i.select(); try { await navigator.clipboard.writeText(i.value); } catch { document.execCommand('copy'); } $('#linkCopy').textContent = 'Tersalin'; setTimeout(() => $('#linkCopy').textContent = 'Salin link', 1500); };
-  $('#linkClose').onclick = () => { $('#linkBox').hidden = true; $('#linkOut').value = ''; };
+  $('#linkClose').onclick = () => $('#linkBox').close(); $('#linkBox').onclose = () => $('#linkOut').value = '';
   function fillData() { const d = data.data || {}; $('#dDir').textContent = d.dir || ''; $('#dWarn').hidden = !d.inApp; $('#dLast').textContent = (d.backups || [])[0] || 'belum ada'; }
   $('#dFile').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return; const m = $('#dMsg');
-    let j; try { j = JSON.parse(await f.text()); } catch { m.className = 'msg err'; m.textContent = 'File tidak bisa dibaca.'; return; }
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return psn('#dMsg', 'File tidak bisa dibaca.', 'err'); }
     if (!confirm(`Pulihkan data dari "${f.name}"? Berisi ${(j.users || []).length} pengguna dan ${(j.orders || []).length} pesanan. Data saat ini akan diganti (salinannya disimpan dulu di folder backups).`)) return;
-    m.className = 'msg'; m.textContent = 'Memulihkan...';
-    try { const r = await AJ.post('/api/admin/restore', j); m.className = 'msg ok'; m.textContent = `Berhasil: ${r.users} pengguna, ${r.orders} pesanan.`; setTimeout(load, 800); } catch (err) { m.className = 'msg err'; m.textContent = err.message; }
+    psn('#dMsg', 'Memulihkan…'); try { const r = await AJ.post('/api/admin/restore', j); psn('#dMsg', `Berhasil: ${r.users} pengguna, ${r.orders} pesanan.`, 'ok'); setTimeout(load, 800); } catch (err) { psn('#dMsg', err.message, 'err'); }
   };
+  $('#keluar').onclick = async e => { e.preventDefault(); try { await AJ.post('/api/logout', {}); } catch { } location.href = '/masuk'; };
   // ---------- rekening & QRIS ----------
   let payDirty = false;
   $('#payForm').oninput = () => { payDirty = true; };
@@ -213,12 +264,11 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
   $('#payForm').onsubmit = async e => {
     e.preventDefault(); const m = $('#pmMsg'); m.className = 'msg'; m.textContent = 'Menyimpan...';
     const methods = [...document.querySelectorAll('.pmrow')].map(r => { const [t, n, num, h] = r.querySelectorAll('select,input'); return { type: t.value, name: n.value, number: num.value, holder: h.value }; });
-    try { const r = await AJ.post('/api/admin/payment', { qris: $('#qCode').value.trim(), uniqueCode: $('#qUnique').checked, methods }); data.payment = r.payment; payDirty = false; fillPay(); m.className = 'msg ok'; m.textContent = 'Tersimpan.'; } catch (err) { m.className = 'msg err'; m.textContent = err.message; }
+    try { const r = await AJ.post('/api/admin/payment', { qris: $('#qCode').value.trim(), uniqueCode: $('#qUnique').checked, methods }); data.payment = r.payment; payDirty = false; fillPay(); siap(); m.className = 'msg ok'; m.textContent = 'Tersimpan.'; } catch (err) { m.className = 'msg err'; m.textContent = err.message; }
   };
-  // daftar pembayaran diperbarui otomatis tanpa mengganggu isian formulir
-  setInterval(async () => { if (document.visibilityState !== 'visible') return; try { const r = await fetch('/api/admin/summary'); if (r.ok) { const j = await r.json(); data.users = j.users; data.orders = j.orders; data.stats = j.stats; draw(); } } catch (e) {} }, 20000);
-  function confirm2(b) { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'Klik lagi untuk yakin'; setTimeout(() => { delete b.dataset.sure; draw(); }, 3000); return false; }
-  $('#q').oninput = () => data && draw();
+  // diperbarui otomatis tanpa mengganggu isian formulir atau tombol yang sedang menunggu kepastian
+  setInterval(() => { if (document.visibilityState === 'visible' && data && !$('[data-sure]')) segarkan().catch(() => 0); }, 20000);
+  setInterval(() => { if (document.visibilityState === 'visible') pemain(); }, 10000);
   load();
 }
 </script>
