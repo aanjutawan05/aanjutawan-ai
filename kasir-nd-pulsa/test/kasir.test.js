@@ -153,3 +153,10 @@ test('owner menghapus karyawan', async () => {
   assert.equal((await a('PUT', '/pengguna/' + id, { ...o, aktif: true })).kode, 404); assert.equal((await a('DELETE', '/pengguna/' + u.find(x => x.username === 'bos').id)).kode, 400);
   assert.equal((await a('POST', '/pengguna', o)).kode, 200, 'nomor HP bisa dipakai lagi');
 });
+test('kategori nomor pelanggan', async () => {
+  const id = (await k('POST', '/pelanggan', { nama: 'Depot', jenis: 'pln', nomor: '1234-5678-901' })).d.id, ambil = async () => (await k('GET', '/pelanggan')).d.find(p => p.id === id);
+  let p = await ambil(); assert.deepEqual([p.jenis, p.nomor, p.hp], ['pln', '12345678901', '']);
+  assert.equal((await k('PUT', '/pelanggan/' + id, { nama: 'Depot', hp: '0812', jenis: 'bank', nomor: '99 88', catatan: 'BRI' })).kode, 200); p = await ambil(); assert.deepEqual([p.jenis, p.nomor, p.catatan], ['bank', '9988', 'BRI']);
+  await k('PUT', '/pelanggan/' + id, { nama: 'Depot', jenis: 'bank', nomor: '' }); assert.equal((await ambil()).jenis, '', 'kategori kosong bila nomornya kosong');
+  assert.equal((await k('POST', '/pelanggan', { nama: 'X', jenis: 'pin', nomor: '1' })).kode, 400);
+});
