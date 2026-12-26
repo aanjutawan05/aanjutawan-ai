@@ -39,7 +39,7 @@ const uang = (v, nama, { min = 0, maks = 1e10 } = {}) => {
 const pilih = (v, daftar, nama) => daftar.includes(v) ? v : tolak(`${nama} tidak valid.`);
 const tglOk = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v : tolak('Tanggal tidak valid.');
 const rp = n => 'Rp' + Math.abs(n).toLocaleString('id-ID');
-const KATEGORI = ['pulsa', 'data', 'pln', 'ewallet', 'game', 'perdana', 'aksesoris', 'jasa', 'tagihan', 'lainnya'];
+const KATEGORI = ['pulsa', 'data', 'tembak', 'pln', 'ewallet', 'game', 'perdana', 'aksesoris', 'jasa', 'tagihan', 'lainnya'];
 
 // ---------- akun pengguna dan sesi ----------
 const UMUR = 30 * 86400e3;
@@ -158,7 +158,8 @@ function bacaProduk(b, id) {
     tipe: pilih(b.tipe, ['digital', 'fisik', 'jasa', 'tarik'], 'Tipe'), modal: uang(b.modal, 'Modal'), harga: uang(b.harga, 'Harga jual'),
     stok_min: uang(b.stok_min, 'Batas stok', { maks: 1e6 }), barcode: teks(b.barcode, 'Barcode', { maks: 40 }), akun_id: null,
   };
-  const t = ['jasa', 'tarik'].includes(o.tipe) ? bacaTarif(b.tarif) : [];
+  if (o.kategori === 'tembak') o.tipe = 'jasa'; // tembak paket selalu diisi manual: modal dan admin
+  const t = o.kategori !== 'tembak' && ['jasa', 'tarik'].includes(o.tipe) ? bacaTarif(b.tarif) : [];
   o.tarif = JSON.stringify(t); if (t.length) o.harga = t[0][1];
   if (o.tipe !== 'fisik') o.akun_id = akunAda(b.akun_id).id;
   if (o.tipe === 'tarik' && satu('SELECT jenis FROM akun WHERE id=?', o.akun_id).jenis === 'kas') tolak('Tarik tunai butuh rekening penerima, bukan kas.');
@@ -230,7 +231,7 @@ api.post('/trx', masuk, h(req => atomik(() => {
   const butuh = new Map();
   const item = b.item.map(x => {
     const p = satu('SELECT * FROM produk WHERE id=? AND aktif=1', Number(x.id) || 0) || tolak('Ada produk yang sudah dihapus. Muat ulang halaman.');
-    const r = { p, tujuan: teks(x.tujuan, 'Tujuan', { maks: 60 }), bank: teks(x.bank, 'Bank', { maks: 40 }), penerima: teks(x.penerima, 'Nama', { maks: 60 }), hp: x.hp ? hpOk(x.hp) : '', sn: teks(x.sn, 'SN', { maks: 80 }), qty: 1, modal: p.modal, harga: p.harga, nominal: 0 };
+    const r = { p, nama: p.nama, tujuan: teks(x.tujuan, 'Tujuan', { maks: 60 }), bank: teks(x.bank, 'Bank', { maks: 40 }), penerima: teks(x.penerima, 'Nama', { maks: 60 }), hp: x.hp ? hpOk(x.hp) : '', sn: teks(x.sn, 'SN', { maks: 80 }), qty: 1, modal: p.modal, harga: p.harga, nominal: 0 };
     if (p.tipe === 'fisik') {
       r.qty = uang(x.qty, 'Jumlah', { min: 1, maks: 10000 }); r.tujuan = r.bank = r.penerima = r.hp = '';
       butuh.set(p.id, (butuh.get(p.id) || 0) + r.qty);
@@ -239,7 +240,11 @@ api.post('/trx', masuk, h(req => atomik(() => {
       if (!r.tujuan) tolak(`Nomor tujuan ${p.nama} belum diisi.`);
       if (['pulsa', 'data'].includes(p.kategori) && !NOMOR.test(r.tujuan)) tolak(`Nomor tujuan ${p.nama} tidak valid.`);
     } else {
-      r.nominal = uang(x.nominal, `Nominal ${p.nama}`, { min: 1 });
+      if (p.kategori === 'tembak') {
+        if (!NOMOR.test(r.tujuan)) tolak(`Nomor HP ${p.nama} tidak valid.`);
+        r.nama = `${p.nama} ${teks(x.paket, 'Jenis paket', { wajib: true, maks: 60 })}`;
+      }
+      r.nominal = uang(x.nominal, `${p.kategori === 'tembak' ? 'Modal' : 'Nominal'} ${p.nama}`, { min: 1 });
       const admin = uang(x.admin, 'Biaya admin');
       r.harga = p.tipe === 'jasa' ? r.nominal + admin : admin;
       r.modal = p.tipe === 'jasa' ? r.nominal + p.modal : p.modal;
@@ -265,12 +270,12 @@ api.post('/trx', masuk, h(req => atomik(() => {
   const id = sisip('trx', { no, kunci, waktu, tgl, user_id: req.u.id, pelanggan_id: plg, subtotal, diskon, total, modal, laba: total - modal, metode, akun_id: akun.id, bayar, kembali, utang, catatan: teks(b.catatan, 'Catatan', { maks: 200 }) });
   mutasi(akun.id, bayar - kembali, 'penjualan', no, req.u.id, id);
   for (const r of item) {
-    sisip('item', { trx_id: id, produk_id: r.p.id, nama: r.p.nama, kategori: r.p.kategori, tipe: r.p.tipe, tujuan: r.tujuan, bank: r.bank, penerima: r.penerima, hp: r.hp, sn: r.sn, qty: r.qty, modal: r.modal, harga: r.harga, nominal: r.nominal });
+    sisip('item', { trx_id: id, produk_id: r.p.id, nama: r.nama, kategori: r.p.kategori, tipe: r.p.tipe, tujuan: r.tujuan, bank: r.bank, penerima: r.penerima, hp: r.hp, sn: r.sn, qty: r.qty, modal: r.modal, harga: r.harga, nominal: r.nominal });
     if (r.p.tipe === 'fisik') geserStok(r.p.id, -r.qty, 'terjual', no, req.u.id);
     else if (r.p.tipe === 'tarik') { // uang pelanggan masuk rekening, uang tunai keluar dari laci
       mutasi(r.p.akun_id, r.nominal - r.modal, 'tarik tunai', no, req.u.id, id);
       mutasi(kas.id, -r.nominal, 'tarik tunai', no, req.u.id, id);
-    } else mutasi(r.p.akun_id, -r.modal, 'modal ' + r.p.kategori, `${r.p.nama} ${r.tujuan}`.trim(), req.u.id, id);
+    } else mutasi(r.p.akun_id, -r.modal, 'modal ' + r.p.kategori, `${r.nama} ${r.tujuan}`.trim(), req.u.id, id);
   }
   return detail(id, req.u);
 })));
@@ -367,7 +372,7 @@ function laporan(dari, sampai) {
     ringkas: s,
     harian: semua(`SELECT tgl, COUNT(*) jumlah, SUM(total) omzet, SUM(laba) laba FROM trx t WHERE ${w} GROUP BY tgl ORDER BY tgl`, dari, sampai),
     kategori: semua(`SELECT i.kategori, SUM(i.qty) qty, SUM(i.harga*i.qty) omzet, SUM((i.harga-i.modal)*i.qty) laba FROM item i JOIN trx t ON t.id=i.trx_id WHERE ${w} GROUP BY i.kategori ORDER BY laba DESC`, dari, sampai),
-    produk: semua(`SELECT i.nama, SUM(i.qty) qty, SUM(i.harga*i.qty) omzet, SUM((i.harga-i.modal)*i.qty) laba FROM item i JOIN trx t ON t.id=i.trx_id WHERE ${w} GROUP BY i.produk_id ORDER BY qty DESC, laba DESC LIMIT 10`, dari, sampai),
+    produk: semua(`SELECT i.nama, SUM(i.qty) qty, SUM(i.harga*i.qty) omzet, SUM((i.harga-i.modal)*i.qty) laba FROM item i JOIN trx t ON t.id=i.trx_id WHERE ${w} GROUP BY i.produk_id, CASE WHEN i.kategori='tembak' THEN i.nama END ORDER BY qty DESC, laba DESC LIMIT 10`, dari, sampai),
     kasir: semua(`SELECT p.nama, COUNT(*) jumlah, SUM(t.total) omzet, SUM(t.laba) laba FROM trx t JOIN pengguna p ON p.id=t.user_id WHERE ${w} GROUP BY p.id ORDER BY omzet DESC`, dari, sampai),
     metode: semua(`SELECT metode, COUNT(*) jumlah, SUM(total) omzet FROM trx t WHERE ${w} GROUP BY metode ORDER BY omzet DESC`, dari, sampai),
   };
