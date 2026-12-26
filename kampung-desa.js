@@ -27,6 +27,8 @@ export function susunPeta(elemen, c) {
   const j = [], b = [], w = []; for (const e of elemen || []) { const t = e.tags || {}; if (e.center && !e.geometry) { const q = meter(c, e.center); if (q.every(angka)) b.push(Math.round(q[0]), Math.round(q[1])); continue; } if (!e.geometry) continue; const g = ringkas(e.geometry.filter(p => p && angka(p.lat) && angka(p.lon)).map(p => meter(c, p))).flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]); if (g.length < 4) continue; if (t.waterway) w.push(g); else j.push([KELAS[t.highway] ?? 1, String(t.name || '').replace(/\s+/g, ' ').trim().slice(0, 40), g]); } return { j, b, w };
 }
 export const pusatDesa = (elemen, d) => { const dekat = a => a.map(p => p.center || p).filter(p => angka(p.lat) && angka(p.lon)).sort((a, b) => km(d, a) - km(d, b))[0], p = dekat((elemen || []).filter(e => e.tags?.place && e.type === 'node')), r = dekat((elemen || []).filter(e => e.tags?.boundary)); return { pasti: p && [p.lat, p.lon], kira: r && [r.lat, r.lon] }; };
+/* titik nama desa sering jauh dari keramaiannya; pindah bila tempat umum jelas mengumpul di lain sisi */
+export function geserPusat(elemen, c) { const a = (elemen || []).filter(e => e.tags?.name && !e.tags.place && !e.tags.boundary).map(e => e.center || e).filter(p => angka(p.lat)), n = p => a.filter(q => km(p, q) < .28).length; if (a.length < 5) return c; const t = a.map(p => [n(p), p]).sort((x, y) => y[0] - x[0])[0], n0 = c ? n({ lat: c[0], lon: c[1] }) : 0; if (t[0] < 5 || t[0] < n0 * 2) return c; const k = a.filter(q => km(t[1], q) < .28); return [k.reduce((s, q) => s + q.lat, 0) / k.length, k.reduce((s, q) => s + q.lon, 0) / k.length]; }
 /* pusat dengan jalan terbanyak bila titik nama desanya tidak ada di peta */
 export function palingRamai(elemen) { const a = (elemen || []).map(e => e.center).filter(Boolean); let t, n = 0; for (const p of a) { const k = a.filter(q => km(p, q) < .3).length; if (k > n) { n = k; t = p; } } return t && [t.lat, t.lon]; }
 export function saring(elemen, d, c) {
@@ -41,7 +43,7 @@ export function tempatDesa({ folder, data, daftar, batas }) {
   /* tempat dulu, lalu jalan dan bangunan di sekitar pusatnya; keduanya disimpan bersama */
   async function ambil(kode, d) {
     try {
-      const e = await tanya(tanyaOverpass(d)), { pasti, kira } = pusatDesa(e, d), dk = daftar().filter(t => km(d, t) < 14 && (t.w || []).some(w => rata(w) === rata(d.nama)))[0]; let c = pasti || kira || (dk && [dk.lat, dk.lon]), p = null, utuh = true;
+      const e = await tanya(tanyaOverpass(d)), { pasti, kira } = pusatDesa(e, d), dk = daftar().filter(t => km(d, t) < 14 && (t.w || []).some(w => rata(w) === rata(d.nama)))[0]; let c = geserPusat(e, pasti || kira || (dk && [dk.lat, dk.lon])), p = null, utuh = true;
       try { if (c) p = susunPeta(await tanya(tanyaPeta(...c)), c); if (kira && !pasti && (p?.j.length || 0) < 8) { const c2 = palingRamai(await tanya(tanyaRamai(d))); if (c2) { const p2 = susunPeta(await tanya(tanyaPeta(...c2)), c2); if (p2.j.length > (p?.j.length || 0)) { p = p2; c = c2; } } } } catch { utuh = false; }
       const v = { v: 2, t: utuh ? Date.now() : Date.now() - UMUR + 36e5, c, a: saring(e.filter(x => !x.tags?.place && !x.tags?.boundary), d, c), p }; fs.mkdirSync(dir, { recursive: true }); const s = berkas(kode) + '.' + process.pid; fs.writeFileSync(s, JSON.stringify(v)); fs.renameSync(s, berkas(kode)); return v;
     } catch (e) { gagal.set(kode, Date.now()); if (gagal.size > 500) gagal.delete(gagal.keys().next().value); throw e; }
