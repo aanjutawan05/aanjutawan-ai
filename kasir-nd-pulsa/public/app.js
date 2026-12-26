@@ -6,12 +6,13 @@ const ribu = n => Math.abs(n).toLocaleString('id-ID');
 const rp = n => (n < 0 ? '−' : '') + 'Rp' + ribu(n || 0);
 const angka = v => Number(String(v ?? '').replace(/\D/g, '')) || 0;
 const S = { user: null, toko: {}, produk: [], akun: [], pelanggan: [], cart: [], metode: 'tunai', q: '', kat: 'semua', op: '' };
-const bos = () => S.user?.peran === 'pemilik';
+const OWNER = /^\/owner\/?$/.test(location.pathname); // halaman owner dan kasir terpisah, lihat server.js
+const bos = () => OWNER;
 
 // ---------- komunikasi ----------
 async function api(m, p, b) {
   let r;
-  try { r = await fetch('/api' + p, { method: m, headers: { 'X-Kasir': '1', ...(b ? { 'Content-Type': 'application/json' } : {}) }, body: b && JSON.stringify(b) }); }
+  try { r = await fetch('/api' + p, { method: m, headers: { 'X-Kasir': '1', 'X-Halaman': OWNER ? 'owner' : 'kasir', ...(b ? { 'Content-Type': 'application/json' } : {}) }, body: b && JSON.stringify(b) }); }
   catch { throw new Error('Tidak tersambung ke server. Periksa internet lalu coba lagi.'); }
   const d = await r.json().catch(() => ({ pesan: 'Server tidak merespons dengan benar. Coba lagi.' }));
   if (r.status === 401 && S.user) { S.user = null; dlg.close(); mulai(); }
@@ -69,8 +70,9 @@ const IK = {
   parfum: '<rect x="6" y="10" width="12" height="11" rx="3"/><path d="M10 10V7h4v3M9.500 7h5V3.500h-5zM18 4h.01M20 6h.01M20 2.500h.01"/>', tali: '<path d="M12 14C5 12 5 3 12 3s7 9 0 11z"/><rect x="10" y="14" width="4" height="7" rx="1.200"/>', tunai: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.800"/><path d="M6.500 12h.01M17.500 12h.01"/>', bank: '<path d="M4 10l8-6 8 6zM6 10v8M10 10v8M14 10v8M18 10v8M4 20h16"/>',
   telepon: '<path d="M6 3h3.500l1.500 5-2.200 1.500a12 12 0 0 0 5.700 5.700L16 13l5 1.500V18a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>', kaca: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', qris: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6h-6v-1M17.500 17.500h.01"/>', logout: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/>',
 };
+const menuHal = () => MENU.filter(([k, , o]) => OWNER ? k !== 'kasir' : !o);
 const ik = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IK[n]}</svg>`;
-const MENU = [['beranda', 'Beranda', 1], ['kasir', 'Kasir'], ['riwayat', 'Riwayat'], ['produk', 'Produk & stok', 1], ['utang', 'Pelanggan & utang'], ['saldo', 'Saldo', 1], ['keluar', 'Pengeluaran'], ['tutup', 'Tutup kasir'], ['info', 'Info toko'], ['laporan', 'Laporan', 1], ['setelan', 'Pengaturan']];
+const MENU = [['beranda', 'Beranda', 1], ['kasir', 'Kasir'], ['riwayat', 'Riwayat'], ['produk', 'Produk & stok', 1], ['utang', 'Pelanggan & utang'], ['saldo', 'Saldo', 1], ['keluar', 'Pengeluaran'], ['tutup', 'Tutup kasir'], ['info', 'Info toko'], ['laporan', 'Laporan', 1], ['setelan', 'Pengaturan']]; // angka 1 = hanya di halaman owner
 
 // ---------- dialog, formulir ----------
 function buka(judul, isi, { luas, tutup } = {}) {
@@ -100,36 +102,36 @@ document.addEventListener('input', e => { const i = e.target; if (i.dataset?.uan
 async function mulai() {
   let a; try { a = await api('GET', '/awal'); } catch (e) { app.innerHTML = `<p class="muat">${esc(e.message)}<br><br><button class="btn" data-aksi="ulang">Coba lagi</button></p>`; return; }
   S.user = a.user; S.toko = a.toko;
+  if (a.perluSetup && !OWNER) return location.replace('/owner');
   if (!a.user) return gerbang(a);
   try { S.cart = JSON.parse(localStorage.getItem('nd_cart') || '[]'); } catch { S.cart = []; }
   try { await muatData(); } catch (e) { return toast(e.message, 1); }
   const sah = new Map(S.produk.map(p => [p.id, p])); S.cart = S.cart.filter(c => sah.has(c.id));
-  if (!location.hash) history.replaceState(null, '', '#kasir');
+  if (!location.hash) history.replaceState(null, '', OWNER ? '#beranda' : '#kasir');
   tampil();
 }
 const muatData = async () => { [S.produk, S.akun, S.pelanggan] = await Promise.all([api('GET', '/produk'), api('GET', '/akun'), api('GET', '/pelanggan')]); const u = Object.keys(WARNA), n = p => (u.indexOf(p.operator) + 1) || 99; S.produk.sort((a, b) => n(a) - n(b)); };
 function gerbang({ perluSetup, pakaiKode }) {
-  app.innerHTML = `<main class="gerbang"><section class="papan"><strong>ND<br>PULSA</strong><p>Pulsa, paket data, token listrik, transfer, dan aksesoris.</p></section>
-  <form class="f"><h1>${perluSetup ? 'Buat akun pemilik' : 'Masuk ke kasir'}</h1>
+  app.innerHTML = `<main class="gerbang"><section class="papan"><img src="/assets/logo-nd.svg" alt="ND PULSA"><p>${OWNER ? 'Halaman owner: laporan, stok, saldo, dan pengaturan.' : 'Halaman kasir: penjualan, tagihan, dan tutup kasir.'}</p></section>
+  <form class="f"><h1>${perluSetup ? 'Buat akun pemilik' : OWNER ? 'Masuk sebagai owner' : 'Masuk sebagai kasir'}</h1>
   ${perluSetup ? `<p class="redup">Dilakukan sekali saja. Akun kasir untuk karyawan bisa ditambah nanti di Pengaturan.</p>${pakaiKode ? isian('Kode pemasangan', 'kode', { attr: 'required' }) : ''}${isian('Nama kamu', 'nama', { attr: 'required', isi: 'name' })}` : ''}
-  ${isian('Username', 'username', { attr: 'required autocapitalize="none" spellcheck="false"', isi: 'username' })}
+  ${OWNER ? isian('Username', 'username', { attr: 'required autocapitalize="none" spellcheck="false"', isi: 'username' }) : isian('Nama', 'nama', { attr: 'required', isi: 'name' }) + isian('Nomor HP', 'hp', { tipe: 'tel', attr: 'required inputmode="tel"', isi: 'username' })}
   ${isian('Kata sandi', 'sandi', { tipe: 'password', attr: 'required minlength="6"', isi: perluSetup ? 'new-password' : 'current-password', ket: perluSetup ? 'Minimal 6 karakter.' : '' })}
   ${perluSetup ? '<label class="cek"><input type="checkbox" name="contoh" checked> <span>Isi dengan daftar produk contoh. Harganya hanya contoh dan perlu kamu sesuaikan.</span></label>' : ''}
-  <p class="salah" hidden></p><button class="btn utama besar">${perluSetup ? 'Buat akun' : 'Masuk'}</button></form></main>`;
+  <p class="salah" hidden></p><button class="btn utama besar">${perluSetup ? 'Buat akun' : 'Masuk'}</button>${perluSetup ? '' : `<a class="pindah" href="${OWNER ? '/kasir' : '/owner'}">${OWNER ? 'Masuk ke halaman kasir' : 'Masuk ke halaman owner'}</a>`}</form></main>`;
   pasang($('form', app), async d => { await api('POST', perluSetup ? '/setup' : '/masuk', d); await mulai(); });
 }
 
 // ---------- kerangka ----------
 const HAL = {};
 function tampil() {
-  const h = location.hash.slice(1) || 'kasir', m = MENU.find(x => x[0] === h);
-  if (!m || (m[2] && !bos())) { location.hash = 'kasir'; return; }
-  const menu = MENU.filter(x => !x[2] || bos());
-  const hp = bos() ? ['kasir', 'riwayat', 'utang', 'saldo'] : ['kasir', 'riwayat', 'utang', 'tutup'];
-  const pendek = { utang: 'Utang', tutup: 'Tutup' };
-  app.innerHTML = `<div class="rangka"><nav class="sisi" aria-label="Menu utama"><div class="merek"><img src="/assets/ikon.svg" alt=""><div><b>ND PULSA</b><span>Kasir konter</span></div></div>
+  const h = location.hash.slice(1), menu = menuHal(), m = menu.find(x => x[0] === h);
+  if (!m) { location.hash = OWNER ? 'beranda' : 'kasir'; return; }
+  const hp = OWNER ? ['beranda', 'laporan', 'produk', 'saldo'] : ['kasir', 'riwayat', 'utang', 'tutup'];
+  const pendek = { produk: 'Produk', utang: 'Utang', tutup: 'Tutup' };
+  app.innerHTML = `<div class="rangka"><nav class="sisi" aria-label="Menu utama"><div class="merek"><img src="/assets/logo-nd.svg" alt="ND PULSA"><span>${OWNER ? 'Halaman owner' : 'Halaman kasir'}</span></div>
   ${menu.map(([k, t]) => `<a href="#${k}" ${k === h ? 'aria-current="page"' : ''}>${ik(k)}${esc(t)}</a>`).join('')}
-  <div class="siapa"><i aria-hidden="true">${esc(S.user.nama.trim().slice(0, 2).toUpperCase())}</i><div><b>${esc(S.user.nama)}</b><span>${bos() ? 'Pemilik' : 'Kasir'}</span></div></div><button class="klr" data-aksi="logout">${ik('logout')}Keluar</button></nav>
+  <div class="siapa"><i aria-hidden="true">${esc(S.user.nama.trim().slice(0, 2).toUpperCase())}</i><div><b>${esc(S.user.nama)}</b><span>${S.user.pemilik ? 'Owner' : 'Kasir'}</span></div></div>${OWNER ? `<button class="klr" data-aksi="bukaKasir">${ik('kasir')}Buka kasir</button>` : ''}<button class="klr" data-aksi="logout">${ik('logout')}Keluar</button></nav>
   <main class="isi" id="isi"></main>
   <nav class="nav-hp" aria-label="Menu">${hp.map(k => `<a href="#${k}" ${k === h ? 'aria-current="page"' : ''}>${ik(k)}${esc(pendek[k] || MENU.find(x => x[0] === k)[1])}</a>`).join('')}<button data-aksi="menuHp" ${hp.includes(h) ? '' : 'aria-current="page"'}>${ik('menu')}Menu</button></nav></div>`;
   document.title = `${m[1]} · ND PULSA`; scrollTo(0, 0);
@@ -419,7 +421,7 @@ document.addEventListener('pointerover', tip); document.addEventListener('focusi
 const banding = (a, b) => !b ? 'Kemarin belum ada' : `Kemarin ${rp(b)}`;
 HAL.beranda = async el => {
   const b = await api('GET', '/beranda'), h = b.hariIni, k = b.kemarin;
-  el.innerHTML = hal('Beranda', '<a class="btn bayar" href="#kasir">Buka kasir</a>', `<div class="angka"><div><span>Laba kotor hari ini</span><b>${rp(h.laba)}</b><small>${banding(h.laba, k.laba)}</small></div><div><span>Omzet hari ini</span><b>${rp(h.omzet)}</b><small>${banding(h.omzet, k.omzet)}</small></div><div><span>Transaksi</span><b>${h.jumlah}</b><small>Kemarin ${k.jumlah}</small></div><div><span>Pengeluaran hari ini</span><b>${rp(h.pengeluaran)}</b><small>Laba bersih ${rp(h.bersih)}</small></div></div>
+  el.innerHTML = hal('Beranda', '<button class="btn bayar" data-aksi="bukaKasir">Buka kasir</button>', `<div class="angka"><div><span>Laba kotor hari ini</span><b>${rp(h.laba)}</b><small>${banding(h.laba, k.laba)}</small></div><div><span>Omzet hari ini</span><b>${rp(h.omzet)}</b><small>${banding(h.omzet, k.omzet)}</small></div><div><span>Transaksi</span><b>${h.jumlah}</b><small>Kemarin ${k.jumlah}</small></div><div><span>Pengeluaran hari ini</span><b>${rp(h.pengeluaran)}</b><small>Laba bersih ${rp(h.bersih)}</small></div></div>
   <section class="kotak" style="margin-bottom:14px"><h2>Laba kotor 14 hari terakhir</h2>${grafik(b.harian, b.awal, b.tgl)}</section>
   <div class="kisi k2"><section class="kotak"><h2>Saldo</h2><div class="rinci">${b.akun.map(a => `<div><span>${esc(a.nama)}</span><b class="${a.saldo < 0 ? 'min' : ''}">${rp(a.saldo)}</b></div>`).join('')}</div></section>
   <section class="kotak"><h2>Stok menipis</h2><div class="rinci">${b.stok.map(s => `<div><span>${esc(s.nama)}</span><span class="lencana ${s.stok < 1 ? 'm' : 'k'}">${s.stok < 1 ? 'Habis' : 'Tinggal ' + s.stok}</span></div>`).join('') || '<p class="redup">Semua stok aman.</p>'}</div></section>
@@ -430,7 +432,7 @@ HAL.laporan = async el => {
   const tabel = (judul, kol, d) => `<section class="kotak"><h2>${judul}</h2><div class="gulung"><table><thead><tr>${kol.map(([t], i) => `<th class="${i ? 'kanan' : ''}">${t}</th>`).join('')}</tr></thead><tbody>${d.map(x => `<tr>${kol.map(([, f], i) => `<td class="${i ? 'kanan' : ''}">${f(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
   const O = ['Omzet', x => rp(x.omzet)], L = ['Laba', x => `<b>${rp(x.laba)}</b>`];
   const muat = async () => {
-    const d = await api('GET', `/laporan?dari=${LP.dari}&sampai=${LP.sampai}`), r = d.ringkas, w = $('#lap'); if (!w) return; $('#csv').href = `/api/laporan.csv?dari=${LP.dari}&sampai=${LP.sampai}`;
+    const d = await api('GET', `/laporan?dari=${LP.dari}&sampai=${LP.sampai}`), r = d.ringkas, w = $('#lap'); if (!w) return; $('#csv').href = `/api/laporan.csv?h=owner&dari=${LP.dari}&sampai=${LP.sampai}`;
     w.innerHTML = `<div class="angka"><div><span>Omzet</span><b>${rp(r.omzet)}</b><small>${r.jumlah} transaksi</small></div><div><span>Laba kotor</span><b>${rp(r.laba)}</b><small>Setelah diskon ${rp(r.diskon)}</small></div><div><span>Pengeluaran</span><b>${rp(r.pengeluaran)}</b><small>${r.selisih ? `Selisih laci ${rp(r.selisih)}` : 'Tidak ada selisih laci'}</small></div><div><span>Laba bersih</span><b class="${r.bersih < 0 ? 'min' : 'plus'}">${rp(r.bersih)}</b><small>${r.utang ? `Termasuk utang ${rp(r.utang)}` : 'Semua sudah dibayar'}</small></div></div>
     ${!r.jumlah ? '<div class="kotak"><p class="kosong">Belum ada penjualan di rentang ini.</p></div>' : `${LP.dari !== LP.sampai ? `<section class="kotak" style="margin-bottom:14px"><h2>Laba kotor per hari</h2>${grafik(d.harian, LP.dari, LP.sampai)}</section>` : ''}<div class="kisi k2">${tabel('Per kategori', [['Kategori', x => KAT[x.kategori]], ['Jumlah', x => x.qty], O, L], d.kategori)}${tabel('Paling laku', [['Produk', x => esc(x.nama)], ['Terjual', x => x.qty], L], d.produk)}${tabel('Per kasir', [['Kasir', x => esc(x.nama)], ['Transaksi', x => x.jumlah], O, L], d.kasir)}${tabel('Cara bayar', [['Cara', x => METODE[x.metode]], ['Transaksi', x => x.jumlah], O], d.metode)}${LP.dari !== LP.sampai ? tabel('Per hari', [['Tanggal', x => tglPendek(x.tgl)], ['Transaksi', x => x.jumlah], O, L], d.harian) : ''}</div><p class="redup kecil" style="margin-top:12px">Omzet transfer dan top up termasuk nominal yang dikirim. Laba per kategori dan per produk dihitung sebelum diskon nota.</p>`}`;
   };
@@ -463,21 +465,26 @@ HAL.setelan = async el => {
   <label class="isian">Rekening toko<textarea name="rekening" rows="5" maxlength="3000">${esc(t.rekening)}</textarea><small>Satu baris satu rekening: Bank | nomor | atas nama. Jangan tulis PIN atau kata sandi.</small></label>
   <label class="isian">Cara cek voucher<textarea name="info" rows="4" maxlength="3000">${esc(t.info)}</textarea><small>Satu baris satu operator: Nama: caranya.</small></label>
   <label class="isian">Gambar QRIS toko<input type="file" accept="image/*" id="qr"><small>Tampil saat pelanggan membayar dengan QRIS.</small></label><div id="qrp">${t.qris ? `<img class="qr" src="${esc(t.qris)}" alt="QRIS toko"><button type="button" class="btn mini" id="qrh" style="margin-top:8px">Hapus gambar</button>` : ''}</div><p class="salah" hidden></p><button class="btn utama">Simpan</button></form></section>
-  <div class="kisi" style="align-content:start"><section class="kotak"><div class="baris" style="justify-content:space-between;margin-bottom:8px"><h2>Pengguna</h2><button class="btn mini" data-aksi="userBaru">Tambah kasir</button></div>${u.map(x => `<div class="brg"><div><b>${esc(x.nama)}</b><div class="kecil redup">${esc(x.username)}, ${x.peran === 'pemilik' ? 'pemilik' : 'kasir'}${x.aktif ? '' : ', nonaktif'}</div></div><button class="btn mini" data-aksi="userUbah" data-id="${x.id}">Ubah</button></div>`).join('')}<p class="kecil redup" style="margin-top:10px">Kasir tidak bisa melihat modal, laba, saldo bank, dan laporan, serta tidak bisa membatalkan transaksi.</p></section>
-  ${sandi}<section class="kotak"><h2>Cadangan data</h2><p class="redup" style="margin-bottom:12px">Server menyimpan cadangan otomatis setiap hari selama 14 hari. Unduh juga sendiri secara rutin.</p><a class="btn" href="/api/backup" download>Unduh cadangan</a></section><button class="btn" data-aksi="logout">Keluar dari akun</button></div></div>`);
+  <div class="kisi" style="align-content:start"><section class="kotak"><div class="baris" style="justify-content:space-between;margin-bottom:8px"><h2>Pengguna</h2><button class="btn mini" data-aksi="userBaru">Tambah kasir</button></div>${u.map(x => `<div class="brg"><div><b>${esc(x.nama)}</b><div class="kecil redup">${x.peran === 'pemilik' ? `Owner, username ${esc(x.username)}` : `Kasir, ${esc(x.hp) || '<b class="min">nomor HP belum diisi</b>'}`}${x.aktif ? '' : ', nonaktif'}</div></div><button class="btn mini" data-aksi="userUbah" data-id="${x.id}">Ubah</button></div>`).join('')}<p class="kecil redup" style="margin-top:10px">Kasir masuk di ${location.host}/kasir memakai nama, nomor HP, dan kata sandi. Kasir tidak bisa melihat modal, laba, saldo bank, dan laporan, serta tidak bisa membatalkan transaksi.</p></section>
+  ${sandi}<section class="kotak"><h2>Cadangan data</h2><p class="redup" style="margin-bottom:12px">Server menyimpan cadangan otomatis setiap hari selama 14 hari. Unduh juga sendiri secara rutin.</p><a class="btn" href="/api/backup?h=owner" download>Unduh cadangan</a></section><button class="btn" data-aksi="logout">Keluar dari akun</button></div></div>`);
   S.pengguna = u; pasangSandi();
   $('#qr').onchange = async e => { try { const b = await createImageBitmap(e.target.files[0]), s = Math.min(1, 800 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * s; c.height = b.height * s; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height); qris = c.toDataURL('image/jpeg', .88); $('#qrp').innerHTML = `<img class="qr" src="${qris}" alt="QRIS toko">`; } catch { toast('Gambar tidak bisa dibaca. Coba file JPG atau PNG.', 1); } };
   if ($('#qrh')) $('#qrh').onclick = () => { qris = ''; $('#qrp').innerHTML = ''; };
   pasang($('#ft'), async d => { S.toko = await api('PUT', '/setelan', { ...d, qris }); toast('Pengaturan tersimpan'); });
 };
-const formUser = x => formulir(x ? 'Ubah pengguna' : 'Tambah kasir', `${isian('Nama', 'nama', { nilai: x?.nama, attr: 'required' })}${x ? '' : isian('Username', 'username', { attr: 'required autocapitalize="none"' })}${isian(x ? 'Kata sandi baru (kosongkan bila tetap)' : 'Kata sandi', 'sandi', { tipe: 'password', isi: 'new-password', attr: x ? '' : 'required minlength="6"' })}${isian('Peran', 'peran', { pilihan: [['kasir', 'Kasir'], ['pemilik', 'Pemilik']], nilai: x?.peran || 'kasir' })}${x ? `<label class="cek"><input type="checkbox" name="aktif" ${x.aktif ? 'checked' : ''}> Boleh masuk</label>` : ''}`, async d => { await api(x ? 'PUT' : 'POST', '/pengguna' + (x ? '/' + x.id : ''), d); toast('Pengguna tersimpan'); segar(); });
+const formUser = x => {
+  const o = x?.peran === 'pemilik';
+  return formulir(x ? `Ubah akun ${o ? 'owner' : 'kasir'}` : 'Tambah kasir', `${isian('Nama', 'nama', { nilai: x?.nama, attr: 'required', ket: o ? '' : 'Dipakai kasir untuk masuk.' })}${isian(o ? 'Nomor HP (opsional)' : 'Nomor HP', 'hp', { tipe: 'tel', nilai: x?.hp, attr: o ? '' : 'required' })}${isian(x ? 'Kata sandi baru (kosongkan bila tetap)' : 'Kata sandi', 'sandi', { tipe: 'password', isi: 'new-password', attr: x ? '' : 'required minlength="6"', ket: 'Minimal 6 karakter.' })}${x ? `<label class="cek"><input type="checkbox" name="aktif" ${x.aktif ? 'checked' : ''}> Boleh masuk</label>` : ''}`,
+    async d => { await api(x ? 'PUT' : 'POST', '/pengguna' + (x ? '/' + x.id : ''), { ...d, peran: x?.peran || 'kasir' }); toast('Akun tersimpan'); segar(); });
+};
 
 // ---------- semua tombol ----------
 const cari = (l, d) => l.find(x => x.id === +d.id);
 const A = {
   ulang: mulai, segar, tutupDlg: async () => { await simpanSn(); dlg.close(); },
-  logout: () => yakin('Keluar dari kasir?', S.cart.length ? 'Isi keranjang akan dikosongkan.' : 'Kamu perlu masuk lagi untuk memakai kasir.', 'Keluar', async () => { await api('POST', '/keluar'); localStorage.removeItem('nd_cart'); S.user = null; S.cart = []; S.q = ''; location.hash = ''; mulai(); }),
-  menuHp: () => buka('Menu', `<div class="kisi" style="grid-template-columns:1fr 1fr;gap:9px">${MENU.filter(x => !x[2] || bos()).map(([k, t]) => `<a class="btn besar" style="justify-content:flex-start;font-size:15px;white-space:normal" href="#${k}">${ik(k)}${esc(t)}</a>`).join('')}</div><p class="redup kecil">Masuk sebagai ${esc(S.user.nama)}</p><button class="btn" data-aksi="logout">Keluar dari akun</button>`),
+  logout: () => yakin(OWNER ? 'Keluar dari halaman owner?' : 'Keluar dari kasir?', S.cart.length && !OWNER ? 'Isi keranjang akan dikosongkan.' : 'Kamu perlu masuk lagi untuk membukanya.', 'Keluar', async () => { await api('POST', '/keluar'); if (!OWNER) localStorage.removeItem('nd_cart'); S.user = null; S.cart = []; S.q = ''; location.hash = ''; mulai(); }),
+  bukaKasir: async () => { await api('POST', '/buka-kasir'); location.href = '/kasir'; },
+  menuHp: () => buka('Menu', `<div class="kisi" style="grid-template-columns:1fr 1fr;gap:9px">${menuHal().map(([k, t]) => `<a class="btn besar" style="justify-content:flex-start;font-size:15px;white-space:normal" href="#${k}">${ik(k)}${esc(t)}</a>`).join('')}${OWNER ? `<button class="btn besar" style="justify-content:flex-start;font-size:15px" data-aksi="bukaKasir">${ik('kasir')}Buka kasir</button>` : ''}</div><p class="redup kecil">Masuk sebagai ${esc(S.user.nama)}</p><button class="btn" data-aksi="logout">Keluar dari akun</button>`),
   hapusQ: () => { S.q = $('#q').value = ''; rak(); $('#q').focus(); }, kat: d => { S.kat = d.k; S.op = ''; if (S.q && !nomorQ()) S.q = $('#q').value = ''; rak(); $('#rak').scrollTop = 0; if (matchMedia('(max-width:860px)').matches) scrollTo(0, 0); }, op: d => { S.op = S.op === d.k ? '' : d.k; rak(); },
   tambah: d => tambah(cari(S.produk, d)), buang: d => { S.cart.splice(d.i, 1); simpanCart(); }, kosongkan: () => { S.cart = []; simpanCart(); },
   kurang: d => A.qty({ i: S.cart.findIndex(c => c.id === +d.id), n: -1 }), metode: d => { S.metode = d.m; nota(); },

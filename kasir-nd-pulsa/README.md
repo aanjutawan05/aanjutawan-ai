@@ -22,6 +22,13 @@ npm test
 
 Di Hostinger: root directory `kasir-nd-pulsa`, entry file `server.js`, Node.js 22.
 
+## Halaman
+
+- `/kasir` (juga `/`): masuk dengan nama, nomor HP, dan kata sandi. Akun kasir dibuat owner di Pengaturan.
+- `/owner`: masuk dengan username dan kata sandi. Hanya untuk akun pemilik.
+
+Sesi keduanya terpisah. Owner yang membuka kasir lewat tombol Buka kasir hanya mendapat hak kasir di sana.
+
 ## Data
 
 Semua data ada di `kasir.db` (SQLite). Cadangan harian disimpan 14 hari di folder `backup`. Pemilik bisa mengunduh cadangan dari menu Pengaturan. Untuk memulihkan: matikan aplikasi, ganti `kasir.db` dengan file cadangan, lalu nyalakan lagi.
