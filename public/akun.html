@@ -49,14 +49,15 @@
   <div class="panel wide">
     <h1>Akun saya</h1>
     <p class="sub" id="hello">Memuat...</p>
-    <div id="statusBox"></div>
-    <div id="buyBox" hidden>
+    <div id="statusBox" data-situs="video"></div>
+    <p data-situs="game">Game bisa dimainkan tanpa akun. Simpanan permainan (desa, uang, rumah) tersimpan di browser ini, belum ikut pindah lewat akun.</p>
+    <div id="buyBox" data-situs="video" hidden>
       <div class="price-box" style="margin-top:22px">
         <div class="l"><span class="eyebrow">Akses penuh selamanya</span><div class="amount" id="price">Rp100.000</div><div class="strike" id="strike" hidden></div><p class="note">Sekali bayar lewat QRIS, transfer bank, atau e-wallet.</p><button class="btn btn-primary" id="buy">Bayar sekarang</button> <button class="btn btn-light" id="buyManual" hidden style="margin-top:8px">Transfer / QRIS manual</button><p class="msg" id="buyMsg" role="status" style="color:#fff"></p></div>
         <div class="r"><ul class="ticks"><li>Penulis naskah otomatis dan AI gratis</li><li>112 gaya animasi</li><li>Suara narasi otomatis</li><li>Durasi sampai 30 menit</li><li>Narasi dan dialog dua tokoh</li><li>MP4 tanpa watermark</li></ul></div>
       </div>
     </div>
-    <div id="payBox" class="pay" hidden>
+    <div id="payBox" class="pay" data-situs="video" hidden>
       <h2>Cara bayar</h2>
       <p class="sub2">Bayar lewat QRIS, transfer bank, atau e-wallet. Setelah admin mengecek pembayaranmu, akses studio langsung terbuka otomatis di halaman ini.</p>
       <div id="rejNote" class="rej" hidden></div>
@@ -77,7 +78,7 @@
       </div>
       <div id="reviewBox" class="review" hidden><span class="dot"></span><div><b>Pembayaranmu sedang dicek admin</b><p style="margin:4px 0 10px;color:#3b3742" id="reviewTxt"></p><a class="btn btn-ghost" id="waAdmin" target="_blank" rel="noopener" hidden>Kabari admin di WhatsApp</a></div></div>
     </div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px"><a class="btn btn-primary" href="/studio" id="openStudio" hidden>Buka studio</a><a class="btn btn-ghost" href="/carousel" id="openCarousel" hidden>Buat carousel</a><a class="btn btn-ghost" href="/admin" id="adminLink" hidden>Panel admin</a><a class="btn btn-ghost" href="/panduan">Panduan</a><button class="btn btn-ghost" id="logout">Keluar</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px"><a class="btn btn-primary" href="/kampung/" data-situs="game">Main game</a><a class="btn btn-primary" href="/studio" id="openStudio" data-situs="video" hidden>Buka studio</a><a class="btn btn-ghost" href="/carousel" id="openCarousel" data-situs="video" hidden>Buat carousel</a><a class="btn btn-ghost" href="/admin" id="adminLink" hidden>Panel admin</a><a class="btn btn-ghost" href="/panduan" data-situs="video">Panduan</a><button class="btn btn-ghost" id="logout">Keluar</button></div>
     <details id="pwBox" style="margin-top:26px;border-top:1px solid var(--line);padding-top:18px">
       <summary style="cursor:pointer;font-weight:600">Ganti kata sandi</summary>
       <form id="pwForm" novalidate style="max-width:420px">
@@ -107,7 +108,7 @@
   AJ.ready.then(a => {
     render(a.user);
     // lanjutkan pesanan manual yang sedang berjalan
-    if (a.user && !a.user.paid && !a.user.admin) fetch('/api/pay-info').then(r => r.json()).then(j => { if (j.order) { info = j; $('#payBox').hidden = false; showPay(); } else if (j.lastRejected) { const r = j.lastRejected; $('#buyMsg').textContent = `Pembayaran ${AJ.rupiah(r.amount)} sebelumnya belum ditemukan admin${r.note ? ' (' + r.note + ')' : ''}. Klik Bayar sekarang untuk konfirmasi ulang, atau hubungi admin.`; } }).catch(() => {});
+    if (!('game' in document.documentElement.dataset) && a.user && !a.user.paid && !a.user.admin) fetch('/api/pay-info').then(r => r.json()).then(j => { if (j.order) { info = j; $('#payBox').hidden = false; showPay(); } else if (j.lastRejected) { const r = j.lastRejected; $('#buyMsg').textContent = `Pembayaran ${AJ.rupiah(r.amount)} sebelumnya belum ditemukan admin${r.note ? ' (' + r.note + ')' : ''}. Klik Bayar sekarang untuk konfirmasi ulang, atau hubungi admin.`; } }).catch(() => {});
     const order = q.get('order') || q.get('order_id');
     if (order && a.user && !a.user.paid) { const m = $('#buyMsg'); m.textContent = 'Memeriksa pembayaran...'; let n = 0; const check = async () => { try { const r = await AJ.post('/api/order-status', { order }); if (r.status === 'paid') { render(r.user); return; } if (r.status === 'failed') { m.textContent = 'Pembayaran gagal atau dibatalkan. Silakan coba lagi.'; return; } } catch (e) {} if (++n < 20) setTimeout(check, 3000); else m.textContent = 'Pembayaran belum terkonfirmasi. Halaman ini akan aktif otomatis setelah pembayaran diterima.'; }; check(); }
   });

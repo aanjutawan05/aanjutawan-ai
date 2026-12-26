@@ -27,10 +27,11 @@ function loadEnv(file) {
 loadEnv(path.join(ROOT, '.env'));
 // nilai kosong, "0" atau "-" dianggap tidak diisi (cPanel tidak bisa menyimpan variabel kosong)
 const env = (k, d = '') => { const v = String(process.env[k] ?? '').trim(); return v === '' || v === '0' || v === '-' ? d : v; };
+const SITUS_GAME = /^\/kampung\/?$/i.test(env('HALAMAN_UTAMA')); // domain ini khusus game Kampung Indonesia
 const CFG = {
   port: Number(env('PORT', '3000')),
   baseUrl: /^https?:\/\/[^/\s]+/i.test(env('BASE_URL')) ? env('BASE_URL').replace(/\/+$/, '') : '',
-  appName: env('APP_NAME', 'Aanjutawan Ai'),
+  appName: SITUS_GAME ? 'Kampung Indonesia' : env('APP_NAME', 'Aanjutawan Ai'),
   adminEmail: env('ADMIN_EMAIL').toLowerCase(),
   midServerKey: env('MIDTRANS_SERVER_KEY'),
   midProduction: env('MIDTRANS_PRODUCTION', 'false') === 'true',
@@ -555,7 +556,17 @@ app.post('/api/admin/reset-link', needAdmin, async (req, res) => {
 });
 
 // ---------- halaman ----------
-const page = f => (req, res) => res.sendFile(path.join(ROOT, 'public', f));
+// Satu aplikasi melayani dua situs yang berbeda: Aanjutawan Ai (video) dan Kampung Indonesia (game).
+// Bagian HTML bertanda data-situs hanya tampil di situsnya; di domain game, nama, lambang, dan warnanya ikut berganti.
+const LAMBANG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#d8202a"/><path d="M4 17L16 6l12 11h-4v9H8v-9z" fill="#fff6d8"/></svg>';
+const situs = html => SITUS_GAME ? html
+  .replace(/(<a class="brand"[^>]*>)<svg[\s\S]*?<\/svg><span>[\s\S]*?<\/span>/, `$1${LAMBANG}<span>Kampung Indonesia</span>`)
+  .replace(/(<title>[^<]*?)Aanjutawan( Ai)?<\/title>/, '$1Kampung Indonesia</title>').replace(/(<span id="year"><\/span>) Aanjutawan Ai/, '$1 Kampung Indonesia, karya Aanjutawan')
+  .replace('href="/assets/favicon.svg" type="image/svg+xml"', `href="data:image/svg+xml,${encodeURIComponent(LAMBANG.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}" type="image/svg+xml"`)
+  .replace('</head>', '<style>[data-situs=video]{display:none!important}:root{--accent:#d8202a;--night:#0b3440}.btn-primary{box-shadow:none}.nav{background:#0b3440}</style></head>').replace('<html ', '<html data-game ')
+  : html.replace('</head>', '<style>[data-situs=game]{display:none!important}</style></head>');
+const kirimHtml = (res, f) => res.set('Cache-Control', res.getHeader('Cache-Control') || 'no-cache').type('html').send(situs(readPublic(f)));
+const page = f => (req, res) => kirimHtml(res, f);
 app.get('/masuk', page('masuk.html'));
 app.get('/akun', page('akun.html'));
 app.get('/lupa', page('lupa.html'));
@@ -568,7 +579,8 @@ const siteUrl = req => CFG.baseUrl || `${/^(localhost|127\.|\[::1\])/.test(req.g
 const PUBLIC_PAGES = [['/', 'index.html'], ['/panduan', 'panduan.html'], ['/syarat', 'syarat.html'], ['/privasi', 'privasi.html']];
 // domain yang khusus untuk game: HALAMAN_UTAMA=/kampung/ membuat alamat utama langsung membuka game
 const utama = env('HALAMAN_UTAMA'); if (/^\/[a-z0-9-]+\/?$/i.test(utama)) app.get('/', (req, res) => res.redirect(302, utama));
-const SITEMAP_PAGES = [...PUBLIC_PAGES, ['/kampung/', 'kampung/index.html']];
+if (SITUS_GAME) app.get(['/studio', '/carousel', '/panduan', '/llms.txt'], (req, res) => res.redirect(302, '/')); // milik Aanjutawan Ai, bukan game
+const SITEMAP_PAGES = [...PUBLIC_PAGES.filter(([p]) => !SITUS_GAME || /syarat|privasi/.test(p)), ['/kampung/', 'kampung/index.html']];
 const waNumber = n => String(n || '').replace(/\D/g, '').replace(/^0/, '62');
 // profil media sosial resmi, dipakai di data terstruktur (sameAs) dan footer
 const SOCIAL = [['Instagram', 'https://www.instagram.com/aanjutawan05']];
@@ -636,10 +648,14 @@ ${contact.length ? `\n## Kontak\n${contact.join('\n')}\n` : ''}`;
 }
 const LINK_HDR = '</llms.txt>; rel="alternate"; type="text/markdown", </sitemap.xml>; rel="sitemap"';
 for (const [p, f] of PUBLIC_PAGES) app.get(p, (req, res) => {
+  if (SITUS_GAME) { // tanpa data mesin pencari milik situs video; kontak diisi langsung
+    const k = settings(), wa = waNumber(k.contactWa), isi = [k.contactEmail && `email <a href="mailto:${escHtml(k.contactEmail)}">${escHtml(k.contactEmail)}</a>`, wa && `WhatsApp <a href="https://wa.me/${wa}" rel="noopener">${escHtml(k.contactWa)}</a>`].filter(Boolean).join(' atau ');
+    return res.set('Cache-Control', 'no-cache').type('html').send(situs(readPublic(f)).replace(/(<p id="ct">)[^<]*/, (_, m) => m + (isi ? `Pertanyaan tentang game ini dapat dikirim lewat ${isi}.` : 'Kontak pengelola belum diisi.')));
+  }
   res.setHeader('Link', LINK_HDR); res.setHeader('Vary', 'Accept');
   // alat AI bisa meminta versi Markdown yang lebih ringkas
   if (/text\/markdown/i.test(req.get('accept') || '') && !/text\/html/i.test(req.get('accept') || '')) return res.type('text/markdown; charset=utf-8').send(llmsTxt(req));
-  res.type('html').send(renderPublic(req, f, p));
+  res.type('html').send(situs(renderPublic(req, f, p)));
 });
 app.get('/llms.txt', (req, res) => res.type('text/markdown; charset=utf-8').set('Cache-Control', 'public, max-age=3600').send(llmsTxt(req)));
 app.get('/robots.txt', (req, res) => res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(
@@ -662,7 +678,7 @@ app.get('/sitemap.xml', (req, res) => {
   const base = siteUrl(req), urls = SITEMAP_PAGES.map(([p, f]) => `  <url><loc>${base}${p}</loc><lastmod>${new Date(fs.statSync(path.join(ROOT, 'public', f)).mtime).toISOString().slice(0, 10)}</lastmod></url>`);
   res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
 });
-app.get('/admin', (req, res) => req.user?.admin ? res.sendFile(path.join(ROOT, 'app', 'admin.html')) : res.redirect('/masuk?next=/admin'));
+app.get('/admin', (req, res) => req.user?.admin ? kirimHtml(res, '../app/admin.html') : res.redirect('/masuk?next=/admin'));
 app.get('/studio', (req, res) => !req.user ? res.redirect('/masuk?next=/studio') : !(req.user.paid || req.user.admin) ? res.redirect('/akun') : res.sendFile(path.join(ROOT, 'app', 'studio.html')));
 app.get('/carousel', (req, res) => !req.user ? res.redirect('/masuk?next=/carousel') : !(req.user.paid || req.user.admin) ? res.redirect('/akun') : res.sendFile(path.join(ROOT, 'app', 'carousel.html')));
 // ---------- game Kampung Indonesia ----------
@@ -675,8 +691,9 @@ app.get('/kampung', (req, res) => req.path.endsWith('/') ? res.set('Cache-Contro
 app.use('/kampung/v/:sidik', (req, res, next) => { req.sidikBaru = req.params.sidik === GAME_V; next(); }, express.static(GAME, { index: false, redirect: false, setHeaders: r => r.setHeader('Cache-Control', r.req.sidikBaru ? 'public, max-age=31536000, immutable' : 'no-store') }));
 app.use('/kampung', express.static(GAME, { index: false, redirect: false, setHeaders: r => r.setHeader('Cache-Control', 'no-cache') }));
 
+app.get(/^\/(masuk|akun|lupa|reset|admin-baru|syarat|privasi|panduan|404)\.html$/, (req, res) => res.redirect(302, req.path.slice(0, -5)));
 app.use(express.static(path.join(ROOT, 'public'), { index: false, maxAge: '7d' }));
-app.use((req, res) => res.status(404).sendFile(path.join(ROOT, 'public', '404.html')));
+app.use((req, res) => kirimHtml(res.status(404), '404.html'));
 
 dailyBackup(); setInterval(dailyBackup, 36e5).unref();
 app.listen(CFG.port, () => console.log(`${CFG.appName} berjalan di port ${CFG.port}`));
