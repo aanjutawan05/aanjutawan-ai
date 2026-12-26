@@ -83,3 +83,9 @@ Foto bawaan di `public/assets/foto` berasal dari kontributor [Open Food Facts](h
 - teh-gelas: 8991102222006
 - teh-pucuk: 8996001600146
 - ultra-milk: 8998009010552
+
+Foto dari situs resmi produsennya, hak cipta tetap milik masing-masing merek:
+
+- ale-ale, kopi-nongkrong: wingscorp.com
+- ocafe-cappuccino, x-teh: sarikebunalam.web.id
+- ayeah: ayeahofficial.blogspot.com
