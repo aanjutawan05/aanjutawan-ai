@@ -89,3 +89,5 @@ Foto dari situs resmi produsennya, hak cipta tetap milik masing-masing merek:
 - ale-ale, kopi-nongkrong: wingscorp.com
 - ocafe-cappuccino, x-teh: sarikebunalam.web.id
 - ayeah: ayeahofficial.blogspot.com
+
+Foto sajuak dipotret sendiri di toko; jari di depan gelas dihapus dan badan gelasnya dirapikan.
