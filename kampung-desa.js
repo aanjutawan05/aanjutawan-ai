@@ -45,14 +45,14 @@ export function tempatDesa({ folder, data, daftar, batas }) {
     try {
       const e = await tanya(tanyaOverpass(d)), { pasti, kira } = pusatDesa(e, d), dk = daftar().filter(t => km(d, t) < 14 && (t.w || []).some(w => rata(w) === rata(d.nama)))[0]; let c = geserPusat(e, pasti || kira || (dk && [dk.lat, dk.lon])), p = null, utuh = true;
       try { if (c) p = susunPeta(await tanya(tanyaPeta(...c)), c); if (kira && !pasti && (p?.j.length || 0) < 8) { const c2 = palingRamai(await tanya(tanyaRamai(d))); if (c2) { const p2 = susunPeta(await tanya(tanyaPeta(...c2)), c2); if (p2.j.length > (p?.j.length || 0)) { p = p2; c = c2; } } } } catch { utuh = false; }
-      const v = { v: 2, t: utuh ? Date.now() : Date.now() - UMUR + 36e5, c, a: saring(e.filter(x => !x.tags?.place && !x.tags?.boundary), d, c), p }; fs.mkdirSync(dir, { recursive: true }); const s = berkas(kode) + '.' + process.pid; fs.writeFileSync(s, JSON.stringify(v)); fs.renameSync(s, berkas(kode)); return v;
+      const v = { v: 3, t: utuh ? Date.now() : Date.now() - UMUR + 36e5, c, a: saring(e.filter(x => !x.tags?.place && !x.tags?.boundary), d, c), p }; fs.mkdirSync(dir, { recursive: true }); const s = berkas(kode) + '.' + process.pid; fs.writeFileSync(s, JSON.stringify(v)); fs.renameSync(s, berkas(kode)); return v;
     } catch (e) { gagal.set(kode, Date.now()); if (gagal.size > 500) gagal.delete(gagal.keys().next().value); throw e; }
   }
   return async (req, res) => {
     const kode = String(req.query.kode || ''), d = desa(kode, data); if (!d) return res.status(400).json({ error: 'Desa tidak dikenal.' });
     // tempat yang didaftarkan pengelola: nama wilayahnya cocok dan letaknya memang dekat
     const milik = daftar().filter(t => km(d, t) < 14 && (t.w || []).some(w => rata(w) === rata(d.nama))).slice(0, 8);
-    let v = baca(kode), baru = false; if (!v || v.v !== 2 || Date.now() - v.t > UMUR) {
+    let v = baca(kode), baru = false; if (!v || v.v !== 3 || Date.now() - v.t > UMUR) {
       if (!jalan.has(kode) && antre < 12 && Date.now() - (gagal.get(kode) || 0) > 6e5 && !batas(req)) { antre++; const p = giliran.then(() => ambil(kode, d)).finally(() => { antre--; jalan.delete(kode); }); p.catch(() => {}); giliran = p.then(() => {}, () => {}); jalan.set(kode, p); }
       if (jalan.has(kode)) { try { v = await jalan.get(kode); } catch { baru = true; } } else baru = !v;
     }

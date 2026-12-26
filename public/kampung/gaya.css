@@ -89,3 +89,7 @@ kbd{font:700 14px Figtree,sans-serif;background:var(--garis);border-radius:6px;p
 .obrol2{display:grid;gap:6px;max-height:30vh;overflow-y:auto}.obrol2 p{margin:0;padding:7px 12px;border-radius:14px;max-width:86%;width:fit-content}.obrol2 .w{background:#fff;border:1px solid var(--garis)}.obrol2 .a{background:var(--kuning);justify-self:end}
 #hud:has(#perjalanan:not([hidden]))~#kabar,#hud:has(#perjalanan:not([hidden])) #kabar{top:auto;bottom:88px}#hud:has(#perjalanan:not([hidden])) #misi{display:none}.dari-luar #label{visibility:hidden}
 @media(max-width:640px){#hud:has(#perjalanan:not([hidden])) #tempat-nama{display:none}}
+.peta-gulir{overflow:auto;height:min(46vh,420px);border-radius:12px;border:2px solid var(--garis);overscroll-behavior:contain}.peta-desa{display:block;width:900px;height:720px}
+#mini{pointer-events:auto}
+@media(min-width:700px){#dialog:has(.peta-desa) .lembar{width:min(940px,100%)}}
+#dialog:has(.peta-desa) .peta-gulir{height:min(56vh,560px)}
