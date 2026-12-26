@@ -59,6 +59,7 @@ const METODE = { tunai: 'Tunai', qris: 'QRIS', transfer: 'Transfer', utang: 'Uta
 const JENIS = { kas: 'Uang tunai', bank: 'Rekening bank', ewallet: 'E-wallet', server: 'Saldo server' };
 
 const IK = {
+  stok: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
   tembak: '<circle cx="12" cy="12" r="7.500"/><circle cx="12" cy="12" r="2.500"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
   beranda: '<path d="M4 20V10l8-6 8 6v10h-5v-6H9v6z"/>', kasir: '<path d="M7 3h8l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M9 11h6v6H9z"/>', riwayat: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   produk: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', utang: '<circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.500 2.500-6 6-6s6 2.500 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.800 3 5.500"/>', saldo: '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7l11-3v3"/><path d="M16 13.500h.01"/>',
@@ -72,9 +73,9 @@ const IK = {
   parfum: '<rect x="6" y="10" width="12" height="11" rx="3"/><path d="M10 10V7h4v3M9.500 7h5V3.500h-5zM18 4h.01M20 6h.01M20 2.500h.01"/>', tali: '<path d="M12 14C5 12 5 3 12 3s7 9 0 11z"/><rect x="10" y="14" width="4" height="7" rx="1.200"/>', tunai: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.800"/><path d="M6.500 12h.01M17.500 12h.01"/>', bank: '<path d="M4 10l8-6 8 6zM6 10v8M10 10v8M14 10v8M18 10v8M4 20h16"/>',
   telepon: '<path d="M6 3h3.500l1.500 5-2.200 1.500a12 12 0 0 0 5.700 5.700L16 13l5 1.500V18a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>', kaca: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', qris: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6h-6v-1M17.500 17.500h.01"/>', logout: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/>',
 };
-const menuHal = () => MENU.filter(([k, , o]) => OWNER ? k !== 'kasir' : !o);
+const menuHal = () => MENU.filter(([k, , o]) => OWNER ? k !== 'kasir' && o !== 2 : o !== 1);
 const ik = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IK[n]}</svg>`;
-const MENU = [['beranda', 'Beranda', 1], ['kasir', 'Kasir'], ['riwayat', 'Riwayat'], ['produk', 'Produk & stok', 1], ['utang', 'Pelanggan'], ['saldo', 'Saldo', 1], ['keluar', 'Pengeluaran'], ['tutup', 'Tutup kasir'], ['info', 'Info toko'], ['laporan', 'Laporan', 1], ['setelan', 'Pengaturan']]; // angka 1 = hanya di halaman owner
+const MENU = [['beranda', 'Beranda', 1], ['kasir', 'Kasir'], ['riwayat', 'Riwayat'], ['produk', 'Produk & stok', 1], ['stok', 'Stok barang', 2], ['utang', 'Pelanggan'], ['saldo', 'Saldo', 1], ['keluar', 'Pengeluaran'], ['tutup', 'Tutup kasir'], ['info', 'Info toko'], ['laporan', 'Laporan', 1], ['setelan', 'Pengaturan']]; // angka 1 = hanya di halaman owner, 2 = hanya di halaman kasir
 
 // ---------- dialog, formulir ----------
 function buka(judul, isi, { luas, tutup } = {}) {
@@ -486,6 +487,17 @@ HAL.produk = async el => {
   };
   $('#cp').oninput = e => { PR.q = e.target.value; g(); }; $('#kp').onchange = e => { PR.kat = e.target.value; g(); }; g();
 };
+// halaman kasir: hanya jumlah stok, tanpa modal
+HAL.stok = async el => {
+  S.produk = await api('GET', '/produk'); const l = S.produk.filter(p => p.tipe === 'fisik'), kat = Object.entries(KAT).filter(([k]) => l.some(p => p.kategori === k));
+  el.innerHTML = hal('Stok barang', `<input type="search" id="cs" placeholder="Cari barang atau barcode" aria-label="Cari barang" value="${esc(PR.q)}"><select id="ks" aria-label="Kategori"><option value="">Semua barang</option><option value="_tipis">Stok menipis</option>${kat.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>`, '<div class="kotak" id="ls"></div>');
+  $('#ks').value = PR.kat; if (!$('#ks').value) $('#ks').value = PR.kat = '';
+  const g = () => {
+    const d = l.filter(p => (!PR.kat || (PR.kat === '_tipis' ? p.stok <= p.stok_min : p.kategori === PR.kat)) && `${p.nama} ${p.barcode}`.toLowerCase().includes(PR.q.trim().toLowerCase()));
+    $('#ls').innerHTML = d.length ? `<table class="tumpuk"><thead><tr><th>Barang</th><th class="kanan">Stok</th></tr></thead><tbody>${d.map(p => `<tr><td><div class="bl">${logo(p)}<div><b>${esc(p.nama)}</b><div class="kecil redup">${KAT[p.kategori]}</div></div></div></td><td class="kanan"><span class="lencana ${p.stok <= p.stok_min ? 'm' : ''}">${p.stok < 1 ? 'Habis' : 'Stok ' + p.stok}</span> <button class="btn mini" data-aksi="stok" data-id="${p.id}">Atur</button></td></tr>`).join('')}</tbody></table>` : '<p class="kosong">Tidak ada barang yang cocok.</p>';
+  };
+  $('#cs').oninput = e => { PR.q = e.target.value; g(); }; $('#ks').onchange = e => { PR.kat = e.target.value; g(); }; g();
+};
 function formProduk(p) {
   const baru = !p; p ||= { kategori: KAT[PR.kat] ? PR.kat : 'pulsa', tipe: ['aksesoris', 'perdana', 'lainnya'].includes(PR.kat) ? 'fisik' : ['tagihan', 'jasa', 'ewallet', 'tembak'].includes(PR.kat) ? 'jasa' : 'digital', akun_id: S.akun.find(a => a.jenis === 'server')?.id };
   const f = formulir(baru ? 'Tambah produk' : 'Ubah produk', `${isian('Nama produk', 'nama', { nilai: p.nama, attr: 'required maxlength="80"' })}
@@ -500,9 +512,14 @@ function formProduk(p) {
 }
 function formStok(p) {
   const f = formulir(`Stok ${p.nama}`, `<p>Stok sekarang <b>${p.stok}</b></p>${isian('Yang dilakukan', 'jenis', { pilihan: [['masuk', 'Barang masuk'], ['koreksi', 'Perbaiki jumlah stok']] })}${isian('Jumlah', 'qty', { uang: 1, attr: 'required' })}
-  <div class="kisi" id="msk">${isian('Harga beli per buah', 'modal', { uang: 1, nilai: p.modal })}${isian('Dibayar dari', 'akun_id', { pilihan: [['', 'Tidak dicatat'], ...S.akun.map(a => [a.id, a.nama])], nilai: '' })}</div>${isian('Keterangan (opsional)', 'ket')}`,
+  <p class="info" id="jadi" hidden></p><div class="kisi" id="msk" ${bos() ? '' : 'hidden'}>${!bos() ? '' : isian('Harga beli per buah', 'modal', { uang: 1, nilai: p.modal }) + isian('Dibayar dari', 'akun_id', { pilihan: [['', 'Tidak dicatat'], ...S.akun.map(a => [a.id, a.nama])], nilai: '' })}</div>${isian('Keterangan (opsional)', 'ket')}<details id="rs"><summary class="tebal">Riwayat stok</summary><div class="rinci"></div></details>`,
   async d => { await api('POST', `/produk/${p.id}/stok`, d); toast('Stok diperbarui'); segar(); });
-  f.jenis.onchange = () => { const m = f.jenis.value === 'masuk'; $('#msk', f).hidden = !m; f.qty.closest('label').firstChild.textContent = m ? 'Jumlah' : 'Jumlah yang benar'; };
+  f.jenis.onchange = () => { const m = f.jenis.value === 'masuk'; $('#msk', f).hidden = !m || !bos(); f.qty.closest('label').firstChild.textContent = m ? 'Jumlah' : 'Jumlah yang benar'; g(); };
+  const g = () => { const k = $('#jadi', f), n = angka(f.qty.value); k.hidden = !f.qty.value; k.textContent = `Stok menjadi ${ribu(f.jenis.value === 'masuk' ? p.stok + n : n)}.`; }; f.qty.addEventListener('input', g);
+  $('#rs', f).addEventListener('toggle', async e => {
+    if (!e.target.open || e.target.dataset.isi) return; e.target.dataset.isi = 1; const J = { awal: 'Stok awal', masuk: 'Barang masuk', koreksi: 'Diperbaiki', terjual: 'Terjual', batal: 'Dibatalkan' };
+    try { const l = await api('GET', `/produk/${p.id}/stok`); $('.rinci', e.target).innerHTML = l.map(x => `<div><span>${esc(J[x.jenis] || x.jenis)}${x.oleh ? ', ' + esc(x.oleh) : ''}<br><small class="redup">${waktu(x.waktu)}${x.ket ? ' · ' + esc(x.ket) : ''}</small></span><b>${x.qty < 0 ? '−' : '+'}${ribu(Math.abs(x.qty))} → ${ribu(x.stok)}</b></div>`).join('') || '<p class="redup">Belum ada perubahan stok.</p>'; } catch (x) { delete e.target.dataset.isi; toast(x.message, 1); }
+  });
 }
 
 // ---------- pelanggan ----------

@@ -177,14 +177,16 @@ api.put('/produk/:id', pemilik, h(req => {
   jalan(`UPDATE produk SET ${Object.keys(o).map(k => k + '=?').join(',')} WHERE id=?`, ...Object.values(o), lama.id);
 }));
 api.delete('/produk/:id', pemilik, h(req => { jalan('UPDATE produk SET aktif=0 WHERE id=?', Number(req.params.id)); }));
-api.post('/produk/:id/stok', pemilik, h(req => atomik(() => {
+api.get('/produk/:id/stok', masuk, h(req => semua('SELECT l.waktu,l.qty,l.stok,l.jenis,l.ket,u.nama oleh FROM stok_log l LEFT JOIN pengguna u ON u.id=l.user_id WHERE l.produk_id=? ORDER BY l.id DESC LIMIT 15', Number(req.params.id) || 0)));
+// Karyawan boleh mengatur jumlah stok, tetapi modal dan saldo hanya berubah lewat halaman owner.
+api.post('/produk/:id/stok', masuk, h(req => atomik(() => {
   const p = satu("SELECT * FROM produk WHERE id=? AND aktif=1 AND tipe='fisik'", Number(req.params.id)) || tolak('Barang tidak ditemukan.', 404);
   const b = req.body, ket = teks(b.ket, 'Keterangan');
   if (pilih(b.jenis, ['masuk', 'koreksi'], 'Jenis') === 'koreksi') return geserStok(p.id, uang(b.qty, 'Jumlah stok', { maks: 1e6 }) - p.stok, 'koreksi', ket || 'Hitung ulang', req.u.id);
-  const qty = uang(b.qty, 'Jumlah', { min: 1, maks: 1e6 }), beli = uang(b.modal, 'Harga beli'), ada = Math.max(0, p.stok);
-  jalan('UPDATE produk SET modal=? WHERE id=?', Math.round((ada * p.modal + qty * beli) / (ada + qty)), p.id); // rata-rata tertimbang
+  const owner = req.u.peran === 'pemilik', qty = uang(b.qty, 'Jumlah', { min: 1, maks: 1e6 }), beli = owner ? uang(b.modal, 'Harga beli') : p.modal, ada = Math.max(0, p.stok);
+  if (owner) jalan('UPDATE produk SET modal=? WHERE id=?', Math.round((ada * p.modal + qty * beli) / (ada + qty)), p.id); // rata-rata tertimbang
   geserStok(p.id, qty, 'masuk', ket || 'Belanja stok', req.u.id);
-  if (b.akun_id) mutasi(akunAda(b.akun_id).id, -qty * beli, 'belanja', `${p.nama} x${qty}`, req.u.id);
+  if (owner && b.akun_id) mutasi(akunAda(b.akun_id).id, -qty * beli, 'belanja', `${p.nama} x${qty}`, req.u.id);
 })));
 
 // ---------- pelanggan dan utang ----------
