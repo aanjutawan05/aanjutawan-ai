@@ -392,7 +392,8 @@ api.put('/setelan', pemilik, h(req => atomik(() => {
   return setelan();
 })));
 const hpBebas = (hp, id = 0) => { if (hp && satu('SELECT 1 x FROM pengguna WHERE hp=? AND id<>?', hp, id)) tolak('Nomor HP sudah dipakai akun lain.'); return hp; };
-api.get('/pengguna', pemilik, h(() => semua('SELECT id,nama,username,hp,peran,aktif FROM pengguna ORDER BY id')));
+const penggunaAda = id => satu("SELECT * FROM pengguna WHERE id=? AND dihapus=''", Number(id)) || tolak('Pengguna tidak ditemukan.', 404);
+api.get('/pengguna', pemilik, h(() => semua("SELECT id,nama,username,hp,peran,aktif FROM pengguna WHERE dihapus='' ORDER BY id")));
 api.post('/pengguna', pemilik, h(req => {
   const peran = pilih(req.body.peran, ['pemilik', 'kasir'], 'Peran'), kasir = peran === 'kasir', hp = hpBebas(kasir || req.body.hp ? hpOk(req.body.hp) : '');
   const o = { nama: teks(req.body.nama, 'Nama', { wajib: true, maks: 60 }), username: kasir ? 'kasir-' + crypto.randomBytes(6).toString('hex') : usernameOk(req.body.username), hp, sandi: buatSandi(sandiOk(req.body.sandi)), peran };
@@ -400,12 +401,19 @@ api.post('/pengguna', pemilik, h(req => {
   return { id: sisip('pengguna', o) };
 }));
 api.put('/pengguna/:id', pemilik, h(req => atomik(() => {
-  const p = satu('SELECT * FROM pengguna WHERE id=?', Number(req.params.id)) || tolak('Pengguna tidak ditemukan.', 404);
+  const p = penggunaAda(req.params.id);
   const aktif = req.body.aktif ? 1 : 0, peran = p.peran, hp = hpBebas(peran === 'kasir' || req.body.hp ? hpOk(req.body.hp) : '', p.id);
   if (p.id === req.u.id && !aktif) tolak('Kamu tidak bisa menonaktifkan akunmu sendiri.');
   jalan('UPDATE pengguna SET nama=?,hp=?,aktif=? WHERE id=?', teks(req.body.nama, 'Nama', { wajib: true, maks: 60 }), hp, aktif, p.id);
   if (req.body.sandi) jalan('UPDATE pengguna SET sandi=? WHERE id=?', buatSandi(sandiOk(req.body.sandi)), p.id);
   if ((req.body.sandi && p.id !== req.u.id) || !aktif) jalan('DELETE FROM sesi WHERE user_id=?', p.id);
+})));
+// namanya tetap ada di transaksi lama; username dan nomor HP dilepas supaya bisa dipakai lagi
+api.delete('/pengguna/:id', pemilik, h(req => atomik(() => {
+  const p = penggunaAda(req.params.id);
+  if (p.id === req.u.id) tolak('Kamu tidak bisa menghapus akunmu sendiri.');
+  jalan("UPDATE pengguna SET aktif=0,hp='',username=?,sandi=?,dihapus=? WHERE id=?", 'hapus-' + crypto.randomBytes(6).toString('hex'), buatSandi(crypto.randomBytes(24).toString('hex')), new Date().toISOString(), p.id);
+  jalan('DELETE FROM sesi WHERE user_id=?', p.id);
 })));
 api.get('/backup', pemilik, (req, res, next) => {
   const f = path.join(DATA_DIR, `unduh-${crypto.randomUUID()}.db`);

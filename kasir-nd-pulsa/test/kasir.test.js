@@ -144,3 +144,12 @@ test('nomor tujuan, bank, atas nama, dan HP pelanggan tercatat', async () => {
   for (const q of ['123456789012', 'siti', '081311112222']) assert.ok((await a('GET', `/trx?dari=2020-01-01&sampai=2099-01-01&q=${q}`)).d.data.some(r => r.id === t.id && r.isi.includes('BRI · 123456789012 · Siti Aminah')), q);
   assert.equal((await a('POST', '/trx', { kunci: 'hp-salah', metode: 'tunai', bayar: 105000, item: [{ ...x, hp: '12' }] })).kode, 400);
 });
+test('owner menghapus karyawan', async () => {
+  const o = { nama: 'Rudi', hp: '081200001111', sandi: 'rahasia9', peran: 'kasir' }, id = (await a('POST', '/pengguna', o)).d.id, r = klien();
+  assert.equal((await r('POST', '/masuk', o)).kode, 200); const t = (await jual(r, { item: [{ id: P('Telkomsel 5.000'), tujuan: '081234567890' }] })).d;
+  assert.equal((await k('DELETE', '/pengguna/' + id)).kode, 403); assert.equal((await a('DELETE', '/pengguna/' + id)).kode, 200);
+  assert.equal((await r('GET', '/produk')).kode, 401, 'sesinya langsung berakhir'); assert.equal((await klien()('POST', '/masuk', o)).kode, 401);
+  const u = (await a('GET', '/pengguna')).d; assert.ok(!u.some(x => x.id === id)); assert.equal((await a('GET', '/trx/' + t.id)).d.kasir, 'Rudi', 'nama tetap di riwayat');
+  assert.equal((await a('PUT', '/pengguna/' + id, { ...o, aktif: true })).kode, 404); assert.equal((await a('DELETE', '/pengguna/' + u.find(x => x.username === 'bos').id)).kode, 400);
+  assert.equal((await a('POST', '/pengguna', o)).kode, 200, 'nomor HP bisa dipakai lagi');
+});
