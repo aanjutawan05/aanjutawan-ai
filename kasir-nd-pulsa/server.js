@@ -371,6 +371,9 @@ function ringkasTutup(us) {
   return {
     sejak, awal: akhir ? akhir.fisik : 0, sistem: kas.saldo,
     metode: semua("SELECT metode, COUNT(*) jumlah, SUM(total) total FROM trx WHERE usaha=? AND waktu>? AND status='selesai' GROUP BY metode", us, sejak),
+    // tanpa modal dan laba: ringkasan ini juga dilihat karyawan
+    produk: semua("SELECT i.nama, SUM(i.qty) qty, SUM(i.harga*i.qty) total FROM item i JOIN trx t ON t.id=i.trx_id WHERE t.usaha=? AND t.waktu>? AND t.status='selesai' GROUP BY i.produk_id, CASE WHEN i.kategori='tembak' THEN i.nama END ORDER BY qty DESC, total DESC", us, sejak),
+    diskon: satu("SELECT COALESCE(SUM(diskon),0) n FROM trx WHERE usaha=? AND waktu>? AND status='selesai'", us, sejak).n,
     kas: semua('SELECT jenis, SUM(jumlah) total FROM mutasi WHERE akun_id=? AND waktu>? GROUP BY jenis ORDER BY MIN(id)', kas.id, sejak),
   };
 }
@@ -380,7 +383,9 @@ api.post('/tutup', masuk, h(req => atomik(() => {
   if (Number(req.body.sistem) !== r.sistem) tolak('Ada transaksi baru masuk. Periksa lagi angkanya lalu simpan.', 409);
   mutasi(kas.id, fisik - r.sistem, 'selisih kasir', 'Tutup kasir', req.u.id);
   // +1 md supaya mutasi selisih di atas tidak ikut ke periode berikutnya
-  sisip('tutup', { usaha: req.us, waktu: Date.now() + 1, sejak: r.sejak, user_id: req.u.id, sistem: r.sistem, fisik, selisih: fisik - r.sistem, ringkas: JSON.stringify(r), catatan: teks(req.body.catatan, 'Catatan', { maks: 200 }) });
+  const t = { usaha: req.us, waktu: Date.now() + 1, sejak: r.sejak, user_id: req.u.id, sistem: r.sistem, fisik, selisih: fisik - r.sistem, ringkas: JSON.stringify(r), catatan: teks(req.body.catatan, 'Catatan', { maks: 200 }) };
+  sisip('tutup', t);
+  return { ...t, ringkas: r, oleh: req.u.nama };
 })));
 
 // ---------- laporan ----------
