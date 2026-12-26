@@ -41,6 +41,7 @@ Semua data ada di `kasir.db` (SQLite). Cadangan harian disimpan 14 hari di folde
 - Modal barang memakai rata-rata tertimbang dari setiap barang masuk.
 - Laba bersih = laba kotor - pengeluaran + selisih hitung laci.
 - Pembatalan mengembalikan saldo dan stok, tetapi riwayatnya tidak dihapus.
+- Nomor pada transaksi (HP, meter, rekening, e-wallet, ID game) tersimpan otomatis ke data pelanggan. Nomor yang sudah ada hanya dilengkapi, tidak ditimpa. Bila notanya dibatalkan, pelanggan yang baru dibuat oleh nota itu ikut dihapus.
 
 Font Archivo: SIL Open Font License (`public/assets/archivo.LICENSE.txt`).
 

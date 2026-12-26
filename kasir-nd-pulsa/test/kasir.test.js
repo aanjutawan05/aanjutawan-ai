@@ -169,6 +169,25 @@ test('kategori nomor pelanggan', async () => {
   await k('PUT', '/pelanggan/' + id, { nama: 'Depot', jenis: 'bank', nomor: '' }); assert.equal((await ambil()).jenis, '', 'kategori kosong bila nomornya kosong');
   assert.equal((await k('POST', '/pelanggan', { nama: 'X', jenis: 'pin', nomor: '1' })).kode, 400);
 });
+test('nomor dari transaksi tersimpan otomatis ke data pelanggan', async () => {
+  const semuaP = async () => (await a('GET', '/pelanggan')).d, cari = async n => (await semuaP()).filter(p => p.hp === n || p.nomor === n), baru = async (tujuan, x) => (await jual(k, { item: [{ tujuan, ...x }] })).d;
+  const pulsa = { id: P('Telkomsel 5.000') }, bank = { id: P('Transfer Bank'), nominal: 50000, admin: 5000 };
+  let t = await baru('081299990001', pulsa), p = await cari('081299990001'); assert.equal(t.pelanggan_baru, 1); assert.deepEqual([p.length, p[0].nama, p[0].jenis], [1, 'Belum ada nama', '']);
+  t = await baru('081299990001', { ...pulsa, penerima: 'Rina' }); p = await cari('081299990001'); assert.equal(t.pelanggan_baru, 0); assert.deepEqual([p.length, p[0].nama], [1, 'Rina'], 'nama menyusul, tidak dobel');
+  await baru('081299990001', { ...pulsa, penerima: 'Nama Lain' }); assert.equal((await cari('081299990001'))[0].nama, 'Rina', 'nama yang sudah ada tidak ditimpa');
+  assert.equal((await a('GET', '/pelanggan/' + p[0].id)).d.trx.length, 3, 'riwayat mengikuti nomornya');
+  await baru('5544 3322-11', { ...bank, bank: 'BRI', penerima: 'Pak Eko', hp: '081299990002' }); p = await cari('5544332211'); assert.deepEqual([p.length, p[0].nama, p[0].hp, p[0].jenis, p[0].catatan], [1, 'Pak Eko', '081299990002', 'bank', 'BRI']);
+  const tarik = { id: P('Tarik Tunai'), nominal: 50000, admin: 5000 };
+  await baru('081299990003', { ...tarik, bank: 'DANA', penerima: 'Sari' }); p = await cari('081299990003'); assert.deepEqual([p.length, p[0].nama, p[0].jenis, p[0].nomor, p[0].catatan], [1, 'Sari', 'ewallet', '081299990003', 'DANA']);
+  // nomor HP yang sudah ada dilengkapi, bukan dibuat baru
+  await a('POST', '/pelanggan', { nama: 'Tono', hp: '+62 812-9999-0004' }); await baru('081299990004', { ...tarik, bank: 'DANA' }); p = (await semuaP()).filter(x => x.nama === 'Tono'); assert.deepEqual([p.length, p[0].jenis, p[0].nomor], [1, 'ewallet', '081299990004']); assert.equal((await cari('081299990004')).length, 1);
+  // nama di pembayaran dipakai bila barangnya tidak bernama
+  t = (await jual(k, { item: [{ ...pulsa, tujuan: '081299990005' }], pelanggan: { nama: 'Bu Lina' } })).d; p = (await semuaP()).filter(x => x.nama === 'Bu Lina'); assert.deepEqual([p.length, p[0].hp], [1, '081299990005']);
+  const n = (await semuaP()).length; await baru('', tarik); assert.equal((await semuaP()).length, n, 'tanpa nomor tidak disimpan');
+  // salah nomor lalu dibatalkan
+  t = await baru('081299990006', pulsa); await a('POST', `/trx/${t.id}/batal`, { alasan: 'Salah nomor' }); assert.equal((await cari('081299990006')).length, 0);
+  t = await baru('081299990007', pulsa); await baru('081299990007', pulsa); await a('POST', `/trx/${t.id}/batal`, { alasan: 'Pulsa gagal' }); assert.equal((await cari('081299990007')).length, 1, 'masih dipakai nota lain');
+});
 test('unduh pelanggan dalam bentuk Excel hanya untuk owner', async () => {
   await a('POST', '/pelanggan', { nama: 'Tes <Excel> & "kutip"', hp: '0812 0000 1111', jenis: 'pln', nomor: '00123456789', catatan: '=1+1' });
   assert.equal((await k('GET', '/pelanggan.xlsx')).kode, 403); assert.equal((await klien()('GET', '/pelanggan.xlsx')).kode, 401);
