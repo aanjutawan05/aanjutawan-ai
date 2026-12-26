@@ -1,7 +1,7 @@
 // Bagian dalam bangunan umum. Setiap titik kegiatan memakai id yang dikenali AKSI di game.js.
 import * as T from '../vendor/three.js';
 import { Pahat } from './bangunan.js';
-import { bahan } from './desa.js';
+import { bahan } from './bahan.js';
 import { kendaraan } from './orang.js';
 import { acak } from './data.js';
 const KAYU = '#8a5a34', TUA = '#6b4427', PUTIH = '#fffaf0', WR = ['#d8202a', '#2f7fc4', '#ffc93c', '#1f8a4c', '#f27a3c', '#f7f0df'];
