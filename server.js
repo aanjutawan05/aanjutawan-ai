@@ -11,6 +11,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { cariTempat, bacaDaftar } from './kampung-tempat.js';
 import { cuacaDesa } from './kampung-cuaca.js';
+import { tempatDesa } from './kampung-desa.js';
 import { simpananGame, semuaSimpanan, pulihkanSimpanan } from './kampung-simpanan.js';
 import { kampungBersama } from './kampung-online.js';
 
@@ -216,6 +217,7 @@ const PRIVATE = /^\/(api\/|akun|admin|studio|carousel|masuk|lupa|reset|auth\/)/;
 app.use((req, res, next) => { if (PRIVATE.test(req.path)) { res.setHeader('Cache-Control', 'private, no-store, max-age=0'); res.setHeader('Vary', 'Cookie'); } next(); });
 app.get('/api/kampung/cuaca', cuacaDesa(req => limited('cuaca:' + req.ip, 60, 6e4)));
 app.get('/api/kampung/tempat', cariTempat({ daftar: () => { syncDb(); return db.tempat || []; }, batas: (req, j) => limited('tempat' + j + ':' + req.ip, j === 'l' ? 120 : 20, 6e4) }));
+app.get('/api/kampung/tempat-desa', tempatDesa({ folder: DATA_DIR, data: path.join(ROOT, 'public', 'kampung', 'data'), daftar: () => { syncDb(); return db.tempat || []; }, batas: req => limited('desa:' + req.ip, 30, 6e4) }));
 app.use('/api/kampung/simpanan', simpananGame({ folder: DATA_DIR, pengguna: req => { syncDb(); return readSession(req); }, batas: req => limited('simpan:' + req.user.id, 40, 6e4) }));
 app.use('/api/kampung', kampungBersama(DATA_DIR)); // pemain game yang sedang daring, tanpa database
 app.use((req, res, next) => { syncDb(); req.user = readSession(req); next(); });

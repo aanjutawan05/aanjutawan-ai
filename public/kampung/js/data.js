@@ -1,5 +1,11 @@
 import { GUNUNG, BUDAYA } from './budaya.js';
 const cache = new Map();
+/* tempat nyata di desa; menunggu sebentar saja, sisanya menyusul lewat 'nanti' */
+const nyataC = new Map();
+export async function tempatDesa(kode) {
+  const c = nyataC.get(kode); if (c) return { a: c }; const p = fetch('/api/kampung/tempat-desa?kode=' + kode, { signal: AbortSignal.timeout(60000) }).then(r => r.ok ? r.json() : null).then(j => { const a = Array.isArray(j?.tempat) ? j.tempat.filter(t => t && typeof t.n === 'string') : []; if (j?.lengkap) nyataC.set(kode, a); return a; }).catch(() => []);
+  const a = await Promise.race([p, new Promise(q => setTimeout(q, 1800, null))]); return a ? { a } : { a: [], nanti: p };
+}
 export const ambil = n => { if (!cache.has(n)) cache.set(n, fetch(`data/${n}.json`).then(r => { if (!r.ok) throw Error('Data ' + n + ' gagal dimuat'); return r.json(); }).catch(e => { cache.delete(n); throw e; })); return cache.get(n); };
 export let PETA = [];
 export async function muatPeta() { PETA = await ambil('peta'); return PETA; }

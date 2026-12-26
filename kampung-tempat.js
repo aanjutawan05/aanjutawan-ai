@@ -1,11 +1,9 @@
 // Pencarian alamat dan nama tempat untuk game: daftar pengelola lebih dulu, lalu OpenStreetMap (Nominatim).
+import { jenisOsm } from './public/kampung/js/jenis.js';
 const NOM = 'https://nominatim.openstreetmap.org', simpan = new Map(), MAKS = 500, UMUR = 864e5;
 const angka = v => { const n = Number(v); return v !== '' && Number.isFinite(n) ? n : NaN; }, diIndonesia = (a, o) => a > -11.5 && a < 6.5 && o > 94 && o < 142;
-// jenis bangunan di OpenStreetMap yang ada padanannya di dalam desa
-const JENIS = [[/place_of_worship|mosque|church|temple/, 'ibadah'], [/school|university|college|kindergarten/, 'sekolah'], [/marketplace|supermarket/, 'pasar'], [/hospital|clinic|doctors|pharmacy/, 'puskesmas'], [/restaurant|cafe|fast_food|food_court/, 'warung'], [/bus_station|station|taxi/, 'terminal'], [/townhall|government|police|post_office/, 'balai'], [/^shop$/, 'toko']];
-const jenis = h => (JENIS.find(([r]) => r.test(h.type) || r.test(h.class || h.category)) || [0, ''])[1];
 const wilayah = a => ['village', 'suburb', 'quarter', 'neighbourhood', 'hamlet', 'city_block', 'town', 'municipality', 'city_district', 'district', 'county', 'subdistrict'].map(k => a?.[k]).filter(Boolean).slice(0, 8);
-const bentuk = (h, n) => ({ n: (n || h.name || String(h.display_name || '').split(',')[0]).slice(0, 60), k: String(h.display_name || '').slice(0, 160), lat: +h.lat, lon: +h.lon, j: jenis(h), w: wilayah(h.address) });
+const bentuk = (h, n) => ({ n: (n || h.name || String(h.display_name || '').split(',')[0]).slice(0, 60), k: String(h.display_name || '').slice(0, 160), lat: +h.lat, lon: +h.lon, j: jenisOsm(h.class || h.category, h.type, '', n || h.name) || '', w: wilayah(h.address) });
 // aturan Nominatim: paling banyak satu permintaan per detik, hasil disimpan
 let giliran = Promise.resolve(), terakhir = 0, antre = 0;
 function tanya(jalur) {
