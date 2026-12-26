@@ -11,6 +11,7 @@
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap"></noscript>
 <link rel="stylesheet" href="/assets/site.css">
+<style>.btn[hidden]{display:none}</style>
 </head>
 <body>
 <nav class="nav"><div class="wrap">
@@ -22,6 +23,12 @@
     <div class="tabs" role="group" aria-label="Masuk atau daftar"><button type="button" id="tabIn" aria-pressed="true">Masuk</button><button type="button" id="tabUp" aria-pressed="false">Daftar</button></div>
     <h1 id="ttl">Selamat datang kembali</h1>
     <p class="sub" id="subttl">Masuk untuk membuka studio dan video kamu.</p>
+    <div id="sBox" hidden>
+      <a class="btn" id="gBtn" href="/auth/google" hidden style="width:100%;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #747775"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 32 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6A14.500 14.500 0 0 1 10.500 19.400l-8-6.200A24 24 0 0 0 0 24c0 3.900.9 7.500 2.600 10.800z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg><span>Lanjut dengan Google</span></a>
+      <a class="btn" id="iBtn" href="/auth/instagram" hidden style="width:100%;gap:10px;margin-top:10px;background:#fff;color:#1f1f1f;border:1px solid #747775"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#c32aa3" stroke-width="2.2" aria-hidden="true"><rect x="2.500" y="2.500" width="19" height="19" rx="5.500"/><circle cx="12" cy="12" r="4.500"/><circle cx="17.500" cy="6.500" r=".6" fill="#c32aa3"/></svg><span>Lanjut dengan Instagram</span></a>
+      <p id="iKet" class="sub" hidden style="margin:6px 0 0;font-size:13.5px;text-align:center">Instagram: khusus akun Bisnis atau Kreator</p>
+      <p class="sub" style="text-align:center;margin:14px 0 2px;font-size:14px">atau pakai email</p>
+    </div>
     <form id="form" novalidate>
       <div id="nameBox" hidden><label for="name">Nama</label><input id="name" autocomplete="name" maxlength="60"></div>
       <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
@@ -39,8 +46,12 @@
   const q = new URLSearchParams(location.search), next = /^\/[a-z]*$/.test(q.get('next') || '') ? q.get('next') : '/akun';
   let up = q.get('mode') === 'daftar';
   const $ = s => document.querySelector(s);
-  function mode(v) { up = v; $('#tabIn').setAttribute('aria-pressed', String(!v)); $('#tabUp').setAttribute('aria-pressed', String(v)); $('#nameBox').hidden = !v; $('#forgot').hidden = v; $('#ttl').textContent = v ? 'Buat akun baru' : 'Selamat datang kembali'; $('#subttl').textContent = v ? 'Daftar gratis, lalu aktifkan akses studio dengan sekali bayar.' : 'Masuk untuk membuka studio dan video kamu.'; $('#submit').textContent = v ? 'Daftar' : 'Masuk'; $('#password').autocomplete = v ? 'new-password' : 'current-password'; $('#msg').textContent = ''; }
+  const game = 'game' in document.documentElement.dataset;
+  function mode(v) { up = v; $('#tabIn').setAttribute('aria-pressed', String(!v)); $('#tabUp').setAttribute('aria-pressed', String(v)); $('#nameBox').hidden = !v; $('#forgot').hidden = v; $('#ttl').textContent = v ? 'Buat akun baru' : 'Selamat datang kembali'; $('#subttl').textContent = v ? game ? 'Daftar gratis supaya kemajuanmu tersimpan dan bisa dilanjutkan di perangkat lain.' : 'Daftar gratis, lalu aktifkan akses studio dengan sekali bayar.' : game ? 'Masuk untuk melanjutkan kemajuanmu.' : 'Masuk untuk membuka studio dan video kamu.'; $('#submit').textContent = v ? 'Daftar' : 'Masuk'; $('#password').autocomplete = v ? 'new-password' : 'current-password'; $('#msg').textContent = ''; }
+  $('#gBtn').href = '/auth/google?next=' + encodeURIComponent(next); $('#iBtn').href = '/auth/instagram?next=' + encodeURIComponent(next);
+  fetch('/api/config').then(r => r.json()).then(c => { $('#gBtn').hidden = !c.google; $('#iBtn').hidden = $('#iKet').hidden = !c.instagram; $('#sBox').hidden = !c.google && !c.instagram; }).catch(() => {});
   $('#tabIn').onclick = () => mode(false); $('#tabUp').onclick = () => mode(true); mode(up);
+  const G = { belum: 'Login Google belum diaktifkan oleh pengelola.', batal: 'Login Google dibatalkan.', salah: 'Pengaturan login Google belum benar. Hubungi pengelola, atau masuk pakai email.', gagal: 'Login Google gagal. Silakan coba lagi.' }[q.get('google')] || { belum: 'Login Instagram belum diaktifkan oleh pengelola.', batal: 'Login Instagram dibatalkan.', salah: 'Instagram menolak login ini. Pastikan akunmu bertipe Bisnis atau Kreator.', gagal: 'Login Instagram gagal. Silakan coba lagi.' }[q.get('instagram')]; if (G) { $('#msg').className = 'msg err'; $('#msg').textContent = G; }
   $('#form').onsubmit = async e => {
     e.preventDefault(); const m = $('#msg'); m.className = 'msg'; m.textContent = 'Memproses...'; $('#submit').disabled = true;
     try { await AJ.post(up ? '/api/register' : '/api/login', { name: $('#name').value, email: $('#email').value, password: $('#password').value }); location.href = next; }

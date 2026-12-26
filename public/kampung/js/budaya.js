@@ -1,0 +1,58 @@
+// Ciri tiap provinsi: rumah adat, salam, makanan, kesenian, hasil bumi, zona waktu.
+// gaya = bentuk bangunan 3D (lihat bangunan.js); nada = tangga nada musik panggung seni.
+const P = (rumah, gaya, salam, makan, minum, seni, kebun, nama, ibadah, zona, nada = 'pelog') => ({ rumah, gaya, salam, makan, minum, seni, kebun, nama, ibadah, zona, nada });
+export const BUDAYA = {
+  11: P('Rumoh Aceh', 'panggung', 'Assalamualaikum', 'Mie Aceh', 'Kopi Gayo', 'Tari Saman', 'Kopi', 'melayu', 'masjid', 'WIB', 'mayor'),
+  12: P('Rumah Bolon', 'bolon', 'Horas', 'Arsik ikan mas', 'Kopi Sidikalang', 'Tari Tortor', 'Kopi', 'batak', 'gereja', 'WIB', 'mayor'),
+  13: P('Rumah Gadang', 'gadang', 'Assalamualaikum, baa kaba?', 'Nasi rendang', 'Teh talua', 'Tari Piring', 'Cabai', 'minang', 'masjid', 'WIB', 'mayor'),
+  14: P('Selaso Jatuh Kembar', 'panggung', 'Assalamualaikum', 'Gulai ikan patin', 'Laksamana mengamuk', 'Tari Zapin', 'Nanas', 'melayu', 'masjid', 'WIB', 'mayor'),
+  15: P('Rumah Kajang Leko', 'panggung', 'Assalamualaikum', 'Gulai tempoyak', 'Kopi Kerinci', 'Tari Sekapur Sirih', 'Kopi', 'melayu', 'masjid', 'WIB', 'mayor'),
+  16: P('Rumah Limas', 'panggung', 'Assalamualaikum', 'Pempek', 'Es kacang merah', 'Tari Gending Sriwijaya', 'Kopi', 'melayu', 'masjid', 'WIB', 'mayor'),
+  17: P('Rumah Bubungan Lima', 'panggung', 'Assalamualaikum', 'Pendap', 'Kopi Bengkulu', 'Musik Dol', 'Kopi', 'melayu', 'masjid', 'WIB', 'mayor'),
+  18: P('Nuwo Sesat', 'panggung', 'Tabik pun', 'Seruit', 'Kopi Lampung', 'Tari Melinting', 'Kopi', 'melayu', 'masjid', 'WIB', 'mayor'),
+  19: P('Rumah Limas Belitung', 'panggung', 'Assalamualaikum', 'Lempah kuning', 'Kopi Manggar', 'Tari Campak', 'Lada', 'melayu', 'masjid', 'WIB', 'mayor'),
+  21: P('Rumah Belah Bubung', 'panggung', 'Assalamualaikum', 'Mie lendir', 'Teh tarik', 'Tari Zapin', 'Nanas', 'melayu', 'masjid', 'WIB', 'mayor'),
+  31: P('Rumah Kebaya', 'kebaya', 'Assalamualaikum', 'Kerak telor', 'Bir pletok', 'Ondel-ondel', 'Pepaya', 'jawa', 'masjid', 'WIB'),
+  32: P('Rumah Julang Ngapak', 'sulah', 'Sampurasun', 'Nasi liwet Sunda', 'Bandrek', 'Tari Jaipong', 'Teh', 'sunda', 'masjid', 'WIB', 'slendro'),
+  33: P('Joglo', 'joglo', 'Sugeng rawuh', 'Soto Kudus', 'Wedang ronde', 'Tari Gambyong', 'Cabai', 'jawa', 'masjid', 'WIB'),
+  34: P('Joglo', 'joglo', 'Sugeng rawuh', 'Gudeg', 'Wedang uwuh', 'Tari Serimpi', 'Cabai', 'jawa', 'masjid', 'WIB'),
+  35: P('Joglo Situbondo', 'joglo', 'Sugeng rawuh', 'Rawon', 'Es dawet', 'Reog Ponorogo', 'Tebu', 'jawa', 'masjid', 'WIB', 'slendro'),
+  36: P('Sulah Nyanda', 'sulah', 'Sampurasun', 'Sate bandeng', 'Bandrek', 'Rampak Bedug', 'Melinjo', 'sunda', 'masjid', 'WIB', 'slendro'),
+  51: P('Bale Bali', 'bali', 'Om Swastiastu', 'Ayam betutu', 'Es daluman', 'Tari Kecak', 'Salak', 'bali', 'pura', 'WITA'),
+  52: P('Lumbung Sasak', 'lumbung', 'Assalamualaikum', 'Ayam Taliwang', 'Kopi Lombok', 'Gendang Beleq', 'Jagung', 'melayu', 'masjid', 'WITA'),
+  53: P('Mbaru Niang', 'niang', 'Selamat pagi', "Se'i sapi", 'Kopi Flores', 'Tari Caci', 'Jagung', 'timur', 'gereja', 'WITA', 'mayor'),
+  61: P('Rumah Radakng', 'betang', "Adil Ka' Talino", 'Bubur pedas', 'Es lidah buaya', 'Tari Monong', 'Lada', 'dayak', 'masjid', 'WIB', 'slendro'),
+  62: P('Rumah Betang', 'betang', 'Tabe', 'Juhu umbut rotan', 'Kopi', 'Tari Manasai', 'Nanas', 'dayak', 'masjid', 'WIB', 'slendro'),
+  63: P('Rumah Bubungan Tinggi', 'panggung', 'Assalamualaikum', 'Soto Banjar', 'Es timun serut', 'Tari Baksa Kembang', 'Pisang', 'melayu', 'masjid', 'WITA', 'mayor'),
+  64: P('Rumah Lamin', 'betang', 'Assalamualaikum', 'Nasi bekepor', 'Es jeruk nipis', 'Tari Hudoq', 'Pisang', 'dayak', 'masjid', 'WITA', 'slendro'),
+  65: P('Rumah Baloy', 'betang', 'Assalamualaikum', 'Kepiting soka', 'Es kelapa muda', 'Tari Jepen', 'Nanas', 'dayak', 'masjid', 'WITA', 'slendro'),
+  71: P('Rumah Walewangko', 'panggung', 'Tabea', 'Tinutuan', 'Es brenebon', 'Musik Kolintang', 'Cengkih', 'timur', 'gereja', 'WITA', 'mayor'),
+  72: P('Rumah Tambi', 'bolon', 'Tabe', 'Kaledo', 'Sarabba', 'Tari Dero', 'Kakao', 'bugis', 'masjid', 'WITA', 'mayor'),
+  73: P('Tongkonan', 'tongkonan', "Tabe'", 'Coto Makassar', 'Sarabba', 'Tari Pakarena', 'Kakao', 'bugis', 'masjid', 'WITA', 'mayor'),
+  74: P('Banua Tada', 'panggung', 'Tabe', 'Sinonggi', 'Sarabba', 'Tari Lulo', 'Kakao', 'bugis', 'masjid', 'WITA', 'mayor'),
+  75: P('Rumah Dulohupa', 'panggung', 'Assalamualaikum', 'Binte biluhuta', 'Kopi', 'Tari Saronde', 'Jagung', 'bugis', 'masjid', 'WITA', 'mayor'),
+  76: P('Rumah Boyang', 'panggung', "Tabe'", 'Jepa ikan', 'Kopi Mamasa', 'Tari Patuddu', 'Kakao', 'bugis', 'masjid', 'WITA', 'mayor'),
+  81: P('Baileo', 'baileo', 'Selamat pagi, basudara', 'Papeda ikan kuah kuning', 'Air guraka', 'Tari Cakalele', 'Pala', 'timur', 'gereja', 'WIT', 'mayor'),
+  82: P('Rumah Sasadu', 'baileo', 'Assalamualaikum', 'Gohu ikan', 'Air guraka', 'Tari Cakalele', 'Cengkih', 'timur', 'masjid', 'WIT', 'mayor'),
+  91: P('Kariwari', 'niang', 'Selamat pagi', 'Papeda ikan kuah', 'Kopi Papua', 'Tari Yosim Pancar', 'Ubi', 'papua', 'gereja', 'WIT', 'mayor'),
+  92: P('Rumah Kaki Seribu', 'kakiseribu', 'Selamat pagi', 'Ikan bakar Manokwari', 'Kopi Papua', 'Tari Tumbu Tanah', 'Kakao', 'papua', 'gereja', 'WIT', 'mayor'),
+  93: P('Rumah Jew', 'betang', 'Selamat pagi', 'Sagu sep', 'Kopi Papua', 'Tari Tobe', 'Ubi', 'papua', 'gereja', 'WIT', 'mayor'),
+  94: P('Karapao', 'betang', 'Selamat pagi', 'Papeda ikan kuah', 'Kopi Papua', 'Tari Yosim Pancar', 'Ubi', 'papua', 'gereja', 'WIT', 'mayor'),
+  95: P('Honai', 'honai', 'Wa wa wa', 'Ubi bakar batu', 'Kopi Wamena', 'Tari Perang', 'Ubi', 'papua', 'gereja', 'WIT', 'mayor'),
+  96: P('Rumah Kambik', 'kakiseribu', 'Selamat pagi', 'Ikan kuah kuning', 'Kopi Papua', 'Tari Yosim Pancar', 'Pala', 'papua', 'gereja', 'WIT', 'mayor'),
+};
+export const NAMA = {
+  jawa: [['Slamet', 'Joko', 'Bambang', 'Agus', 'Wahyu', 'Tono', 'Sugeng', 'Dimas'], ['Sri', 'Wati', 'Endang', 'Ningsih', 'Dewi', 'Rahayu', 'Lestari', 'Yuni']],
+  sunda: [['Asep', 'Ujang', 'Dadang', 'Cecep', 'Deden', 'Iwan', 'Encep', 'Yayan'], ['Euis', 'Neneng', 'Iis', 'Teti', 'Lilis', 'Yanti', 'Cucu', 'Rina']],
+  batak: [['Togar', 'Poltak', 'Binsar', 'Jonggi', 'Parlin', 'Sahat', 'Hotman', 'Tumpal'], ['Rotua', 'Tiur', 'Lamria', 'Dameria', 'Risma', 'Netty', 'Marlina', 'Hotma']],
+  minang: [['Buyung', 'Syafril', 'Rizal', 'Zulfikar', 'Hendri', 'Yusril', 'Fauzi', 'Anwar'], ['Upik', 'Rahmi', 'Yusnidar', 'Fitri', 'Mira', 'Elvi', 'Nurhayati', 'Desi']],
+  melayu: [['Ahmad', 'Rusli', 'Hasan', 'Jamal', 'Fadli', 'Mahmud', 'Ridwan', 'Ilham'], ['Siti', 'Aminah', 'Zubaidah', 'Rohani', 'Nurul', 'Halimah', 'Laila', 'Maryam']],
+  bali: [['Wayan', 'Made', 'Nyoman', 'Ketut', 'Gede', 'Putu', 'Komang', 'Kadek'], ['Ni Luh', 'Ni Made', 'Ni Wayan', 'Ayu', 'Ni Ketut', 'Ni Putu', 'Sari', 'Ni Kadek']],
+  dayak: [['Yansen', 'Teras', 'Agus', 'Lukas', 'Rudi', 'Andi', 'Petrus', 'Hendra'], ['Mina', 'Rensi', 'Yuliana', 'Norma', 'Maria', 'Dewi', 'Santi', 'Lina']],
+  bugis: [['Andi', 'Baso', 'Daeng Nai', 'Syamsul', 'Rahman', 'Arif', 'Aco', 'Jufri'], ['Besse', 'Hasna', 'Daeng Ti', 'Rosmini', 'Nurlina', 'Marwah', 'Indah', 'Hajrah']],
+  timur: [['Yohanes', 'Markus', 'Stefan', 'Frans', 'Nong', 'Domi', 'Oktavianus', 'Beni'], ['Maria', 'Yuliana', 'Theresia', 'Anastasia', 'Merry', 'Selvi', 'Ona', 'Since']],
+  papua: [['Yulius', 'Elias', 'Otis', 'Piter', 'Markus', 'Yakob', 'Beni', 'Demianus'], ['Yosina', 'Maria', 'Dorkas', 'Orpa', 'Marta', 'Selina', 'Naomi', 'Ester']],
+};
+export const TANGGA = { pelog: [0, 1, 3, 7, 8], slendro: [0, 2, 5, 7, 10], mayor: [0, 2, 4, 7, 9] };
+// [nama, lintang, bujur, tinggi mdpl] - koordinat perkiraan puncak
+export const GUNUNG = [['Leuser', 3.74, 97.17, 3119], ['Seulawah Agam', 5.45, 95.66, 1810], ['Sinabung', 3.17, 98.39, 2460], ['Sibayak', 3.24, 98.51, 2212], ['Marapi', -.38, 100.47, 2885], ['Singgalang', -.39, 100.33, 2877], ['Talang', -.98, 100.68, 2597], ['Kerinci', -1.7, 101.26, 3805], ['Kaba', -3.52, 102.62, 1952], ['Dempo', -4.03, 103.13, 3173], ['Tanggamus', -5.43, 104.68, 2100], ['Rajabasa', -5.78, 105.63, 1281], ['Karang', -6.27, 106.04, 1778], ['Salak', -6.72, 106.73, 2211], ['Gede', -6.79, 106.98, 2958], ['Tangkuban Parahu', -6.77, 107.6, 2084], ['Papandayan', -7.32, 107.73, 2665], ['Guntur', -7.14, 107.84, 2249], ['Cikuray', -7.32, 107.86, 2821], ['Galunggung', -7.25, 108.06, 2168], ['Ciremai', -6.89, 108.4, 3078], ['Slamet', -7.24, 109.21, 3428], ['Sindoro', -7.3, 109.99, 3153], ['Sumbing', -7.38, 110.07, 3371], ['Ungaran', -7.18, 110.33, 2050], ['Merbabu', -7.45, 110.44, 3145], ['Merapi', -7.54, 110.45, 2910], ['Muria', -6.62, 110.88, 1602], ['Lawu', -7.63, 111.19, 3265], ['Wilis', -7.81, 111.76, 2563], ['Kelud', -7.93, 112.31, 1731], ['Arjuno', -7.76, 112.59, 3339], ['Kawi', -7.92, 112.45, 2551], ['Bromo', -7.94, 112.95, 2329], ['Semeru', -8.11, 112.92, 3676], ['Argopuro', -7.97, 113.57, 3088], ['Raung', -8.12, 114.04, 3344], ['Ijen', -8.06, 114.24, 2769], ['Batukaru', -8.33, 115.09, 2276], ['Batur', -8.24, 115.38, 1717], ['Agung', -8.34, 115.51, 3142], ['Rinjani', -8.41, 116.46, 3726], ['Tambora', -8.25, 118, 2850], ['Inerie', -8.88, 120.95, 2245], ['Kelimutu', -8.77, 121.82, 1639], ['Egon', -8.67, 122.45, 1703], ['Lewotobi', -8.54, 122.77, 1703], ['Lokon', 1.36, 124.79, 1580], ['Klabat', 1.47, 125.03, 1995], ['Soputan', 1.11, 124.73, 1784], ['Karangetang', 2.78, 125.41, 1797], ['Awu', 3.67, 125.5, 1320], ['Latimojong', -3.38, 120.02, 3478], ['Lompobattang', -5.34, 119.93, 2874], ['Gamalama', .8, 127.33, 1715], ['Kie Matubu', .66, 127.4, 1730], ['Gamkonora', 1.38, 127.53, 1635], ['Dukono', 1.69, 127.89, 1229], ['Binaiya', -3.17, 129.47, 3027], ['Puncak Jaya', -4.08, 137.16, 4884], ['Trikora', -4.26, 138.68, 4750]];

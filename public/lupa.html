@@ -47,7 +47,7 @@
       const r = await AJ.post('/api/forgot', { email });
       if (r.manual) {
         $('#form').hidden = true; $('#manual').hidden = false;
-        if (r.contactWa) { const b = $('#waBtn'); b.hidden = false; b.href = AJ.waLink(r.contactWa, `Halo admin, saya lupa kata sandi akun Aanjutawan Ai dengan email ${email}. Mohon kirimkan link reset kata sandi.`); }
+        if (r.contactWa) { const b = $('#waBtn'); b.hidden = false; b.href = AJ.waLink(r.contactWa, `Halo admin, saya lupa kata sandi akun ${AJ.config?.appName || 'Aanjutawan Ai'} dengan email ${email}. Mohon kirimkan link reset kata sandi.`); }
         if (r.contactEmail) $('#mailNote').textContent = 'Atau kirim email ke ' + r.contactEmail;
         return;
       }

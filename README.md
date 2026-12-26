@@ -10,6 +10,7 @@ Website pembuat video Reels otomatis: landing page, akun, pembayaran sekali baya
 | `public/` | Halaman publik: landing (`index.html`), masuk/daftar, akun, syarat layanan, kebijakan privasi, gambar dan video contoh |
 | `app/studio.html` | Studio pembuat video (hanya untuk pengguna yang sudah bayar) |
 | `app/admin.html` | Panel admin |
+| `public/kampung/` | Game 3D Kampung Indonesia, terbuka untuk umum di `/kampung/` |
 | `~/aanjutawan-ai-data/` | Dibuat otomatis **di luar folder aplikasi**: `db.json` (pengguna, pesanan, pengaturan), `secret.key`, dan backup harian. Tidak terhapus saat update. |
 | `.env.example` | Contoh pengaturan (semuanya opsional) |
 
@@ -78,7 +79,7 @@ Halaman `/panduan` berisi video tutorial bernarasi bahasa Indonesia (versi layar
 
 - Tanpa Midtrans, pembeli melihat QRIS (nominal terisi otomatis), daftar rekening bank dan e-wallet, plus **kode unik 3 digit** di nominal supaya mudah dicocokkan dengan mutasi.
 - Pembeli klik **Saya sudah bayar** (boleh melampirkan foto bukti). Admin mendapat daftar **Pembayaran perlu dicek** di `/admin`; klik **Sudah masuk, buka akses** dan akses pembeli langsung aktif. Kalau email SMTP diatur, admin juga dikirimi email.
-- Rekening, e-wallet dan QRIS diubah di `/admin` bagian **Rekening & QRIS** (QRIS bisa diunggah dari gambar QR asli).
+- Rekening, e-wallet dan QRIS diubah di `/admin` bagian **Rekening dan QRIS** (QRIS bisa diunggah dari gambar QR asli).
 - Kalau Midtrans diisi, pembeli bisa memilih bayar otomatis atau manual.
 
 ## Campur gaya (sutradara gaya)
@@ -97,7 +98,8 @@ Studio bisa membuat suara narasi dengan Gemini TTS memakai API key Gemini gratis
 
 ## Data pelanggan dan update
 
-- Data disimpan di folder **`aanjutawan-ai-data`** di folder utama akun hosting (di luar folder aplikasi), jadi update atau deploy ulang dari GitHub tidak menghapusnya. Lokasi persisnya tampil di `/admin` bagian **Data & backup**. Bisa diganti dengan variabel `DATA_DIR`.
+- Data disimpan di folder **`aanjutawan-ai-data`** di folder utama akun hosting (di luar folder aplikasi), jadi update atau deploy ulang dari GitHub tidak menghapusnya. Lokasi persisnya tampil di `/admin` bagian **Data dan backup**. Bisa diganti dengan variabel `DATA_DIR`.
+- Di Hostinger, folder itu terpisah untuk tiap domain (`/home/<akun>/domains/<domain>/aanjutawan-ai-data`), jadi akun dan pesanan dua domain tidak otomatis sama. Supaya sama, isi `DATA_DIR` keduanya dengan folder yang sama.
 - Versi lama menyimpan data di `folder-aplikasi/data`. Saat versi baru pertama kali jalan, data itu otomatis disalin ke folder baru.
 - Backup otomatis dibuat setiap hari di `aanjutawan-ai-data/backups` (14 hari terakhir).
 - Di `/admin` ada tombol **Unduh backup** (simpan ke HP/laptop) dan **Pulihkan dari file**.
@@ -112,7 +114,7 @@ Studio bisa membuat suara narasi dengan Gemini TTS memakai API key Gemini gratis
 
 Pengguna yang lupa kata sandi klik **Lupa kata sandi?** di halaman masuk.
 
-- **Dengan email (otomatis):** buat akun email di cPanel > Email Accounts (misalnya `noreply@domainkamu.com`). Lalu di `/admin` bagian **Email lupa kata sandi**, isi server SMTP (lihat "Connect Devices" di cPanel, biasanya `mail.domainkamu.com`), port `465`, alamat email dan kata sandinya. Klik **Kirim email tes** untuk mencoba. Setelah itu, pengguna langsung menerima link reset di email (berlaku 1 jam, sekali pakai).
+- **Dengan email (otomatis):** buat akun email di cPanel > Email Accounts (misalnya `noreply@domainkamu.com`). Lalu di `/admin` bagian **Email**, isi server SMTP (lihat "Connect Devices" di cPanel, biasanya `mail.domainkamu.com`), port `465`, alamat email dan kata sandinya. Klik **Kirim email tes** untuk mencoba. Setelah itu, pengguna langsung menerima link reset di email (berlaku 1 jam, sekali pakai).
 - **Tanpa email (manual):** kalau pengaturan email kosong, pengguna diarahkan chat WhatsApp admin. Admin membuka `/admin`, klik **Link reset sandi** pada pengguna tersebut, lalu salin dan kirim link-nya.
 
 Setelah kata sandi diganti, semua perangkat lain yang masih masuk dengan akun itu otomatis keluar. Pengguna juga bisa mengganti kata sandi sendiri di halaman `/akun`.
@@ -150,3 +152,39 @@ Pembuatan video cepat (lebih cepat dari durasi video) memakai WebCodecs: Chrome,
 - Font Sora, Inter, Caveat, Permanent Marker, VT323, Playfair Display, Bebas Neue, Press Start 2P - SIL Open Font License, dimuat dari Google Fonts
 
 Halaman Syarat Layanan dan Kebijakan Privasi adalah draf umum. Sesuaikan dengan usahamu, dan sebaiknya diperiksa oleh ahli hukum sebelum mulai berjualan.
+
+## Masuk dengan Google atau Instagram
+
+Tombolnya baru tampil di `/masuk` setelah kuncinya diisi di `/admin` (atau lewat `.env`, lihat `.env.example`).
+
+- **Google:** di [Google Cloud Console](https://console.cloud.google.com/apis/credentials) buat **OAuth client ID** jenis **Web application**. Isi **Authorized redirect URI** dengan alamat yang tampil di `/admin` (`https://<domain>/auth/google/callback`), lalu salin Client ID dan Client secret ke `/admin`. Bila email Google sama dengan akun lama, akunnya digabung dan kata sandi lamanya tidak berlaku lagi (bisa dibuat ulang lewat **Lupa kata sandi**).
+- **Instagram:** di [Meta for Developers](https://developers.facebook.com/apps) buat app dengan produk Instagram (*API setup with Instagram login*), isi redirect URI `https://<domain>/auth/instagram/callback`, lalu salin Instagram App ID dan Secret ke `/admin`. Meta hanya mengizinkan akun **Bisnis atau Kreator**, dan app perlu lolos App Review sebelum dipakai umum. Instagram tidak memberi alamat email, jadi akunnya terpisah dari akun Google atau email.
+
+## Game Kampung Indonesia (`/kampung/`)
+
+Karya **Aanjutawan**. Game simulasi kehidupan desa 3D yang berjalan sepenuhnya di browser (HP dan laptop), tanpa login. Pemain memilih provinsi, kota/kabupaten, kecamatan, lalu satu dari 83.762 desa/kelurahan. Desa-desa di satu pulau menyambung dan bisa ditembus lewat jalan atau jembatan. Bangunan umum dan rumah warga bisa dimasuki, laut bisa diseberangi dengan perahu, gunung bisa didaki (suhu, minum, energi), dan uang hasil kerja dipakai untuk kendaraan, baju, perabot, dan renovasi rumah.
+
+- **Dunia menyambung:** `data/pulau.json` menyusun desa tiap pulau menjadi kisi. Letak antardesa adalah perkiraan dari titik kecamatan, bukan batas desa asli.
+
+- **Nama wilayah asli, tata letak rekaan.** Desa disusun otomatis dari kode wilayahnya, jadi desa yang sama selalu tampil sama. Pesisir dan arah gunung mengikuti data lokasi; jalan dan bangunannya bukan peta asli.
+- **Ciri daerah** (rumah adat, salam, makanan, kesenian, hasil bumi) diatur per provinsi di `public/kampung/js/budaya.js`.
+- **Simpanan** ada di browser pemain (localStorage), belum di akun.
+- **Bertemu pemain lain** (`kampung-online.js`): browser mengirim posisi sekitar 2–3 kali per detik ke `/api/kampung/sinkron` (lebih jarang bila tidak ada pemain di dekatnya). Daftar pemain hanya di memori, tidak masuk `db.json`, dan hilang saat server dimulai ulang. Batas: 600 pemain sekaligus dan 24 pemain terlihat. Pemain bisa mengetik pesan sendiri; tautan, nomor telepon, dan kata kasar yang umum ditolak, dan pengiriman dibatasi. Saringan ini sederhana, jadi pantau bila pemain sudah ramai.
+- **Beranda:** pemain memilih kegiatan dulu, lalu masuk ke permainan dengan tampilan bersih. Menu lengkap ada di tombol kiri atas.
+- **Waktu dan cuaca asli** (`kampung-cuaca.js`): jam mengikuti WIB/WITA/WIT. Cuaca diambil dari prakiraan BMKG per 3 jam untuk desa itu, jadi bisa sedikit berbeda dari langit saat itu. Nama BMKG wajib tetap dicantumkan.
+- **Pekerjaan dan rumah:** 16 pekerjaan dengan upah dan golongan. Uangnya dipakai untuk upgrade rumah (4 tingkat), cat, perabot, kendaraan, baju, dan skin.
+- **Kemajuan di akun** (`kampung-simpanan.js`): pemain yang masuk punya satu berkas simpanan di `<folder data>/kampung/<id>.json`, terpisah dari `db.json`. Bila dua perangkat berbeda isi, pemain memilih. Ikut dalam **Unduh backup** dan **Pulihkan dari file**, tetapi tidak dalam backup harian otomatis.
+- **Bangunan sesuai tempat nyata** (`kampung-desa.js`, `public/kampung/js/jenis.js`, `kios.js`): nama dan jenis tempat di tiap desa diambil dari OpenStreetMap lewat Overpass, sekali per desa, lalu disimpan 60 hari di `<folder data>/kampung-desa/`. Tempat yang didaftarkan di `/admin` selalu didahulukan. Bila sumbernya mati, desa memakai bangunan umum. Alamat sumber bisa diganti dengan `OVERPASS_URL`.
+- **Isi ruangan tiap jenis tempat** (`public/kampung/js/isi.js`): 21 jenis tempat dengan perabot, warga, dan kegiatan sendiri. Id tiap titik kegiatan harus ada di `AKSI` (`game.js`). Bangunan pokok desa (balai, toko, dealer, dan lainnya) tetap memakai ruangan di `gedung.js` karena berisi tempat kerja dan misi.
+- **Menu Sekitar** (`bukaSekitar` di `game.js`): daftar tempat, pemain, warga, dan permainan terdekat. Pemain bisa langsung main atau minta ditunjukkan arahnya.
+- **Bergaul** (`gaul.js`): obrolan bertopik, jabat tangan, tos, rangkul, joget, suit, tebak-tebakan, oper bola, dan jalan bareng. Keakraban tersimpan di `S.akrab`. Dengan pemain sungguhan, setiap ajakan harus diterima dulu; pesannya lewat antrean `m` di `kampung-online.js`.
+- **Perjalanan** (`kabin.js`, `berangkat` di `game.js`): angkot, mobil, bus, kereta, kapal, dan pesawat. Bagian dalam bisa dijelajahi, pemandangannya bergerak, dan bisa dilihat dari luar.
+- **Denah asli** (`kampung-desa.js`, `denah.js`): jalan, gang, bangunan, sungai, dan tempat tiap desa diambil dari OpenStreetMap saat desa itu pertama dibuka, lalu disimpan di `<DATA_DIR>/kampung-desa/`. Jalan tanpa nama di peta tampil tanpa nama. Desa yang belum punya data jalan memakai denah umum.
+- **Rumah menurut peta** (`kotakDenah` di `kampung-desa.js`, `bentukRumah` di `desa.js`): lebar, dalam, arah, dan jumlah lantai rumah mengikuti denah bangunan di OpenStreetMap, dibatasi ukuran kapling dan paling tinggi 3 lantai. Denah berbentuk L dibuat kotak. Atap khas daerah dipakai di sebagian rumah.
+- **Fasilitas umum dan pendidikan** (`umum.js`, `didik.js`): atap mengikuti daerah lewat `atapDaerah`. Jenjang sekolah dibaca dari namanya (`jenjang`): SD, SMP, SMA, SMK, madrasah, pesantren, kampus, dan perpustakaan.
+- **Objek wisata** (`data/wisata.json`, `ikon.js`, `wisata.js`): 656 tempat di 38 provinsi, `[nama, bentuk, kode desa]`, dengan 152 bentuk. Menambah tempat cukup satu baris di `wisata.json`. Sebagian lokasi hanya cocok sampai kecamatan, jadi desanya memakai desa pertama di kecamatan itu.
+- **Pekerjaan** (`kerja.js`, `KERJA` dan `gerbang` di `game.js`): pemain melamar, diwawancara (percakapan berjalan sendiri), dan memegang satu pekerjaan (`S.kerja`). Mengundurkan diri paling cepat sehari setelah diterima. Semua kegiatan berjalan sendiri tanpa tombol permainan dan berhenti bila pemain berjalan. Urutan gerak dan alat tiap pekerjaan ada di `LAKON` dan `ALAT`; gerak barunya juga harus didaftarkan di `AKSI` pada `kampung-online.js` supaya terlihat pemain lain.
+- **Panah penunjuk** (`arah.js`): menunjuk misi, pekerjaan yang dipilih, atau tugas yang sedang berjalan, di luar dan di dalam bangunan.
+- **Cari alamat** (`kampung-tempat.js`): kolom cari di peta menerima nama tempat, alamat, koordinat, atau tautan Google Maps. Tempat yang belum ada di OpenStreetMap didaftarkan di `/admin` bagian **Tempat di Kampung Indonesia**, satu baris per tempat: `Nama | tautan Google Maps | jenis`. Beda ejaan umum (mesjid/masjid, Alhaqim/Al Hakim, SMAN/SMA Negeri) dicoba otomatis, dan tempat yang dekat desa pemain didahulukan.
+- **Memperbarui data wilayah:** ambil paket `@nusawilayah/data` dan `@nusawilayah/geo-data`, lalu jalankan `node tools/bangun-data-kampung.mjs <dist data> <dist geo-data>`.
+- **Sumber:** Kepmendagri No. 300.2.2-2430 Tahun 2025 (nama); BPS 2020 via HDX, CC BY 3.0 IGO (batas wilayah, wajib dicantumkan); three.js (MIT); BMKG (cuaca); © kontributor OpenStreetMap (pencarian alamat).

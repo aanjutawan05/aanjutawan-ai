@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<title>Kampung Indonesia</title>
+<meta name="claude:search" content="Kampung Indonesia adalah game simulasi kehidupan desa 3D di browser. Pemain memilih satu dari 83.762 desa dan kelurahan di Indonesia di peta, lalu bertani, memancing, berdagang, sekolah, ronda, dan menyapa tetangga. Bangunan, wajah, tekstur, bayangan, dan pantulan cahaya dibuat detail, dengan rumah adat tiap provinsi. Ada 16 pekerjaan, chat antarpemain, dan pencarian alamat. Mirip game life simulation dan farming.">
+<meta name="description" content="Game 3D kehidupan kampung: pilih satu dari 83.762 desa dan kelurahan di Indonesia, lalu bertani, memancing, berdagang, sekolah, dan ronda bersama warga.">
+<meta name="author" content="Aanjutawan">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0b6477">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d8202a'/%3E%3Cpath d='M4 17L16 6l12 11h-4v9H8v-9z' fill='%23fff6df'/%3E%3Cpath d='M13 26v-6h6v6z' fill='%23d8202a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Titan+One&display=swap">
+<link rel="stylesheet" href="gaya.css"></head><body>
+<canvas id="dunia" aria-label="Dunia kampung 3D" tabindex="-1"></canvas>
+<main id="beranda" hidden>
+  <header><h1>Kampung Indonesia</h1><p id="b-pembuat">Game karya <b>Aanjutawan</b></p><p id="b-info" role="status"></p></header>
+  <button id="b-utama" class="besar"></button><button id="susul" hidden></button>
+  <nav id="b-daftar" aria-label="Pilih kegiatan"></nav>
+  <footer><button id="b-bantuan">Cara main</button><button id="b-suara">Matikan suara</button><button id="b-baru">Mulai dari awal</button><a href="/akun" id="b-akun" hidden>Akun</a><p id="b-simpan"><span></span><a href="/masuk?next=/kampung">Masuk supaya aman</a></p><p id="b-sumber"></p></footer>
+</main>
+<main id="awal" hidden>
+  <header class="judul"><h2>Mau tinggal di mana?</h2><p>Pilih provinsi, kota, kecamatan, sampai desanya, atau cari alamat dan nama tempat.</p><button id="ke-beranda">Kembali</button></header>
+  <section id="peta-awal" class="peta"></section>
+  <footer id="kaki"><div class="pilih-t"><b id="pilihan-desa">Belum ada desa terpilih</b><span id="pilihan-ket">Mulai dari provinsi, di peta atau daftar</span></div><button id="ke-tokoh" class="besar" disabled>Tinggal di sini</button></footer>
+  <p class="sumber">Nama wilayah: Kepmendagri No. 300.2.2-2430 Tahun 2025. Batas wilayah: BPS (2020) via HDX, CC BY 3.0 IGO. Tata letak dan letak antardesa adalah rekaan.</p>
+</main>
+<div id="hud" hidden>
+  <section id="tl"><button id="tb-menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div id="tempat-nama"><b></b><span></span></div><div id="butuh"></div><button id="misi"></button><nav id="menu"><button data-m="beranda">Beranda</button><button data-m="sekitar">Sekitar</button><button data-m="kerja">Kerja</button><button data-m="main">Main</button><button data-m="wisata">Wisata</button><button data-m="rumah">Rumah</button><button data-m="tas">Tas</button><button data-m="peta">Pergi</button><button data-m="ketik">Chat</button><button data-m="teman" id="tb-teman">Teman</button><button data-m="lainnya">Lainnya</button></nav></section>
+  <section id="tr"><div id="dompet"><b></b><span></span></div><canvas id="mini" width="300" height="300" role="img" aria-label="Peta kecil desa"></canvas></section>
+  <div id="stik" aria-hidden="true"><i></i></div>
+  <div id="aksi"><button id="tb-chat" aria-label="Ketik pesan" title="Ketik pesan" hidden><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg></button><button id="tb-kendaraan"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="roda" d="M6 13a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7M18 13a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7M6 16.500l4-7h5l3 7M10 9.500l3 7M9 6.500h3M15 9.500V6h2"/><path class="mobil" d="M3 16v-4l3-1 2-4h8l3 4 2 1v4h-2M5 16h0M9 16h6M7 14.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4M17 14.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/><path class="turun" d="M12 4v13M6 12l6 6 6-6"/><path class="tas" d="M6 9h12v11H6zM9 9V6a3 3 0 0 1 6 0v3M9 14h6"/></svg></button><div><button id="tb-lompat" aria-label="Lompat"><svg viewBox="0 0 24 24"><path d="M5 13l7-8 7 8M12 5v15"/></svg></button><button id="tb-aksi" hidden></button></div></div>
+  <div id="obrolan" role="log" aria-label="Obrolan"></div>
+  <div id="perjalanan" hidden><p><b></b><span></span></p><u><i></i></u><div><button id="b-luar">Lihat dari luar</button><button id="b-tiba">Langsung tiba</button></div></div>
+  <div id="sibuk" hidden><span></span><i></i></div>
+  <button id="arah" hidden aria-label="Penunjuk arah. Ketuk untuk menyembunyikan"><svg viewBox="0 0 24 24"><path d="M12 2.500L20.500 20 12 15.500 3.500 20z"/></svg><i><b></b><span></span></i></button>
+  <div id="tugas" hidden></div>
+</div>
+<form id="ketik" hidden><input type="text" maxlength="120" placeholder="Tulis pesan ke warga di sekitarmu" aria-label="Tulis pesan" autocomplete="off" enterkeyhint="send"><button>Kirim</button><button type="button" class="tutup" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+<div id="label" aria-hidden="true"></div>
+<div id="kabar" role="status"></div>
+<div id="dialog" hidden></div>
+<div id="kilat"></div><div id="redup"><p></p></div>
+<div id="muat"><p>Menyiapkan peta Indonesia…</p><small>Game karya Aanjutawan</small></div>
+<script>
+/* jangan pernah diam di layar muat: tampilkan sebabnya dan tombol muat ulang */
+(function () {
+  var m = document.getElementById('muat'), sudah;
+  function kabari(t, sebab) { if (!m.isConnected || (sudah && !sebab)) return; if (sebab && sudah === 2) return; sudah = sebab ? 2 : 1; m.firstElementChild.textContent = t; var b = m.querySelector('button') || m.appendChild(document.createElement('button')); b.textContent = 'Muat ulang'; b.onclick = function () { location.replace(location.pathname + '?r=' + Date.now()); }; if (sebab) m.querySelector('small').textContent = String(sebab).slice(0, 160); }
+  addEventListener('error', function (e) { var g = e.target && e.target.tagName; if (g === 'SCRIPT') kabari('Game gagal dimuat.', 'Berkas game tidak terunduh. Periksa internet.'); else if (e.message) kabari('Game gagal dimuat.', e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')'); }, true);
+  addEventListener('unhandledrejection', function (e) { kabari('Game gagal dimuat.', e.reason && e.reason.message || e.reason); });
+  setTimeout(function () { kabari('Masih memuat. Internetmu mungkin sedang lambat.'); }, 25000);
+})();
+</script>
+<script type="module" src="js/game.js"></script>
+</body></html>
