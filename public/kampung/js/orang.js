@@ -89,9 +89,27 @@ export function orang(o = {}) {
     dadah() { a(5, .02, 0, -.08, -.15); a(9, -2.5, 0, .3 + Math.sin(f * 2.4) * .22, -.5); a(3, -.05); },
     jalan(s, laju) { const q = Math.min(.95, laju * .145), c = Math.cos(f), lr = hl(4.8, 7, laju), g = laju > .1 ? 1 : 0; if (!g) { const n = Math.sin(f * .5); a(1, .012 * n, 0); a(3, .02 * n, Math.sin(f * .13) * .22); a(5, .03, 0, -.07, -.16 - n * .02); a(9, .03, 0, .07, -.16 - n * .02); a(13, -.02, .03, -.03); a(16, .02, .03, .03); return; } a(0, .03 + lr * .1); a(1, .02 + lr * .1, -s * q * .22); a(3, -lr * .14, s * q * .12); a(5, -s * q * .85 - .03, 0, -.07, -.22 - lr * .95 - Math.max(0, s) * q * .4); a(9, s * q * .85 - .03, 0, .07, -.22 - lr * .95 - Math.max(0, -s) * q * .4); a(13, s * q - .06 - lr * .2, .1 + Math.max(0, -c) * q * 1.55 + Math.max(0, s) * lr * .5, -.02); a(16, -s * q - .06 - lr * .2, .1 + Math.max(0, c) * q * 1.55 + Math.max(0, -s) * lr * .5, .02); a(19, -.014 - q * .035 + Math.abs(c) * q * .05); },
   };
+  // gerak badan yang ditumpuk di atas sikap dasar, jadi bisa dilakukan sambil berdiri maupun duduk
+  const AKSI = {
+    jabat() { a(1, .07); a(3, .05, 0); a(9, -.98 + Math.sin(f * 3.2) * .1, 0, -.1, -.42 - Math.sin(f * 3.2) * .08); },
+    tos() { const n = hl(-.3, .5, Math.sin(f * 1.1)); a(3, -.12); a(9, -1.5 - n * .85, 0, .02, -.75 + n * .55); },
+    rangkul() { a(3, .02, .12); a(5, .3, 0, -1.42, -.75); a(9, -2.5, 0, .35, -.35); },
+    rangkulk() { a(3, .02, -.12); a(9, .42, 0, 1.3, -.7); a(5, .02, 0, -.08, -.2); },
+    pundak() { a(1, .05); a(9, -1.42 + Math.sin(f * 1.6) * .05, 0, -.06, -.08); },
+    peluk() { a(1, .1); a(3, .05, .3); a(5, -1.15, 0, .28, -.75); a(9, -1.25, 0, -.28, -.75); },
+    hormat() { a(1, .16 + Math.max(0, Math.sin(f * .7)) * .14); a(3, .2); a(5, -.72, 0, .34, -1.5); a(9, -.72, 0, -.34, -1.5); },
+    salim() { a(1, .5); a(3, .42); a(9, -1.15, 0, -.08, -.55); },
+    salimt() { a(3, .16); a(9, -1.05, 0, -.08, -.3); },
+    tawa(s) { const n = Math.abs(Math.sin(f * 2.2)); a(1, -.06 + n * .13); a(3, -.2 + n * .1); a(5, -.55, 0, .42, -1.35); a(9, -.55, 0, -.42, -1.35); },
+    tunjuk() { a(3, -.05, -.1); a(9, -1.5, 0, .12, -.05); },
+    suit() { a(5, .03, 0, -.07, -.2); a(9, -1.15 + Math.max(-.2, Math.sin(f * 2)) * .4, 0, -.06, -.8); },
+    sorak(s) { const n = Math.abs(Math.sin(f * 1.8)); a(3, -.18); a(5, -2.5 - n * .25, 0, -.28, -.35); a(9, -2.5 - n * .25, 0, .28, -.35); },
+    angguk() { a(3, .12 + Math.sin(f * 1.8) * .2); }, bisik() { a(1, .12, .15); a(3, .1, .3); a(9, -1.1, 0, -.25, -1.95); },
+    dadah() { POSE.dadah(); }, tepuk(s) { POSE.tepuk(s); }, nyanyi(s) { a(3, -.12, Math.sin(f * .6) * .2); a(9, -.95, 0, -.3, -1.75); a(5, -.7, 0, -.35 - Math.max(0, s) * .3, -.7); a(1, 0, 0); a(22, s * .06); },
+  };
   let duduk = .45;
-  return { akar, tubuh, m, tulang: tl, pose: 'jalan', set dudukY(v) { duduk = v; },
-    gerak(dt, laju) { f += dt * (3 + Math.min(9, laju) * 1.35); mau.fill(0); (POSE[this.pose] || POSE.jalan)(Math.sin(f), laju, this); const w = baru ? 1 : 1 - Math.exp(-dt * 14); baru = false; for (let i = 0; i < 26; i++) kini[i] += (mau[i] - kini[i]) * w; const k = kini, r = (n, x, y = 0, z = 0) => tl[n].rotation.set(x, y, z); r(0, k[0]); r(1, k[1], k[2], k[22]); r(2, k[3], k[4]); r(3, k[5], k[6], k[7]); r(4, k[8]); r(5, k[9], k[10], k[11]); r(6, k[12]); r(7, k[13] - k[0], 0, k[15]); r(8, k[14]); r(9, k[16] - k[0], 0, k[18]); r(10, k[17]); tubuh.position.set(0, k[19], k[20]); tubuh.rotation.set(k[21], k[23], 0); },
+  return { akar, tubuh, m, tulang: tl, pose: 'jalan', aksi: '', set dudukY(v) { duduk = v; },
+    gerak(dt, laju) { f += dt * (3 + Math.min(9, laju) * 1.35); mau.fill(0); (POSE[this.pose] || POSE.jalan)(Math.sin(f), laju, this); if (this.aksi && AKSI[this.aksi]) AKSI[this.aksi](Math.sin(f)); const w = baru ? 1 : 1 - Math.exp(-dt * 14); baru = false; for (let i = 0; i < 26; i++) kini[i] += (mau[i] - kini[i]) * w; const k = kini, r = (n, x, y = 0, z = 0) => tl[n].rotation.set(x, y, z); r(0, k[0]); r(1, k[1], k[2], k[22]); r(2, k[3], k[4]); r(3, k[5], k[6], k[7]); r(4, k[8]); r(5, k[9], k[10], k[11]); r(6, k[12]); r(7, k[13] - k[0], 0, k[15]); r(8, k[14]); r(9, k[16] - k[0], 0, k[18]); r(10, k[17]); tubuh.position.set(0, k[19], k[20]); tubuh.rotation.set(k[21], k[23], 0); },
     buang() { m.skeleton.dispose(); akar.traverse(m => m.geometry?.dispose()); akar.removeFromParent(); } };
 }
 function r01(s) { let h = 7; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 1000) / 1000; }
