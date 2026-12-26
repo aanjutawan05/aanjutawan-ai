@@ -137,3 +137,10 @@ test('halaman owner dan kasir terpisah', async () => {
   assert.equal((await k('POST', '/buka-kasir')).kode, 403);
   for (const [p, j] of [['/kasir', 'Kasir ND PULSA'], ['/owner', 'Owner ND PULSA']]) assert.ok((await (await fetch(URL_.replace('/api', p))).text()).includes(`<title>${j}`));
 });
+test('nomor tujuan, bank, atas nama, dan HP pelanggan tercatat', async () => {
+  const x = { id: P('Transfer Bank'), nominal: 100000, admin: 5000, tujuan: '123456789012', bank: 'BRI', penerima: 'Siti Aminah', hp: '+62 813-1111-2222' };
+  const t = (await jual(a, { item: [x] })).d, i = (await a('GET', '/trx/' + t.id)).d.item[0];
+  assert.deepEqual([i.bank, i.tujuan, i.penerima, i.hp], ['BRI', '123456789012', 'Siti Aminah', '081311112222']);
+  for (const q of ['123456789012', 'siti', '081311112222']) assert.ok((await a('GET', `/trx?dari=2020-01-01&sampai=2099-01-01&q=${q}`)).d.data.some(r => r.id === t.id && r.isi.includes('BRI · 123456789012 · Siti Aminah')), q);
+  assert.equal((await a('POST', '/trx', { kunci: 'hp-salah', metode: 'tunai', bayar: 105000, item: [{ ...x, hp: '12' }] })).kode, 400);
+});

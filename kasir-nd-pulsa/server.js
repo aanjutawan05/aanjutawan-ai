@@ -218,9 +218,9 @@ api.post('/trx', masuk, h(req => atomik(() => {
   const butuh = new Map();
   const item = b.item.map(x => {
     const p = satu('SELECT * FROM produk WHERE id=? AND aktif=1', Number(x.id) || 0) || tolak('Ada produk yang sudah dihapus. Muat ulang halaman.');
-    const r = { p, tujuan: teks(x.tujuan, 'Tujuan', { maks: 60 }), sn: teks(x.sn, 'SN', { maks: 80 }), qty: 1, modal: p.modal, harga: p.harga, nominal: 0 };
+    const r = { p, tujuan: teks(x.tujuan, 'Tujuan', { maks: 60 }), bank: teks(x.bank, 'Bank', { maks: 40 }), penerima: teks(x.penerima, 'Nama', { maks: 60 }), hp: x.hp ? hpOk(x.hp) : '', sn: teks(x.sn, 'SN', { maks: 80 }), qty: 1, modal: p.modal, harga: p.harga, nominal: 0 };
     if (p.tipe === 'fisik') {
-      r.qty = uang(x.qty, 'Jumlah', { min: 1, maks: 10000 }); r.tujuan = '';
+      r.qty = uang(x.qty, 'Jumlah', { min: 1, maks: 10000 }); r.tujuan = r.bank = r.penerima = r.hp = '';
       butuh.set(p.id, (butuh.get(p.id) || 0) + r.qty);
       if (butuh.get(p.id) > p.stok) tolak(`Stok ${p.nama} tinggal ${p.stok}.`);
     } else if (p.tipe === 'digital') {
@@ -253,7 +253,7 @@ api.post('/trx', masuk, h(req => atomik(() => {
   const id = sisip('trx', { no, kunci, waktu, tgl, user_id: req.u.id, pelanggan_id: plg, subtotal, diskon, total, modal, laba: total - modal, metode, akun_id: akun.id, bayar, kembali, utang, catatan: teks(b.catatan, 'Catatan', { maks: 200 }) });
   mutasi(akun.id, bayar - kembali, 'penjualan', no, req.u.id, id);
   for (const r of item) {
-    sisip('item', { trx_id: id, produk_id: r.p.id, nama: r.p.nama, kategori: r.p.kategori, tipe: r.p.tipe, tujuan: r.tujuan, sn: r.sn, qty: r.qty, modal: r.modal, harga: r.harga, nominal: r.nominal });
+    sisip('item', { trx_id: id, produk_id: r.p.id, nama: r.p.nama, kategori: r.p.kategori, tipe: r.p.tipe, tujuan: r.tujuan, bank: r.bank, penerima: r.penerima, hp: r.hp, sn: r.sn, qty: r.qty, modal: r.modal, harga: r.harga, nominal: r.nominal });
     if (r.p.tipe === 'fisik') geserStok(r.p.id, -r.qty, 'terjual', no, req.u.id);
     else if (r.p.tipe === 'tarik') { // uang pelanggan masuk rekening, uang tunai keluar dari laci
       mutasi(r.p.akun_id, r.nominal - r.modal, 'tarik tunai', no, req.u.id, id);
@@ -264,18 +264,18 @@ api.post('/trx', masuk, h(req => atomik(() => {
 })));
 function detail(id, u) {
   const t = satu('SELECT t.*, k.nama kasir, p.nama pelanggan, p.hp pelanggan_hp, a.nama akun FROM trx t JOIN pengguna k ON k.id=t.user_id LEFT JOIN pelanggan p ON p.id=t.pelanggan_id LEFT JOIN akun a ON a.id=t.akun_id WHERE t.id=?', Number(id)) || tolak('Transaksi tidak ditemukan.', 404);
-  t.item = semua('SELECT id,nama,kategori,tipe,tujuan,sn,qty,modal,harga,nominal FROM item WHERE trx_id=? ORDER BY id', t.id);
+  t.item = semua('SELECT id,nama,kategori,tipe,tujuan,bank,penerima,hp,sn,qty,modal,harga,nominal FROM item WHERE trx_id=? ORDER BY id', t.id);
   delete t.kunci;
   if (u.peran !== 'pemilik') { delete t.modal; delete t.laba; t.item.forEach(i => delete i.modal); }
   return t;
 }
 api.get('/trx', masuk, h(req => {
   const dari = tglOk(req.query.dari), sampai = tglOk(req.query.sampai), q = '%' + teks(req.query.q, 'Cari').replace(/[\\%_]/g, '\\$&') + '%';
-  const saring = `FROM trx t LEFT JOIN pelanggan p ON p.id=t.pelanggan_id WHERE t.tgl BETWEEN ? AND ? AND (t.no LIKE ? ESCAPE '\\' OR p.nama LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM item i WHERE i.trx_id=t.id AND (i.nama LIKE ? ESCAPE '\\' OR i.tujuan LIKE ? ESCAPE '\\' OR i.sn LIKE ? ESCAPE '\\')))`;
-  const a = [dari, sampai, q, q, q, q, q];
+  const saring = `FROM trx t LEFT JOIN pelanggan p ON p.id=t.pelanggan_id WHERE t.tgl BETWEEN ? AND ? AND (t.no LIKE ? ESCAPE '\\' OR p.nama LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM item i WHERE i.trx_id=t.id AND (i.nama LIKE ? ESCAPE '\\' OR i.tujuan LIKE ? ESCAPE '\\' OR i.penerima || ' ' || i.hp LIKE ? ESCAPE '\\' OR i.sn LIKE ? ESCAPE '\\')))`;
+  const a = [dari, sampai, q, q, q, q, q, q];
   return {
     ...satu(`SELECT COUNT(*) jumlah, COALESCE(SUM(CASE WHEN t.status='selesai' THEN t.total END),0) total ${saring}`, ...a),
-    data: semua(`SELECT t.id,t.no,t.waktu,t.total,t.metode,t.status,p.nama pelanggan, (SELECT nama FROM pengguna WHERE id=t.user_id) kasir, (SELECT group_concat(nama || CASE WHEN tujuan<>'' THEN ' · '||tujuan ELSE '' END, ', ') FROM item WHERE trx_id=t.id) isi ${saring} ORDER BY t.id DESC LIMIT 300`, ...a),
+    data: semua(`SELECT t.id,t.no,t.waktu,t.total,t.metode,t.status,p.nama pelanggan, (SELECT nama FROM pengguna WHERE id=t.user_id) kasir, (SELECT group_concat(nama || CASE WHEN bank<>'' THEN ' · '||bank ELSE '' END || CASE WHEN tujuan<>'' THEN ' · '||tujuan ELSE '' END || CASE WHEN penerima<>'' THEN ' · '||penerima ELSE '' END, ', ') FROM item WHERE trx_id=t.id) isi ${saring} ORDER BY t.id DESC LIMIT 300`, ...a),
   };
 }));
 api.get('/trx/:id', masuk, h(req => detail(req.params.id, req.u)));
@@ -365,10 +365,10 @@ api.get('/laporan.csv', pemilik, h((req, res) => {
   const dari = tglOk(req.query.dari), sampai = tglOk(req.query.sampai), zona = Number(setelan().zona) * 3600e3;
   // awalan ' mencegah isi sel dijalankan sebagai rumus oleh Excel
   const sel = v => typeof v === 'number' ? v : '"' + String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""') + '"';
-  const baris = semua("SELECT t.no,t.waktu,k.nama kasir,p.nama plg,i.nama,i.kategori,i.tujuan,i.sn,i.qty,i.modal*i.qty modal,i.harga*i.qty harga,(i.harga-i.modal)*i.qty laba,t.diskon,t.metode,t.status FROM item i JOIN trx t ON t.id=i.trx_id JOIN pengguna k ON k.id=t.user_id LEFT JOIN pelanggan p ON p.id=t.pelanggan_id WHERE t.tgl BETWEEN ? AND ? ORDER BY i.id", dari, sampai)
+  const baris = semua("SELECT t.no,t.waktu,k.nama kasir,p.nama plg,i.nama,i.kategori,i.bank,i.tujuan,i.penerima,i.hp,i.sn,i.qty,i.modal*i.qty modal,i.harga*i.qty harga,(i.harga-i.modal)*i.qty laba,t.diskon,t.metode,t.status FROM item i JOIN trx t ON t.id=i.trx_id JOIN pengguna k ON k.id=t.user_id LEFT JOIN pelanggan p ON p.id=t.pelanggan_id WHERE t.tgl BETWEEN ? AND ? ORDER BY i.id", dari, sampai)
     .map(r => { r.waktu = new Date(r.waktu + zona).toISOString().slice(0, 19).replace('T', ' '); return Object.values(r).map(sel).join(';'); });
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="penjualan-${dari}-${sampai}.csv"` });
-  res.send('\ufeff' + ['No;Waktu;Kasir;Pelanggan;Produk;Kategori;Tujuan;SN;Qty;Modal;Harga;Laba sebelum diskon;Diskon nota;Metode;Status', ...baris].join('\r\n'));
+  res.send('\ufeff' + ['No;Waktu;Kasir;Pelanggan;Produk;Kategori;Bank;Tujuan;Atas nama;HP pelanggan;SN;Qty;Modal;Harga;Laba sebelum diskon;Diskon nota;Metode;Status', ...baris].join('\r\n'));
 }));
 api.get('/beranda', pemilik, h(() => {
   const kini = tanggal(), awal = new Date(Date.parse(kini) - 13 * 86400e3).toISOString().slice(0, 10), kemarin = new Date(Date.parse(kini) - 86400e3).toISOString().slice(0, 10);
