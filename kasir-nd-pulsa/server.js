@@ -215,6 +215,41 @@ const bacaPelanggan = b => {
   const jenis = nomor ? String(b.jenis || 'lainnya') : ''; if (nomor && !Object.hasOwn(JENIS_NOMOR, jenis)) tolak('Kategori nomor tidak dikenal.');
   return { nama: teks(b.nama, 'Nama pelanggan', { wajib: true, maks: 60 }), hp: String(b.hp || '').replace(/[^\d+]/g, '').slice(0, 16), catatan: teks(b.catatan, 'Catatan', { maks: 200 }), jenis, nomor };
 };
+// ---- nomor dari transaksi tersimpan sendiri ke data pelanggan ----
+const TANPA_NAMA = 'Belum ada nama', HP = /^0\d{8,14}$/;
+const angkaNomor = v => /^[\d\s.+-]+$/.test(v) ? v.replace(/\D/g, '') : v.trim();
+// nomor pada satu barang nota: { hp, jenis, nomor, catatan }, null bila tidak ada yang perlu disimpan
+function nomorItem(r) {
+  const k = r.p.kategori, n = angkaNomor(r.tujuan), h = n.replace(/^62(?=8)/, '0'), merek = r.bank || r.p.operator || r.p.nama.replace(/^top up /i, '');
+  if (n.length < 4) return r.hp ? { hp: r.hp, jenis: '', nomor: '', catatan: '' } : null;
+  const hp = () => ({ hp: h, jenis: '', nomor: '', catatan: '' }), lain = (jenis, catatan = '') => ({ hp: r.hp, jenis, nomor: n.slice(0, 40), catatan });
+  if (r.p.tipe === 'tarik') {
+    if (r.bank && !/dana\b|gopay|ovo|shopee|linkaja|astrapay|saku|doku|flip/i.test(r.bank)) return lain('bank', r.bank);
+    if (!r.bank) return HP.test(h) ? hp() : lain('lainnya', r.p.nama);
+  } else if (['pulsa', 'data', 'tembak'].includes(k) || (k === 'tagihan' && /pulsa/i.test(r.p.nama))) return HP.test(h) ? hp() : null;
+  else if (k === 'pln' || (k === 'tagihan' && /listrik/i.test(r.p.nama))) return lain('pln');
+  else if (k === 'tagihan' && /pdam|\bair\b/i.test(r.p.nama)) return lain('pdam');
+  else if (k === 'game') return lain('game', merek);
+  else if (k !== 'ewallet') return r.bank ? lain('bank', r.bank) : lain('lainnya', r.p.nama);
+  return HP.test(h) ? { hp: h, jenis: 'ewallet', nomor: h, catatan: merek } : lain('ewallet', merek);
+}
+// nota: pelanggan yang dipilih di pembayaran (boleh null). Data yang sudah terisi tidak pernah ditimpa. Hasil: true bila ada pelanggan baru
+function simpanNomor(r, nota, trxId) {
+  const k = nomorItem(r); if (!k) return false;
+  const nama = r.penerima || nota?.nama || TANPA_NAMA, sama = p => !r.penerima || p.nama === TANPA_NAMA || p.nama.toLowerCase() === r.penerima.toLowerCase();
+  const cariHp = h => h ? satu("SELECT * FROM pelanggan WHERE aktif=1 AND hp IN (?,?,?) ORDER BY jenis<>'', id LIMIT 1", h, h.replace(/^0/, '62'), h.replace(/^0/, '+62')) : null;
+  const ubah = p => jalan('UPDATE pelanggan SET nama=?,hp=?,jenis=?,nomor=?,catatan=? WHERE id=?', p.nama === TANPA_NAMA ? nama : p.nama, p.hp || k.hp, p.jenis || k.jenis, p.nomor || k.nomor, p.catatan || k.catatan, p.id);
+  const pakaiHp = !k.jenis || k.nomor === k.hp;
+  let p = k.nomor ? satu('SELECT * FROM pelanggan WHERE aktif=1 AND nomor=? AND jenis=? ORDER BY id LIMIT 1', k.nomor, k.jenis) : null;
+  if (!p && pakaiHp) p = cariHp(k.hp);
+  if (p) { // nomor sudah dikenal: hanya lengkapi yang masih kosong
+    if (p.nama === TANPA_NAMA || !p.hp || (k.jenis && !p.jenis)) ubah(p);
+    return false;
+  }
+  p = [nota && satu('SELECT * FROM pelanggan WHERE id=?', nota.id), pakaiHp ? null : cariHp(k.hp)].find(x => x && sama(x) && (k.jenis ? !x.jenis && !x.catatan && (!k.hp || !x.hp || angkaNomor(x.hp).replace(/^62/, '0') === k.hp) : !x.hp));
+  if (p) { ubah(p); return false; }
+  sisip('pelanggan', { nama, ...k, dari_trx: trxId }); return true;
+}
 api.get('/pelanggan', masuk, h(req => semua(`SELECT p.*, ${SQL_UTANG(req.us)} utang FROM pelanggan p WHERE aktif=1 ORDER BY utang DESC, nama`)));
 api.get('/pelanggan.xlsx', pemilik, h((req, res) => {
   const d = semua(`SELECT p.*, ${SQL_UTANG(req.us)} utang FROM pelanggan p WHERE aktif=1 ORDER BY nama COLLATE NOCASE, id`);
@@ -222,11 +257,13 @@ api.get('/pelanggan.xlsx', pemilik, h((req, res) => {
   res.send(excel('Pelanggan', [['No', 6], ['Nama', 34], ['Nomor HP', 18], ['Kategori nomor lain', 20], ['Nomor lain', 22], ['Catatan', 32], ['Utang (Rp)', 14]], d.map((p, i) => [i + 1, p.nama, p.hp, JENIS_NOMOR[p.jenis] || '', p.nomor, p.catatan, p.utang])));
 }));
 api.post('/pelanggan', masuk, h(req => ({ id: sisip('pelanggan', bacaPelanggan(req.body)) })));
-api.put('/pelanggan/:id', masuk, h(req => { const p = pelangganAda(req.params.id, req.us), o = bacaPelanggan(req.body); jalan('UPDATE pelanggan SET nama=?,hp=?,catatan=?,jenis=?,nomor=? WHERE id=?', o.nama, o.hp, o.catatan, o.jenis, o.nomor, p.id); }));
+api.put('/pelanggan/:id', masuk, h(req => { const p = pelangganAda(req.params.id, req.us), o = bacaPelanggan(req.body); jalan('UPDATE pelanggan SET nama=?,hp=?,catatan=?,jenis=?,nomor=?,dari_trx=0 WHERE id=?', o.nama, o.hp, o.catatan, o.jenis, o.nomor, p.id); }));
 api.delete('/pelanggan/:id', pemilik, h(req => { const p = pelangganAda(req.params.id, 'konter'); if (p.utang || pelangganAda(p.id, 'dagang').utang) tolak('Utang pelanggan ini belum nol.'); jalan('UPDATE pelanggan SET aktif=0 WHERE id=?', p.id); }));
 api.get('/pelanggan/:id', masuk, h(req => {
   const p = pelangganAda(req.params.id, req.us);
-  p.trx = semua('SELECT id,no,waktu,total,utang,status FROM trx WHERE pelanggan_id=? AND usaha=? ORDER BY id DESC LIMIT 50', p.id, req.us);
+  // termasuk nota tanpa nama pelanggan yang ditujukan ke nomornya; utang orang lain tidak ikut
+  const hp = angkaNomor(p.hp).replace(/^62/, '0');
+  p.trx = semua(`SELECT t.id,t.no,t.waktu,t.total,CASE WHEN t.pelanggan_id=? THEN t.utang ELSE 0 END utang,t.status,(SELECT group_concat(nama,', ') FROM item WHERE trx_id=t.id) isi FROM trx t WHERE t.usaha=? AND (t.pelanggan_id=? OR t.id IN (SELECT trx_id FROM item WHERE (?<>'' AND (hp=? OR REPLACE(REPLACE(tujuan,' ',''),'-','')=?)) OR (?<>'' AND REPLACE(REPLACE(tujuan,' ',''),'-','')=?))) ORDER BY t.id DESC LIMIT 50`, p.id, req.us, p.id, hp, hp, hp, p.nomor, p.nomor.replace(/[ -]/g, ''));
   p.bayar = semua('SELECT b.id,b.waktu,b.jumlah,a.nama akun FROM utang_bayar b JOIN akun a ON a.id=b.akun_id WHERE pelanggan_id=? AND a.usaha=? ORDER BY b.id DESC LIMIT 50', p.id, req.us);
   return p;
 }));
@@ -299,7 +336,9 @@ api.post('/trx', masuk, h(req => atomik(() => {
       mutasi(kas.id, -r.nominal, 'tarik tunai', no, req.u.id, id);
     } else mutasi(r.p.akun_id, -r.modal, 'modal ' + r.p.kategori, `${r.nama} ${r.tujuan}`.trim(), req.u.id, id);
   }
-  return detail(id, req.u);
+  const nota = plg ? satu('SELECT id,nama FROM pelanggan WHERE id=?', plg) : null;
+  const baru = item.filter(r => r.p.tipe !== 'fisik').map(r => simpanNomor(r, nota, id)).filter(Boolean).length;
+  return { ...detail(id, req.u), pelanggan_baru: baru };
 })));
 function detail(id, u) {
   const t = satu('SELECT t.*, k.nama kasir, p.nama pelanggan, p.hp pelanggan_hp, a.nama akun FROM trx t JOIN pengguna k ON k.id=t.user_id LEFT JOIN pelanggan p ON p.id=t.pelanggan_id LEFT JOIN akun a ON a.id=t.akun_id WHERE t.id=?', Number(id)) || tolak('Transaksi tidak ditemukan.', 404);
@@ -327,6 +366,9 @@ api.post('/trx/:id/batal', pemilik, h(req => atomik(() => {
   const alasan = teks(req.body.alasan, 'Alasan', { wajib: true });
   for (const m of semua('SELECT akun_id, SUM(jumlah) n FROM mutasi WHERE trx_id=? GROUP BY akun_id', t.id)) mutasi(m.akun_id, -m.n, 'pembatalan', t.no, req.u.id, t.id);
   for (const i of semua("SELECT produk_id,qty FROM item WHERE trx_id=? AND tipe='fisik'", t.id)) geserStok(i.produk_id, i.qty, 'batal', t.no, req.u.id);
+  // salah nomor: pelanggan yang dibuat otomatis oleh nota ini ikut dihapus, kecuali sudah diubah manual atau dipakai nota lain
+  jalan(`UPDATE pelanggan SET aktif=0 WHERE dari_trx=? AND NOT EXISTS (SELECT 1 FROM trx WHERE pelanggan_id=pelanggan.id)
+    AND NOT EXISTS (SELECT 1 FROM item i JOIN trx x ON x.id=i.trx_id WHERE x.id<>? AND x.status='selesai' AND ((pelanggan.hp<>'' AND (i.hp=pelanggan.hp OR REPLACE(REPLACE(i.tujuan,' ',''),'-','')=pelanggan.hp)) OR (pelanggan.nomor<>'' AND REPLACE(REPLACE(i.tujuan,' ',''),'-','')=pelanggan.nomor)))`, t.id, t.id);
   jalan("UPDATE trx SET status='batal',batal_alasan=?,batal_waktu=?,batal_oleh=? WHERE id=?", alasan, Date.now(), req.u.id, t.id);
   return detail(t.id, req.u);
 })));

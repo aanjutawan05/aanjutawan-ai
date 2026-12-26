@@ -81,6 +81,9 @@ for (const [t, k] of [['pengguna', 'hp'], ['pengguna', 'dihapus'], ['item', 'ban
 // admin tarik tunai yang langsung dipotong dari uang pelanggan (0 = dibayar terpisah)
 try { db.exec('ALTER TABLE item ADD COLUMN potong INTEGER NOT NULL DEFAULT 0'); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
 
+// nota yang membuat data pelanggan ini secara otomatis (0 = ditambah atau sudah diubah manual)
+try { db.exec('ALTER TABLE pelanggan ADD COLUMN dari_trx INTEGER NOT NULL DEFAULT 0'); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
+
 // dua usaha dalam satu aplikasi: 'konter' dan 'dagang'. Produk, kas, transaksi, dan tutup kasirnya terpisah;
 // mutasi, pengeluaran, dan cicilan utang mengikuti usaha akun saldonya.
 for (const t of ['akun', 'produk', 'trx', 'tutup']) {
