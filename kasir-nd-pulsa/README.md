@@ -44,6 +44,10 @@ Semua data ada di `kasir.db` (SQLite). Cadangan harian disimpan 14 hari di folde
 
 Font Archivo: SIL Open Font License (`public/assets/archivo.LICENSE.txt`).
 
+## Printer struk
+
+Printer Bluetooth 58/80 mm dicetak langsung dari browser dengan perintah ESC/POS (Web Bluetooth). Perlu Chrome di Android atau laptop. Di iPhone perlu browser Bluefy karena Safari tidak mendukungnya. Printer harus punya Bluetooth LE. Printer USB memakai menu cetak perangkat. Pilihannya disimpan per perangkat.
+
 ## Logo
 
 `public/assets/logo/` berisi ikon aplikasi resmi tiap brand (sumber: Google Play), dipakai hanya untuk menandai layanan yang dijual. Merek dagang tetap milik pemiliknya. Logo dicocokkan otomatis dari isian Operator / merek, lalu dari nama produk (`LOGO` di `public/app.js`). Produk tanpa brand memakai ikon gambar.

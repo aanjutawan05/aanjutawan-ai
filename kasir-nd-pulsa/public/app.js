@@ -310,8 +310,88 @@ const kolomSn = l => l.map(i => `<label class="isian">${i.kategori === 'pln' ? '
 const simpanSn = () => Promise.all($$('[data-sn]', dlg).filter(i => i.value !== i.defaultValue).map(async i => { await api('PUT', `/item/${i.dataset.sn}/sn`, { sn: i.value }); i.defaultValue = i.value; }));
 dlg.addEventListener('change', e => { if (e.target.dataset?.sn) simpanSn().then(() => toast('SN tersimpan')).catch(x => toast(x.message, 1)); });
 
-// ---------- struk ----------
+// ---------- printer struk Bluetooth (ESC/POS lewat Web Bluetooth) ----------
+// Pilihan printer disimpan per perangkat: 'bt' = printer Bluetooth, 'sistem' = menu cetak browser.
+const PRN = { get cara() { try { return localStorage.getItem('nd_printer') || ''; } catch { return ''; } }, set cara(v) { try { localStorage.setItem('nd_printer', v); } catch {} }, alat: null, jalur: null, sibuk: false };
+const LAYANAN = ['000018f0-0000-1000-8000-00805f9b34fb', '0000ff00-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
+const batasWaktu = (j, ms, pesan) => { let w; return Promise.race([j, new Promise((_, x) => { w = setTimeout(() => x(new Error(pesan)), ms); })]).finally(() => clearTimeout(w)); };
+async function sambungPrinter() {
+  if (PRN.jalur && PRN.alat?.gatt.connected) return PRN.jalur;
+  PRN.jalur = null;
+  try {
+    PRN.alat ||= await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: LAYANAN });
+  } catch (e) { throw new Error(e.name === 'NotFoundError' ? 'Printer belum dipilih. Nyalakan printer dan Bluetooth, lalu tekan Cetak struk lagi.' : 'Bluetooth tidak bisa dibuka. Nyalakan Bluetooth dan izinkan browser memakainya.'); }
+  try {
+    toast('Menyambungkan ke printer…');
+    await batasWaktu((async () => {
+      const g = await PRN.alat.gatt.connect(), semua = [];
+      for (const l of await g.getPrimaryServices()) for (const c of await l.getCharacteristics()) if (c.properties.write || c.properties.writeWithoutResponse) semua.push([LAYANAN.indexOf(l.uuid), c]);
+      PRN.jalur = semua.filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0])[0]?.[1] || null;
+    })(), 12000, 'lama');
+  } catch { lepasPrinter(); throw new Error('Printer tidak tersambung. Pastikan printer menyala, dekat, dan tidak sedang dipakai HP lain, lalu coba lagi.'); }
+  if (!PRN.jalur) { lepasPrinter(); throw new Error('Alat ini tidak dikenali sebagai printer struk. Tekan Cetak struk lagi, lalu pilih alat yang lain.'); }
+  return PRN.jalur;
+}
+function lepasPrinter() { try { PRN.alat?.gatt.disconnect(); } catch {} PRN.alat = PRN.jalur = null; }
+async function kirimPrinter(isi) {
+  if (PRN.sibuk) throw new Error('Struk sebelumnya masih dicetak. Tunggu sebentar.');
+  PRN.sibuk = true;
+  try {
+    const c = await sambungPrinter(), balas = c.properties.write;
+    // potongan 20 byte: batas aman untuk printer Bluetooth kecil
+    try {
+      for (let i = 0; i < isi.length; i += 20) {
+        const p = isi.slice(i, i + 20), f = balas ? c.writeValueWithResponse : c.writeValueWithoutResponse;
+        await batasWaktu((f || c.writeValue).call(c, p), 5000, 'lama'); if (!balas) await new Promise(r => setTimeout(r, 20));
+      }
+    } catch { lepasPrinter(); throw new Error('Sambungan ke printer terputus. Struk mungkin tidak lengkap, coba cetak lagi.'); }
+  } finally { PRN.sibuk = false; }
+}
+// isi struk dalam perintah ESC/POS; lebar 32 huruf (58 mm) atau 48 huruf (80 mm)
+function strukEsc(t, s) {
+  const L = +s.kertas === 80 ? 48 : 32, b = [], polos = v => String(v ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\s+/g, ' ').replace(/[^\x20-\x7e]/g, '');
+  const cmd = (...x) => b.push(...x), lipat = (v, n = L) => { const o = []; let a = ''; for (let k of polos(v).trim().split(' ')) { while (k.length > n) { if (a) { o.push(a); a = ''; } o.push(k.slice(0, n)); k = k.slice(n); } if (!a) a = k; else if ((a + ' ' + k).length <= n) a += ' ' + k; else { o.push(a); a = k; } } if (a) o.push(a); return o; };
+  const tulis = (v, n) => lipat(v, n).forEach(x => cmd(...[...x].map(c => c.charCodeAt(0)), 10)), garis = () => tulis('-'.repeat(L)), tebal = v => cmd(27, 69, v ? 1 : 0), tengah = v => cmd(27, 97, v ? 1 : 0), besar = v => cmd(29, 33, v ? 17 : 0);
+  const r = (a, c) => { a = polos(a).trim(); c = polos(c).trim(); if (a.length + c.length < L) cmd(...[...(a + ' '.repeat(L - a.length - c.length) + c)].map(x => x.charCodeAt(0)), 10); else { tulis(a); lipat(c).forEach(x => cmd(...[...x.padStart(L)].map(y => y.charCodeAt(0)), 10)); } };
+  cmd(27, 64); tengah(1); tebal(1); besar(1); tulis(s.nama, L / 2); besar(0); tebal(0); if (s.alamat) tulis(s.alamat); if (s.hp) tulis(s.hp); tengah(0); garis();
+  tulis(t.no); tulis(waktu(t.waktu, 1)); r('Kasir', t.kasir); if (t.pelanggan) r('Pelanggan', t.pelanggan); if (t.status === 'batal') { tengah(1); tebal(1); tulis('DIBATALKAN'); tebal(0); tengah(0); } garis();
+  for (const i of t.item) {
+    tebal(1); tulis(i.nama); tebal(0);
+    if (i.nominal) { if (i.bank || i.tujuan) tulis([i.bank, i.tujuan].filter(Boolean).join(' ')); if (i.penerima) tulis('a.n. ' + i.penerima); r('Nominal', ribu(i.nominal)); r('Admin', ribu(i.tipe === 'jasa' ? i.harga - i.nominal : i.harga)); }
+    if (i.tipe !== 'tarik') r(i.nominal ? 'Jumlah' : i.tujuan || `${i.qty} x ${ribu(i.harga)}`, ribu(i.harga * i.qty));
+    if (i.sn) { const pln = i.kategori === 'pln'; tulis(pln ? 'Token:' : 'SN:'); tebal(1); tulis(pln ? i.sn.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') || i.sn : i.sn); tebal(0); }
+  }
+  garis(); if (t.diskon) r('Diskon', '-' + ribu(t.diskon)); tebal(1); r('TOTAL', rp(t.total)); tebal(0);
+  r(t.metode === 'utang' ? 'Uang muka' : METODE[t.metode], ribu(t.bayar)); if (t.metode === 'tunai') r('Kembali', ribu(t.kembali)); if (t.utang) r('Sisa utang', ribu(t.utang));
+  garis(); tengah(1); if (s.kaki) tulis(s.kaki); tengah(0); cmd(27, 100, 4);
+  return new Uint8Array(b);
+}
+const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function bantuanBt() {
+  const alamat = location.origin + (OWNER ? '/owner' : '/kasir');
+  buka('Printer Bluetooth', iPhone ? `<p>Safari dan Chrome di iPhone tidak bisa tersambung ke printer Bluetooth. Pakai aplikasi gratis <b>Bluefy</b>:</p><ol class="langkah"><li>Pasang Bluefy dari App Store.</li><li>Buka <b>${esc(alamat)}</b> di dalam Bluefy, lalu masuk.</li><li>Nyalakan printer, lalu tekan Cetak struk.</li></ol>
+  <a class="btn utama besar" href="https://apps.apple.com/id/app/bluefy/id1492822055" target="_blank" rel="noopener">Buka Bluefy di App Store</a><button class="btn besar" data-aksi="salin" data-t="${esc(alamat)}">Salin alamat kasir</button>`
+    : `<p>Browser ini tidak bisa tersambung ke printer Bluetooth. Buka <b>${esc(alamat)}</b> memakai <b>Google Chrome</b>, lalu tekan Cetak struk lagi.</p><button class="btn utama besar" data-aksi="salin" data-t="${esc(alamat)}">Salin alamat kasir</button>`);
+}
+const pilihPrinter = (id = '') => buka('Cetak pakai apa?', `<p class="redup">Pilihan ini diingat di perangkat ini. Bisa diganti di Pengaturan.</p><button class="btn utama besar" data-aksi="pakaiPrinter" data-m="bt" data-id="${id}">Printer Bluetooth</button><button class="btn besar" data-aksi="pakaiPrinter" data-m="sistem" data-id="${id}">Menu cetak HP / laptop</button>`);
 async function cetak(id) {
+  await simpanSn();
+  if (!PRN.cara) return pilihPrinter(id);
+  if (PRN.cara === 'sistem') return cetakSistem(id);
+  if (!navigator.bluetooth) return bantuanBt();
+  await sambungPrinter(); // sebelum mengambil data, karena browser hanya mengizinkan pilihan printer sesaat setelah tombol ditekan
+  await kirimPrinter(strukEsc(await api('GET', '/trx/' + id), S.toko)); toast('Struk dicetak');
+}
+async function tesCetak() {
+  if (PRN.cara !== 'bt') return PRN.cara ? toast('Tes cetak hanya untuk printer Bluetooth.', 1) : pilihPrinter();
+  if (!navigator.bluetooth) return bantuanBt();
+  await sambungPrinter();
+  await kirimPrinter(strukEsc({ no: 'TES CETAK', waktu: Date.now(), kasir: S.user.nama, status: 'selesai', metode: 'tunai', total: 12000, bayar: 20000, kembali: 8000, item: [{ nama: 'Contoh Pulsa', tujuan: '081234567890', nominal: 10000, harga: 12000, qty: 1, tipe: 'jasa', kategori: 'pulsa' }] }, S.toko)); toast('Tes cetak terkirim');
+}
+const kotakPrinter = () => `<section class="kotak"><h2>Printer di perangkat ini</h2><p class="kecil redup" style="margin:6px 0 12px">${PRN.cara === 'bt' ? 'Memakai printer Bluetooth.' : PRN.cara ? 'Memakai menu cetak perangkat.' : 'Belum dipilih.'}</p><div class="dua"><button class="btn" data-aksi="gantiPrinter">Ganti printer</button><button class="btn" data-aksi="tesCetak">Tes cetak</button></div></section>`;
+
+// ---------- struk ----------
+async function cetakSistem(id) {
   await simpanSn(); const t = await api('GET', '/trx/' + id), s = S.toko, c = $('#cetak'), r = (a, b) => `<div class="r"><span>${esc(a)}</span><span>${esc(b)}</span></div>`;
   c.innerHTML = `<div class="t"><div class="nm">${esc(s.nama)}</div>${s.alamat ? `<div>${esc(s.alamat)}</div>` : ''}${s.hp ? `<div>${esc(s.hp)}</div>` : ''}</div><hr><div>${t.no}</div><div>${waktu(t.waktu, 1)}</div>${r('Kasir', t.kasir)}${t.pelanggan ? r('Pelanggan', t.pelanggan) : ''}${t.status === 'batal' ? '<div class="t"><b>DIBATALKAN</b></div>' : ''}<hr>
   ${t.item.map(i => `<div><b>${esc(i.nama)}</b></div>${i.nominal ? (i.bank || i.tujuan ? `<div>${esc([i.bank, i.tujuan].filter(Boolean).join(' '))}</div>` : '') + (i.penerima ? `<div>a.n. ${esc(i.penerima)}</div>` : '') + r('Nominal', ribu(i.nominal)) + r('Admin', ribu(i.tipe === 'jasa' ? i.harga - i.nominal : i.harga)) : ''}${i.tipe === 'tarik' ? '' : r(i.nominal ? 'Jumlah' : i.tujuan || `${i.qty} x ${ribu(i.harga)}`, ribu(i.harga * i.qty))}${i.sn ? `<div>${i.kategori === 'pln' ? 'Token' : 'SN'}:</div><div class="sn">${esc(i.kategori === 'pln' ? i.sn.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') || i.sn : i.sn)}</div>` : ''}`).join('')}<hr>
@@ -482,14 +562,14 @@ HAL.info = async el => {
 HAL.setelan = async el => {
   const sandi = `<section class="kotak"><h2>Ganti kata sandi</h2><form class="f" id="fs">${isian('Kata sandi lama', 'lama', { tipe: 'password', attr: 'required', isi: 'current-password' })}${isian('Kata sandi baru', 'baru', { tipe: 'password', attr: 'required minlength="6"', isi: 'new-password' })}<p class="salah" hidden></p><button class="btn utama">Ganti kata sandi</button></form></section>`;
   const pasangSandi = () => pasang($('#fs'), async d => { await api('POST', '/sandi', d); $('#fs').reset(); toast('Kata sandi diganti'); });
-  if (!bos()) { el.innerHTML = hal('Pengaturan', '', `<div class="kisi k2">${sandi}</div>`); return pasangSandi(); }
+  if (!bos()) { el.innerHTML = hal('Pengaturan', '', `<div class="kisi k2">${kotakPrinter()}${sandi}</div>`); return pasangSandi(); }
   const u = await api('GET', '/pengguna'), t = S.toko; let qris;
   el.innerHTML = hal('Pengaturan', '', `<div class="kisi k2"><section class="kotak"><h2>Toko dan struk</h2><form class="f" id="ft">${isian('Nama toko', 'nama', { nilai: t.nama, attr: 'required maxlength="40"' })}${isian('Alamat', 'alamat', { nilai: t.alamat })}${isian('Nomor HP / WhatsApp', 'hp', { nilai: t.hp })}${isian('Kalimat di bawah struk', 'kaki', { nilai: t.kaki })}<div class="dua">${isian('Lebar kertas struk', 'kertas', { pilihan: [['58', '58 mm'], ['80', '80 mm']], nilai: t.kertas })}${isian('Zona waktu', 'zona', { pilihan: [['7', 'WIB'], ['8', 'WITA'], ['9', 'WIT']], nilai: t.zona })}</div>
   <label class="isian">Rekening toko<textarea name="rekening" rows="5" maxlength="3000">${esc(t.rekening)}</textarea><small>Satu baris satu rekening: Bank | nomor | atas nama. Jangan tulis PIN atau kata sandi.</small></label>
   <label class="isian">Cara cek voucher<textarea name="info" rows="4" maxlength="3000">${esc(t.info)}</textarea><small>Satu baris satu operator: Nama: caranya.</small></label>
   <label class="isian">Gambar QRIS toko<input type="file" accept="image/*" id="qr"><small>Tampil saat pelanggan membayar dengan QRIS.</small></label><div id="qrp">${t.qris ? `<img class="qr" src="${esc(t.qris)}" alt="QRIS toko"><button type="button" class="btn mini" id="qrh" style="margin-top:8px">Hapus gambar</button>` : ''}</div><p class="salah" hidden></p><button class="btn utama">Simpan</button></form></section>
   <div class="kisi" style="align-content:start"><section class="kotak"><div class="baris" style="justify-content:space-between;margin-bottom:8px"><h2>Pengguna</h2><button class="btn mini" data-aksi="userBaru">Tambah kasir</button></div>${u.map(x => `<div class="brg"><div><b>${esc(x.nama)}</b><div class="kecil redup">${x.peran === 'pemilik' ? `Owner, username ${esc(x.username)}` : `Kasir, ${esc(x.hp) || '<b class="min">nomor HP belum diisi</b>'}`}${x.aktif ? '' : ', nonaktif'}</div></div><button class="btn mini" data-aksi="userUbah" data-id="${x.id}">Ubah</button></div>`).join('')}<p class="kecil redup" style="margin-top:10px">Kasir masuk di ${location.host}/kasir memakai nama, nomor HP, dan kata sandi. Kasir tidak bisa melihat modal, laba, saldo bank, dan laporan, serta tidak bisa membatalkan transaksi.</p></section>
-  ${sandi}<section class="kotak"><h2>Cadangan data</h2><p class="redup" style="margin-bottom:12px">Server menyimpan cadangan otomatis setiap hari selama 14 hari. Unduh juga sendiri secara rutin.</p><a class="btn" href="/api/backup?h=owner" download>Unduh cadangan</a></section><button class="btn" data-aksi="logout">Keluar dari akun</button></div></div>`);
+  ${kotakPrinter()}${sandi}<section class="kotak"><h2>Cadangan data</h2><p class="redup" style="margin-bottom:12px">Server menyimpan cadangan otomatis setiap hari selama 14 hari. Unduh juga sendiri secara rutin.</p><a class="btn" href="/api/backup?h=owner" download>Unduh cadangan</a></section><button class="btn" data-aksi="logout">Keluar dari akun</button></div></div>`);
   S.pengguna = u; pasangSandi();
   $('#qr').onchange = async e => { try { const b = await createImageBitmap(e.target.files[0]), s = Math.min(1, 800 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * s; c.height = b.height * s; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height); qris = c.toDataURL('image/jpeg', .88); $('#qrp').innerHTML = `<img class="qr" src="${qris}" alt="QRIS toko">`; } catch { toast('Gambar tidak bisa dibaca. Coba file JPG atau PNG.', 1); } };
   if ($('#qrh')) $('#qrh').onclick = () => { qris = ''; $('#qrp').innerHTML = ''; };
@@ -513,9 +593,10 @@ const A = {
   kurang: d => A.qty({ i: S.cart.findIndex(c => c.id === +d.id), n: -1 }), metode: d => { S.metode = d.m; nota(); },
   qty: d => { const c = S.cart[d.i], p = prod(c), n = c.qty + +d.n; if (n > p.stok) return toast(`Stok ${p.nama} tinggal ${p.stok}.`, 1); if (n < 1) S.cart.splice(d.i, 1); else c.qty = n; simpanCart(); },
   ubah: d => tanyaItem(prod(S.cart[d.i]), S.cart[d.i], c => { S.cart[d.i] = c; }), bukaNota: () => { notaBuka = true; nota(); }, tutupNota: () => { notaBuka = false; nota(); }, bayar,
-  cetak: d => cetak(d.id), wa: d => kirimWa(d.id), trx: d => rinciTrx(d.id),
+  cetak: d => cetak(d.id), tesCetak: () => tesCetak(), gantiPrinter: () => { lepasPrinter(); pilihPrinter(); },
+  pakaiPrinter: async d => { PRN.cara = d.m; if (d.id) { await cetak(d.id); if (d.m === 'bt' && navigator.bluetooth) dlg.close(); } else { if (d.m === 'bt') await tesCetak(); if (d.m !== 'bt' || navigator.bluetooth) dlg.close(); segar(); } }, wa: d => kirimWa(d.id), trx: d => rinciTrx(d.id),
   batal: d => formulir(`Batalkan ${d.no}?`, `<p>Saldo dan stok dikembalikan seperti sebelum transaksi. Riwayatnya tetap tersimpan.</p>${isian('Alasan', 'alasan', { attr: 'required list="al"' })}<datalist id="al"><option>Pulsa gagal<option>Salah nomor<option>Salah produk</datalist>`, async x => { await api('POST', `/trx/${d.id}/batal`, x); toast('Transaksi dibatalkan'); await muatData(); segar(); }, { tombol: 'Batalkan transaksi' }),
-  salin: async d => { try { await navigator.clipboard.writeText(d.t); toast('Nomor disalin'); } catch { toast('Tidak bisa menyalin. Tekan lama nomornya.', 1); } },
+  salin: async d => { try { await navigator.clipboard.writeText(d.t); toast('Disalin'); } catch { toast('Tidak bisa menyalin. Tekan lama nomornya.', 1); } },
   produkBaru: () => formProduk(), produkUbah: d => formProduk(cari(S.produk, d)), stok: d => formStok(cari(S.produk, d)),
   produkHapus: d => yakin('Hapus produk?', 'Produk hilang dari kasir. Riwayat penjualannya tetap ada.', 'Hapus', async () => { await api('DELETE', '/produk/' + d.id); S.cart = S.cart.filter(c => c.id !== +d.id); segar(); }),
   plgBaru: () => formPlg(), plg: d => rinciPlg(d.id), plgUbah: d => formPlg(cari(S.pelanggan, d)), plgBayar: d => formBayar(cari(S.pelanggan, d)),
