@@ -93,3 +93,6 @@ kbd{font:700 14px Figtree,sans-serif;background:var(--garis);border-radius:6px;p
 #dialog:has(.peta-desa) .peta-gulir{height:min(56vh,560px)}
 /* bekerja: hanya adegannya yang tampil */
 .sedang-kerja #aksi,.sedang-kerja #arah,.sedang-kerja #obrolan,.sedang-kerja #misi{visibility:hidden}.sedang-kerja #sibuk{bottom:5%;width:max-content;max-width:76vw;padding:6px 16px;border-radius:99px}.sedang-kerja #sibuk i{display:none}@media(orientation:portrait){.sedang-kerja #sibuk{bottom:180px}}
+
+#kilat{position:fixed;inset:0;z-index:11;background:#fff;opacity:0;pointer-events:none}#kilat.nyala{animation:kilat .5s ease-out}@keyframes kilat{0%{opacity:.9}100%{opacity:0}}
+.isi.wisata{display:flex;flex-direction:column;gap:10px;min-height:0;flex:1;overflow:hidden}.wisata-cari{padding:12px 14px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.wisata-cari select{min-height:46px;border:2px solid var(--garis);border-radius:12px;background:#fff;font:inherit;font-size:16px;padding:0 10px;min-width:0;width:100%}.isi.wisata .daftar{min-height:min(46vh,420px)}

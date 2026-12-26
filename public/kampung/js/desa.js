@@ -4,6 +4,8 @@ import { Pahat, titikDunia, rumahWarga, rumahMilik, rumahAdat, LAYANAN, gapura, 
 import { bahan, bahanCahaya, bahanDaun, bahanTanah, warnaTanah, petakDaun, bongkar } from './bahan.js';
 import { acak } from './data.js';
 import { bangunTempat } from './kios.js';
+import { atapDaerah, kumpulWisata } from './umum.js';
+import { WARNA as WARNA_DIDIK, jenjang } from './didik.js';
 import { JENIS_T, jenisTempat } from './jenis.js';
 import { buatDenah, LEBAR } from './denah.js';
 const ringan = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
@@ -52,7 +54,7 @@ export function bangunDesa(l, tet = {}, lv = -1, nyata = [], tambah = [], peta =
     if (N && o.kaki) { const [a, d] = px(o.kaki[1], o.kaki[2]); papan.push({ t: o.kaki[0], x: a, y: 1.5, z: d, ry, w: o.kaki[3], bg: o.kaki[4], kaki: 1 }); }
     return { x, z, ry };
   }
-  const layan = (n, x, z, ry, o) => taruh(x, z, ry, () => LAYANAN[n](b, g, r, l), { ...o, lt: n, masuk: !['ronda', 'panggung', 'basecamp', 'kandang'].includes(n) }), S = 0, U = Math.PI, B = -Math.PI / 2, TT = Math.PI / 2;
+  const layan = (n, x, z, ry, o) => taruh(x, z, ry, () => LAYANAN[n](b, g, r, l, o.nama), { ...o, lt: n, masuk: !['ronda', 'panggung', 'basecamp', 'kandang'].includes(n) }), S = 0, U = Math.PI, B = -Math.PI / 2, TT = Math.PI / 2;
   const nm = l.budaya.nama, ibu = ['Sri', 'Yanti', 'Ani', 'Dewi', 'Ina', 'Rina', 'Mama Yos'][Math.floor(r() * (nm === 'papua' || nm === 'timur' ? 7 : 6))], tempatIbadah = utama.ibadah || { masjid: 'Masjid', gereja: 'Gereja', pura: 'Pura' }[ibadah], nama = (k, t) => utama[k] ? { nama: utama[k], alias: 1 } : { nama: t }, tulis = (k, t) => utama[k] ? pecah(utama[k]) : t, namaWarung = `Warung ${ibu.startsWith('Mama') ? ibu : 'Bu ' + ibu}`;
 
   // ---- jalan ----
@@ -78,7 +80,7 @@ export function bangunDesa(l, tet = {}, lv = -1, nyata = [], tambah = [], peta =
   layan('pasar', -20, 12, U, { w: 20, d: 11, id: 'pasar', ...nama('pasar', 'Pasar desa'), jauh: 7, r: 4.5, warna: '#e07a1f', papan: [tulis('pasar', `PASAR ${l.desa}`), 5.3, 2.75, 0, 5.6] });
   if (utama.ibadah && !N) papan.push({ t: pecah(utama.ibadah), x: M(25), y: 1.4, z: 6.4, ry: U, w: 4.4, bg: '#1f8a5b', kaki: 1 });
   layan(ibadah, 16, ibadah === 'gereja' ? 15 : 14.5, U, { w: 18, d: 15, id: 'ibadah', ib: ibadah, nama: tempatIbadah, alias: utama.ibadah ? 1 : 0, jauh: 9.6, muka: 2, kaki: N && utama.ibadah ? [pecah(utama.ibadah), 6.4, 9.2, 4.4, '#1f8a5b'] : 0, warna: '#1f8a5b' });
-  layan('sekolah', 37, 17, U, { w: 18, d: 9, id: 'sekolah', ...nama('sekolah', 'Sekolah dasar'), jauh: 7.4, ox: 4, warna: '#c23b2c', papan: [tulis('sekolah', `SD NEGERI ${l.desa}`), 5.4, 4.05, 0, 8.4] });
+  layan('sekolah', 37, 17, U, { w: 18, d: 9, id: 'sekolah', ...nama('sekolah', 'Sekolah dasar'), jauh: 7.4, ox: 4, warna: WARNA_DIDIK[jenjang(utama.sekolah)], papan: [tulis('sekolah', `SD NEGERI ${l.desa}`), 5.4, 4.05, 0, 8.4] });
   const luar = [['puskesmas', { w: 13, d: 9, id: 'puskesmas', ...nama('puskesmas', 'Puskesmas'), jauh: 7.4, warna: '#25a58a', papan: [tulis('puskesmas', 'PUSKESMAS ' + l.kec), 6.3, 3.62, 0, 7] }], ['panggung', { w: 12, d: 9, id: 'seni', nama: 'Panggung seni', jauh: 7.4, r: 4, warna: '#b0245c', papan: [`SANGGAR ${l.budaya.seni}`, 5, 5.35, 0, 8] }], ['terminal', { w: 14, d: 9, id: 'terminal', ...nama('terminal', 'Terminal'), jauh: 6, r: 4, warna: '#2f7fc4', papan: [tulis('terminal', 'TERMINAL ' + l.kec), -.55, 3.75, 0, 7] }]];
   luar.sort(() => r() - .5); [[-61, -16, TT], [61, -16, B], [61, 15, B]].forEach(([x, z, ry], i) => layan(luar[i][0], x, z, ry, luar[i][1]));
   layan('toko', -76, 13, U, { w: 15, d: 9, id: 'toko', nama: 'Pertokoan', jauh: 7, r: 4, warna: '#b0245c', papan: ['BAJU  PERABOT  BANGUNAN', 3.62, 3.35, 0, 11] });
@@ -88,8 +90,14 @@ export function bangunDesa(l, tet = {}, lv = -1, nyata = [], tambah = [], peta =
 
   // ---- rumah warga ----
   const rumah = [], kapling = [], rw = (x, z, ry) => kapling.push([x, z, ry]);
-  function isiRumah(x, z, ry, n, k) { const q = acak(l.kode + 'k' + n), pg = ['melayu', 'bugis', 'dayak'].includes(nm) && !l.kota && q() > .45, a = cermin < 0 ? -ry : ry, R = { n, x: M(x) + Math.sin(a) * 6.6, z: z + Math.cos(ry) * 6.6 };
-    if (!k) { taruh(x, z, ry, () => rumahWarga(b, g, q, { panggung: pg, kayu: nm === 'papua' || nm === 'dayak' }), { w: 10, d: 10, pas: 1, rumah: R, lt: pg ? '' : 'rumah' }); rumah.push(R); return; }
+  /* ukuran, arah, dan lantai rumah menurut denah di peta; tanpa data memakai ukuran umum. Atap khas daerah hanya di sebagian rumah, seperti di kampung aslinya */
+  function bentukRumah(uk, ry, q, pg) {
+    const o = { bali: nm === 'bali' }, s = l.budaya.gaya; if (uk) { const muka = Math.abs(Math.cos(uk[2] * Math.PI / 180 - (Math.abs(Math.sin(ry)) > .7 ? Math.PI / 2 : 0))) > .7, W = muka ? uk[0] : uk[1], D = muka ? uk[1] : uk[0]; o.w = Math.max(6, Math.min(9.2, W * .8)); o.d = Math.max(5, Math.min(7, D * .75)); o.lt = uk[3]; }
+    if (!o.lt) o.lt = !pg && q() < (l.kota ? .35 : .06) ? 2 : 1; if (pg) o.lt = 1; if (o.lt > 3) o.lt = 3;
+    if (nm === 'bali' || q() < ({ gadang: .4, joglo: .35, kebaya: .5, sulah: .4, tongkonan: .3 }[s] || 0)) o.atap = (w, d, y, h, dinding) => atapDaerah(b, l, { w, d, y, h, dinding }); else if (s === 'joglo') o.hip = q() > .35 ? .55 : 0; else if (nm === 'bugis') o.hip = 0; return o;
+  }
+  function isiRumah(x, z, ry, n, k, uk) { const q = acak(l.kode + 'k' + n), pg = ['melayu', 'bugis', 'dayak'].includes(nm) && !l.kota && q() > .45, a = cermin < 0 ? -ry : ry, R = { n, x: M(x) + Math.sin(a) * 6.6, z: z + Math.cos(ry) * 6.6 };
+    if (!k) { taruh(x, z, ry, () => rumahWarga(b, g, q, { panggung: pg, kayu: nm === 'papua' || nm === 'dayak', ...bentukRumah(uk, ry, q, pg) }), { w: 10, d: 10, pas: 1, rumah: R, lt: pg ? '' : 'rumah' }); rumah.push(R); return; }
     const [dasar] = JENIS_T[k.j] || JENIS_T.toko, huni = k.j === 'perumahan', o = { w: 10, d: 10, pas: 1, j: k.j, no: n, nama: k.n, alias: 1, jauh: 6.6, r: 2.6, lt: ['pura', 'spbu', 'terminal', 'pasar', 'wisata'].includes(k.j) ? '' : 'kios', masuk: dasar ? 1 : 0, ib: dasar === 'ibadah' ? { musholla: 'masjid' }[k.j] || k.j : undefined };
     if (huni) { R.nama = k.n; R.j = k.j; o.rumah = R; rumah.push(R); } else o.id = dasar || 'singgah';
     taruh(x, z, ry, () => { const u = bangunTempat(b, g, k.j, k.n, l); o.warna = u.w; o.papan = [pecah(k.n), u.papan[1], u.papan[0], u.papan[3] || 0, u.papan[2]]; return u; }, o); }
@@ -101,8 +109,8 @@ export function bangunDesa(l, tet = {}, lv = -1, nyata = [], tambah = [], peta =
   }
   /* tempat bernama di letak aslinya, rumah di letak bangunan pada peta, sisanya mengisi tepi jalan yang kosong */
   function rumahPeta() {
-    const q = acak(l.kode + 'kapling'); let n = 0; const isiN = (x, z, k, jauh) => { const p = N.taruh(10.8, 11.6, x, z, jauh); if (p) isiRumah(p.x, p.z, p.ry, n++, k); }, acakT = () => [(q() - .5) * 180, -90 + q() * 134];
-    const letak = t => lokasi.get(t.n)?.map((v, i) => Math.max(i ? -90 : -92, Math.min(i ? 44 : 92, v))) || acakT(), bangunanAsli = N.rumah.map(p => [q(), p]).sort((a, c) => a[0] - c[0]).map(x => x[1]); let ib = 0; const rmh = m => { while (rumah.length < m && ib < bangunanAsli.length) isiN(...bangunanAsli[ib++], null, 13); for (let i = 0; i < 40 && rumah.length < m; i++) isiN(...acakT(), null, 40); };
+    const q = acak(l.kode + 'kapling'); let n = 0; const isiN = (x, z, k, jauh, uk) => { const p = N.taruh(10.8, 11.6, x, z, jauh); if (p) isiRumah(p.x, p.z, p.ry, n++, k, uk); }, acakT = () => [(q() - .5) * 180, -90 + q() * 134];
+    const letak = t => lokasi.get(t.n)?.map((v, i) => Math.max(i ? -90 : -92, Math.min(i ? 44 : 92, v))) || acakT(), bangunanAsli = N.rumah.map(p => [q(), p]).sort((a, c) => a[0] - c[0]).map(x => x[1]); let ib = 0; const rmh = m => { while (rumah.length < m && ib < bangunanAsli.length) { const [x, z, uk] = bangunanAsli[ib++]; isiN(x, z, null, 13, uk); }; for (let i = 0; i < 40 && rumah.length < m; i++) isiN(...acakT(), null, 40); };
     // delapan rumah dijamin ada; tempat terdaftar tetap didahulukan
     tempatNyata.slice(0, 7).forEach(t => isiN(...letak(t), t)); rmh(9); tempatNyata.slice(7).forEach(t => isiN(...letak(t), t)); rmh(24); n = 100; for (const t of tempatCari) isiN(...acakT(), t);
   }

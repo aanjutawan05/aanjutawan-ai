@@ -5,6 +5,7 @@ import { P } from './perabot.js';
 import { kendaraan } from './orang.js';
 import { acak } from './data.js';
 import { ISI } from './isi.js';
+import { SERAGAM, jenjang } from './didik.js';
 const KAYU = '#8a5a34', TUA = '#6b4427', PUTIH = '#fffaf0', WR = ['#d8202a', '#2f7fc4', '#ffc93c', '#1f8a4c', '#f27a3c', '#f7f0df'];
 const UK = { balai: [10, 6.5], warung: [7, 5], pasar: [11, 7], sekolah: [9, 6], ibadah: [9, 7.5], puskesmas: [9, 5.5], toko: [11, 6], dealer: [12, 7], terminal: [10, 5.5] };
 const RIAS = { balai: ['#c98a5a', '#bd7f50', '#f2dfb8', '#1d6b45'], warung: ['#d8c9a8', '#cdbd9a', '#f7e3ae', '#d8202a'], pasar: ['#b9b2a4', '#aea797', '#e8dcc3', '#e07a1f'], sekolah: ['#e3ddd0', '#d8d1c2', '#dcebe2', '#c23b2c'], ibadah: ['#e8e2d4', '#ded7c6', '#f7f5ec', '#1f8a5b'], puskesmas: ['#e9f0ee', '#dbe7e4', '#eaf5f1', '#25a58a'], toko: ['#e3ddd0', '#d6cfbf', '#fbf3dc', '#b0245c'], dealer: ['#d9dde0', '#cdd2d6', '#f7f7f0', '#2f7fc4'], terminal: ['#c7c2b6', '#bab5a8', '#dfeaf2', '#2f7fc4'] };
@@ -48,7 +49,7 @@ export function bangunGedung(id, l, j = '', nama = '') {
   } else if (id === 'sekolah') {
     b.box(0, 1.1, -D + .12, 5, 1.7, .1, KAYU); b.box(0, 1.2, -D + .18, 4.8, 1.5, .05, '#1f5a44'); for (let i = 0; i < 4; i++) b.box(-1.4 + i * .9, 1.6 + (i % 2) * .4, -D + .22, .6, .05, .02, '#fff');
     pakai(-3.4, -4, 1.8, .9, () => meja(1.8, .9)); org('guru', -1.6, -4.6, 0, { baju: '#c9ab76', celana: '#8a6a3c' }); titik('kuis', 'Ikut kuis Nusantara', 1.2, -4, 0, -5.5, 1.6); titik('ajar', 'Mengajar kelas', -3.4, -2.8, -3.4, -4, 1.3);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = -5.2 + i * 2.8, z = -.9 + j * 2; pakai(x, z, 1.4, .7, () => { meja(1.4, .7, .66); b.box(.2, .66, 0, .4, .03, .28, WR[(i + j) % 6]); }); pakai(x, z + .75, 0, 0, () => kursi(), Math.PI); dk(x, z + .75, Math.PI, 0, 1, .46, { baca: 1 }); if ((i + j) % 3 === 0) org('murid', x, z + .75, Math.PI, { anak: 1, duduk: 1, baju: '#ffffff', celana: '#a9131c' }); }
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = -5.2 + i * 2.8, z = -.9 + j * 2; pakai(x, z, 1.4, .7, () => { meja(1.4, .7, .66); b.box(.2, .66, 0, .4, .03, .28, WR[(i + j) % 6]); }); pakai(x, z + .75, 0, 0, () => kursi(), Math.PI); dk(x, z + .75, Math.PI, 0, 1, .46, { baca: 1 }); if ((i + j) % 3 === 0) org('murid', x, z + .75, Math.PI, { anak: 1, duduk: 1, baju: '#ffffff', celana: SERAGAM[jenjang(nama)] }); }
     pakai(8.4, 0, 4, .7, () => rak(4, buku), -Math.PI / 2); titik('rak', 'Perpustakaan', 7.2, 0, 8.4, 0); pot(8.3, -5.3); pot(-8.3, -5.3);
   } else if (id === 'ibadah') {
     if (ib === 'masjid') { for (let i = 0; i < 5; i++) { const z = -4.6 + i * 2; b.set(0, 0, z); for (let x = -7.3; x < 8; x += 1.12) { b.quad([x - .54, .012, .8], [x + .54, .012, .8], [x + .54, .012, -.8], [x - .54, .012, -.8], '#1f7a55 kain', 1); b.quad([x - .44, .018, .7], [x + .44, .018, .7], [x + .44, .018, -.45], [x - .44, .018, -.45], '#a8323f batik', 1); b.tri([x - .44, .018, -.45], [x + .44, .018, -.45], [x, .018, -.74], '#d9b84a kain', 1); if (i < 3) duduk.push({ x, z: z + .1, a: Math.PI, y: .02, t: 'Duduk bersila', pose: 'lesehan' }); } b.set(0, 0, 0); }

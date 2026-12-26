@@ -1,10 +1,13 @@
 import { GUNUNG, BUDAYA } from './budaya.js';
 const cache = new Map();
 /* tempat nyata di desa; menunggu sebentar saja, sisanya menyusul lewat 'nanti' */
-const nyataC = new Map();
+const nyataC = new Map(), samaN = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+/* daftar objek wisata terkenal: { kode provinsi: [[nama, bentuk, kode desa]] } */
+export const muatWisata = () => ambil('wisata');
+async function tambahWisata(a, kode) { const k = kode.replace(/\./g, ''), w = ((await muatWisata().catch(() => ({})))[k.slice(0, 2)] || []).filter(x => x[2] === k).slice(0, 6); for (const [n] of w) { const s = samaN(n), i = a.findIndex(t => { const q = samaN(t.n); return q === s || (q.length > 7 && s.includes(q)) || (s.length > 7 && q.includes(s)); }), lama = i >= 0 ? a.splice(i, 1)[0] : {}; a.unshift({ x: lama.x, z: lama.z, n, j: 'wisata', m: 1 }); } return a; }
 export async function tempatDesa(kode, tunggu = 1800) {
-  const c = nyataC.get(kode); if (c) return { a: c }; const p = fetch('/api/kampung/tempat-desa?kode=' + kode, { signal: AbortSignal.timeout(60000) }).then(r => r.ok ? r.json() : null).then(j => { const a = Array.isArray(j?.tempat) ? j.tempat.filter(t => t && typeof t.n === 'string') : []; a.peta = j?.peta || null; if (j?.lengkap) nyataC.set(kode, a); return a; }).catch(() => []);
-  const a = await Promise.race([p, new Promise(q => setTimeout(q, tunggu, null))]); return a ? { a } : { a: [], nanti: p };
+  const c = nyataC.get(kode); if (c) return { a: c }; let a0 = []; const p = fetch('/api/kampung/tempat-desa?kode=' + kode, { signal: AbortSignal.timeout(60000) }).then(r => r.ok ? r.json() : null).then(j => { const a = a0 = Array.isArray(j?.tempat) ? j.tempat.filter(t => t && typeof t.n === 'string') : []; a.peta = j?.peta || null; return tambahWisata(a, kode).then(() => j); }).then(j => { const a = a0; if (j?.lengkap) nyataC.set(kode, a); return a; }).catch(() => tambahWisata([], kode));
+  const a = await Promise.race([p, new Promise(q => setTimeout(q, tunggu, null))]); return a ? { a } : { a: await tambahWisata([], kode), nanti: p };
 }
 export const ambil = n => { if (!cache.has(n)) cache.set(n, fetch(`data/${n}.json`).then(r => { if (!r.ok) throw Error('Data ' + n + ' gagal dimuat'); return r.json(); }).catch(e => { cache.delete(n); throw e; })); return cache.get(n); };
 export let PETA = [];
