@@ -160,7 +160,9 @@ function tampil() {
   <div class="badan">${pilihUsaha()}<main class="isi" id="isi"></main></div>
   <nav class="nav-hp" aria-label="Menu">${hp.map(k => `<a href="#${k}" ${k === h ? 'aria-current="page"' : ''}>${ik(k)}${esc(pendek[k] || MENU.find(x => x[0] === k)[1])}</a>`).join('')}<button data-aksi="menuHp" ${hp.includes(h) ? '' : 'aria-current="page"'}>${ik('menu')}Menu</button></nav></div>`;
   document.title = `${m[1]} · ${dagang() ? USAHA.dagang : 'ND PULSA'}`; scrollTo(0, 0);
-  Promise.resolve(HAL[h]($('#isi'))).catch(e => { toast(e.message, 1); const i = $('#isi'); if (i && !i.innerHTML) i.innerHTML = `<div class="hal"><p class="kosong">${esc(e.message)}<br><br><button class="btn" data-aksi="segar">Coba lagi</button></p></div>`; });
+  const el = $('#isi');
+  // halaman yang sudah ditinggalkan tidak perlu melapor galat
+  Promise.resolve(HAL[h](el)).catch(e => { if (!el.isConnected) return; toast(e.message, 1); const i = $('#isi'); if (i && !i.innerHTML) i.innerHTML = `<div class="hal"><p class="kosong">${esc(e.message)}<br><br><button class="btn" data-aksi="segar">Coba lagi</button></p></div>`; });
 }
 const segar = () => tampil();
 addEventListener('hashchange', () => { if (dlg.open) dlg.close(); if (S.user) tampil(); });
@@ -563,24 +565,29 @@ async function rinciTrx(id) {
 
 // ---------- produk ----------
 const PR = { q: '', kat: '' };
+const lencanaStok = p => `<span class="lencana ${p.stok <= p.stok_min ? 'm' : ''}">${p.stok < 1 ? 'Habis' : 'Stok ' + p.stok}</span>`;
+const tombolKelola = (aksi, teks, p) => `<button class="tmb" data-aksi="${aksi}" data-id="${p.id}" aria-label="${teks} ${esc(p.nama)}">${teks}</button>`;
 HAL.produk = async el => {
   S.produk = await api('GET', '/produk');
-  el.innerHTML = hal('Produk & stok', `<input type="search" id="cp" placeholder="Cari produk" aria-label="Cari produk" value="${esc(PR.q)}"><select id="kp" aria-label="Kategori"><option value="">Semua kategori</option><option value="_tipis">Stok menipis</option>${Object.entries(KAT).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select><button class="btn utama" data-aksi="produkBaru">Tambah produk</button>`, '<div class="kotak" id="lp"></div>');
+  el.innerHTML = hal('Produk & stok', `<input type="search" id="cp" placeholder="Cari produk" aria-label="Cari produk" value="${esc(PR.q)}"><select id="kp" aria-label="Kategori"><option value="">Semua kategori</option><option value="_tipis">Stok menipis</option>${Object.entries(KAT).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select><button class="btn utama" data-aksi="produkBaru">Tambah produk</button>`, '<div id="lp"></div>');
   $('#kp').value = PR.kat;
   const g = () => {
     const d = S.produk.filter(p => (!PR.kat || (PR.kat === '_tipis' ? p.tipe === 'fisik' && p.stok <= p.stok_min : p.kategori === PR.kat)) && `${p.nama} ${p.barcode}`.toLowerCase().includes(PR.q.toLowerCase()));
-    $('#lp').innerHTML = d.length ? `<table class="tumpuk"><thead><tr><th>Produk</th><th class="kanan">Modal</th><th class="kanan">Harga jual</th><th class="kanan">Untung</th><th class="kanan">Stok</th><th></th></tr></thead><tbody>${d.map(p => { const u = p.harga - p.modal; return `<tr><td><div class="bl">${logo(p)}<div><b>${esc(p.nama)}</b><div class="kecil redup">${KAT[p.kategori]}</div></div></div></td><td class="kanan redup">Modal ${rp(p.modal)}</td><td class="kanan tebal kiri">${p.tipe === 'jasa' || p.tipe === 'tarik' ? 'Admin ' : ''}${rp(p.harga)}</td><td class="kanan ${u < 0 ? 'min' : 'plus'}">${u < 0 ? '' : '+'}${rp(u)}</td><td class="kanan kiri">${p.tipe === 'fisik' ? `<span class="lencana ${p.stok <= p.stok_min ? 'm' : ''}">Stok ${p.stok}</span>` : ''}</td><td class="kanan">${p.tipe === 'fisik' ? `<button class="btn mini" data-aksi="stok" data-id="${p.id}">Stok</button>` : ''}<button class="btn mini" data-aksi="produkUbah" data-id="${p.id}">Ubah</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="kosong">Tidak ada produk yang cocok.</p>';
+    $('#lp').innerHTML = d.length ? `<div class="ubin kelola">${d.map(p => {
+      const u = p.harga - p.modal, jasa = p.tipe === 'jasa' || p.tipe === 'tarik', kosong = !p.modal && !jasa;
+      return `<article class="pr">${logo(p)}<h3>${esc(p.nama)}</h3><p><b>${jasa ? '<small>Admin</small>' : ''}${rp(p.harga)}</b>${kosong ? '<small class="min">Modal belum diisi</small>' : `<small>Modal ${rp(p.modal)}</small><small class="${u < 0 ? 'min' : 'plus'}">Untung ${rp(u)}</small>`}</p>${p.tipe === 'fisik' ? lencanaStok(p) + tombolKelola('stok', 'Stok', p) : ''}${tombolKelola('produkUbah', 'Ubah', p)}</article>`;
+    }).join('')}</div>` : '<p class="kosong">Tidak ada produk yang cocok.</p>';
   };
   $('#cp').oninput = e => { PR.q = e.target.value; g(); }; $('#kp').onchange = e => { PR.kat = e.target.value; g(); }; g();
 };
 // halaman kasir: hanya jumlah stok, tanpa modal
 HAL.stok = async el => {
   S.produk = await api('GET', '/produk'); const l = S.produk.filter(p => p.tipe === 'fisik'), kat = Object.entries(KAT).filter(([k]) => l.some(p => p.kategori === k));
-  el.innerHTML = hal('Stok barang', `<input type="search" id="cs" placeholder="Cari barang atau barcode" aria-label="Cari barang" value="${esc(PR.q)}"><select id="ks" aria-label="Kategori"><option value="">Semua barang</option><option value="_tipis">Stok menipis</option>${kat.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>`, '<div class="kotak" id="ls"></div>');
+  el.innerHTML = hal('Stok barang', `<input type="search" id="cs" placeholder="Cari barang atau barcode" aria-label="Cari barang" value="${esc(PR.q)}"><select id="ks" aria-label="Kategori"><option value="">Semua barang</option><option value="_tipis">Stok menipis</option>${kat.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>`, '<div id="ls"></div>');
   $('#ks').value = PR.kat; if (!$('#ks').value) $('#ks').value = PR.kat = '';
   const g = () => {
     const d = l.filter(p => (!PR.kat || (PR.kat === '_tipis' ? p.stok <= p.stok_min : p.kategori === PR.kat)) && `${p.nama} ${p.barcode}`.toLowerCase().includes(PR.q.trim().toLowerCase()));
-    $('#ls').innerHTML = d.length ? `<table class="tumpuk"><thead><tr><th>Barang</th><th class="kanan">Stok</th></tr></thead><tbody>${d.map(p => `<tr><td><div class="bl">${logo(p)}<div><b>${esc(p.nama)}</b><div class="kecil redup">${KAT[p.kategori]}</div></div></div></td><td class="kanan"><span class="lencana ${p.stok <= p.stok_min ? 'm' : ''}">${p.stok < 1 ? 'Habis' : 'Stok ' + p.stok}</span> <button class="btn mini" data-aksi="stok" data-id="${p.id}">Atur</button></td></tr>`).join('')}</tbody></table>` : '<p class="kosong">Tidak ada barang yang cocok.</p>';
+    $('#ls').innerHTML = d.length ? `<div class="ubin kelola">${d.map(p => `<article class="pr">${logo(p)}<h3>${esc(p.nama)}</h3>${lencanaStok(p)}${tombolKelola('stok', 'Atur', p)}</article>`).join('')}</div>` : '<p class="kosong">Tidak ada barang yang cocok.</p>';
   };
   $('#cs').oninput = e => { PR.q = e.target.value; g(); }; $('#ks').onchange = e => { PR.kat = e.target.value; g(); }; g();
 };

@@ -233,3 +233,7 @@ dialog::backdrop{background:#0F1F1699}
 @media(prefers-reduced-motion:no-preference){.btn,.pr,.tmb,.kat button{transition:background .12s,border-color .12s}}
 input[type=search]::-webkit-search-cancel-button{display:none}
 .dua>.isian{min-width:0}input[type=time]{min-width:0;width:100%;-webkit-appearance:none;appearance:none;padding-left:10px;padding-right:8px}
+.kelola .pr{border-color:var(--garis)}.kelola .pr p{display:block}.kelola .pr small{display:block;white-space:normal}.kelola .pr small.plus{color:var(--hijau)}
+.kelola .lencana{align-self:flex-start;margin:0 1px 7px;white-space:normal}.kelola .tmb{width:100%}.kelola .tmb+.tmb{margin-top:5px;background:#fff;box-shadow:inset 0 0 0 1px var(--garis)}
+@media(max-width:860px){.kelola .lencana{font-size:11px;padding:2px 6px}}
+.kelola .pr h3{flex:none}.kelola .pr>.tmb:first-of-type{margin-top:auto}
