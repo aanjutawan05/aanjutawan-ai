@@ -398,6 +398,8 @@ api.get('/tutup/:id/buku', pemilik, h(req => {
   const b = { produk, modal: jml('modal'), admin: jml('untung', p => p.jasa), barang: jml('untung', p => !p.jasa), selisih: t.selisih,
     diskon: satu("SELECT COALESCE(SUM(diskon),0) n FROM trx WHERE usaha=? AND waktu>? AND waktu<=? AND status='selesai'", ...masa).n,
     pengeluaran: satu('SELECT COALESCE(SUM(k.jumlah),0) n FROM pengeluaran k JOIN akun a ON a.id=k.akun_id WHERE a.usaha=? AND k.waktu>? AND k.waktu<=? AND k.batal=0', ...masa).n };
+  b.rinci = semua(`SELECT t.no, t.waktu, t.metode, CASE WHEN i.id=(SELECT MIN(id) FROM item WHERE trx_id=t.id) THEN t.diskon ELSE 0 END diskon, u.nama kasir, p.nama pelanggan, i.nama, i.tipe, i.tujuan, i.bank, i.penerima, i.hp, i.sn, i.qty, i.nominal, i.modal*i.qty modal, (i.harga-i.modal)*i.qty untung, i.harga*i.qty total
+    FROM item i JOIN trx t ON t.id=i.trx_id JOIN pengguna u ON u.id=t.user_id LEFT JOIN pelanggan p ON p.id=t.pelanggan_id WHERE t.usaha=? AND t.waktu>? AND t.waktu<=? AND t.status='selesai' ORDER BY t.id, i.id`, ...masa);
   b.total = jml('total') - b.diskon; b.laba = b.total - b.modal; b.bersih = b.laba - b.pengeluaran + b.selisih;
   return b;
 }));

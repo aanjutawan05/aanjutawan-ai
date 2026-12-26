@@ -164,7 +164,7 @@ dialog::backdrop{background:#0F1F1699}
 .hasil{background:var(--hijau2);border-radius:10px;padding:13px 15px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}.hasil.kurang{background:var(--merah2)}
 .hasil b{font-size:22px}
 .qr{max-width:260px;width:100%;margin:auto;display:block;border:1px solid var(--garis);border-radius:8px}
-.rinci{display:grid;gap:7px}.rinci div{display:flex;justify-content:space-between;gap:14px}.rinci div>:last-child{text-align:right}.terjual div>:last-child{white-space:nowrap}.terjual small{display:block;color:var(--redup);font-size:13px;font-weight:400}.rinci .garis{border-top:1px solid var(--garis);padding-top:8px}.info-modal{background:#FFF6DF;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:14px}.terjual>div+div{border-top:1px solid #E9EFEB;padding-top:7px}
+.rinci{display:grid;gap:7px}.rinci div{display:flex;justify-content:space-between;gap:14px}.rinci div>:last-child{text-align:right}.terjual div>:last-child{white-space:nowrap}.terjual .tuju{display:block;font-weight:600;overflow-wrap:anywhere}.terjual small{display:block;overflow-wrap:anywhere;color:var(--redup);font-size:13px;font-weight:400}.rinci .garis{border-top:1px solid var(--garis);padding-top:8px}.info-modal{background:#FFF6DF;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:14px}.terjual>div+div{border-top:1px solid #E9EFEB;padding-top:7px}
 
 /* ringkasan */
 .angka{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--garis);border:1px solid var(--garis);border-radius:var(--r);overflow:hidden;margin-bottom:14px}
