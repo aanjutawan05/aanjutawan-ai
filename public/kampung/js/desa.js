@@ -75,8 +75,8 @@ export function bangunDesa(l, tet = {}, lv = -1, nyata = [], tambah = []) {
   const rumah = [], kapling = [], rw = (x, z, ry) => kapling.push([x, z, ry]);
   const isiRumah = (x, z, ry, n, k) => { const q = acak(l.kode + 'k' + n), pg = ['melayu', 'bugis', 'dayak'].includes(nm) && !l.kota && q() > .45, a = cermin < 0 ? -ry : ry, R = { n, x: M(x) + Math.sin(a) * 6.6, z: z + Math.cos(ry) * 6.6 };
     if (!k) { taruh(x, z, ry, () => rumahWarga(b, g, q, { panggung: pg, kayu: nm === 'papua' || nm === 'dayak' }), { w: 10, d: 10, rumah: R, lt: pg ? '' : 'rumah' }); rumah.push(R); return; }
-    const [dasar] = JENIS_T[k.j] || JENIS_T.toko, huni = ['hotel', 'perumahan'].includes(k.j), o = { w: 10, d: 10, j: k.j, no: n, nama: k.n, alias: 1, jauh: 6.6, r: 2.6, lt: ['pura', 'spbu', 'terminal', 'pasar', 'wisata'].includes(k.j) ? '' : 'kios', masuk: dasar ? 1 : 0, ib: dasar === 'ibadah' ? { musholla: 'masjid' }[k.j] || k.j : undefined };
-    if (huni) { R.nama = k.n; o.rumah = R; rumah.push(R); } else o.id = dasar || 'singgah';
+    const [dasar] = JENIS_T[k.j] || JENIS_T.toko, huni = k.j === 'perumahan', o = { w: 10, d: 10, j: k.j, no: n, nama: k.n, alias: 1, jauh: 6.6, r: 2.6, lt: ['pura', 'spbu', 'terminal', 'pasar', 'wisata'].includes(k.j) ? '' : 'kios', masuk: dasar ? 1 : 0, ib: dasar === 'ibadah' ? { musholla: 'masjid' }[k.j] || k.j : undefined };
+    if (huni) { R.nama = k.n; R.j = k.j; o.rumah = R; rumah.push(R); } else o.id = dasar || 'singgah';
     taruh(x, z, ry, () => { const u = bangunTempat(b, g, k.j, k.n, l); o.warna = u.w; o.papan = [pecah(k.n), u.papan[1], u.papan[0], u.papan[3] || 0, u.papan[2]]; return u; }, o); };
   taruh(-11, -45, S, () => rumahMilik(b, g, acak(l.kode + 'r'), lv < 0 ? 1 : lv, catR), { w: 11, d: 10, masuk: 1, lt: 'rumah', id: 'rumah', nama: lv < 0 ? 'Rumah singgah' : 'Rumahmu', jauh: 6.2, warna: '#d8202a', papan: [lv < 0 ? 'RUMAH SINGGAH' : 'RUMAH SAYA', 5.35, 2.85, 0, 3.4] });
   for (const x of [-41, -29, -15]) rw(x, 27 + r(), S); for (const x of [14, 27, 40]) rw(x, 27.5 + r() * .5, S);
