@@ -39,6 +39,7 @@ Semua data ada di `kasir.db` (SQLite). Cadangan harian disimpan 14 hari di folde
 - Transfer: pelanggan membayar nominal + admin, rekening berkurang sebesar nominal.
 - Tarik tunai: rekening bertambah sebesar nominal, kas laci berkurang sebesar nominal. Pendapatannya hanya biaya admin.
 - Modal barang memakai rata-rata tertimbang dari setiap barang masuk.
+- Tutup kasir per shift: uang di atas modal laci dipindah ke akun Uang Setoran (hanya owner yang melihatnya). Jam shift dan modal laci diatur di Pengaturan owner.
 - Laba bersih = laba kotor - pengeluaran + selisih hitung laci.
 - Pembatalan mengembalikan saldo dan stok, tetapi riwayatnya tidak dihapus.
 - Nomor pada transaksi (HP, meter, rekening, e-wallet, ID game) tersimpan otomatis ke data pelanggan. Nomor yang sudah ada hanya dilengkapi, tidak ditimpa. Bila notanya dibatalkan, pelanggan yang baru dibuat oleh nota itu ikut dihapus.

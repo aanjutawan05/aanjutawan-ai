@@ -227,6 +227,19 @@ test('karyawan bisa mengatur stok tanpa mengubah modal atau saldo', async () => 
   assert.equal((await k('PUT', `/produk/${id}`, p0)).kode, 403); assert.ok(!('modal' in (await k('GET', '/produk')).d[0]));
   assert.equal((await klien()('GET', `/produk/${id}/stok`)).kode, 401);
 });
+test('tutup kasir per shift: modal tinggal di laci, sisanya disetor', async () => {
+  const kas = async () => (await a('GET', '/akun')).d.find(x => x.jenis === 'kas').saldo, buka = async () => (await k('GET', '/tutup')).d.kini, tk = (await a('GET', '/awal')).d.toko, hr = (await a('GET', '/beranda')).d.tgl, lap = async () => (await a('GET', `/laporan?dari=${hr}&sampai=${hr}`)).d.ringkas;
+  assert.equal(tk.modal_laci, 1000000); assert.deepEqual(tk.shift.map(s => [s.mulai, s.selesai]), [['07:00', '16:00'], ['16:00', '23:00']]); assert.ok(!('akun_setor_konter' in tk));
+  let s = (await buka()).sistem; const l0 = await lap(); assert.equal((await k('POST', '/tutup', { fisik: 1250000, setor: 1250001, sistem: s })).kode, 400); assert.equal((await k('POST', '/tutup', { fisik: 1, sistem: s, shift: 'Malam' })).kode, 400);
+  const t = (await k('POST', '/tutup', { fisik: 1250000, setor: 250000, sistem: s, shift: 'Shift 1' })).d; assert.deepEqual([t.setor, t.shift, t.selisih], [250000, 'Shift 1', 1250000 - s]);
+  assert.equal(await kas(), 1000000); const b = await buka(); assert.deepEqual([b.awal, b.sistem, b.kas], [1000000, 1000000, []], 'shift berikutnya mulai dari modal');
+  assert.equal((await lap()).bersih, l0.bersih + t.selisih, 'setoran bukan pengeluaran');
+  assert.equal((await a('GET', '/akun')).d.find(x => x.nama === 'Uang Setoran').saldo, 250000); assert.ok(!(await k('GET', '/akun')).d.some(x => x.nama === 'Uang Setoran'), 'karyawan tidak melihat setoran');
+  await jual(k, { item: [{ id: P('Telkomsel 5.000'), tujuan: '081234567890' }] }); s = (await buka()).sistem; await k('POST', '/tutup', { fisik: s, setor: s - 1000000, sistem: s, shift: 'Shift 2' });
+  assert.equal(await kas(), 1000000); assert.equal((await a('GET', '/akun')).d.filter(x => x.nama === 'Uang Setoran').length, 1);
+  const o = { modal: 500000, shift: [{ nama: 'Pagi', mulai: '07:00', selesai: '16:00' }, { nama: '' }] }; assert.equal((await k('PUT', '/shift', o)).kode, 403); assert.equal((await a('PUT', '/shift', { ...o, shift: [{ nama: 'Pagi', mulai: '7', selesai: '16:00' }] })).kode, 400);
+  assert.deepEqual((await a('PUT', '/shift', o)).d.shift.length, 1); assert.equal((await a('GET', '/awal?usaha=dagang')).d.toko.modal_laci, 0); assert.equal((await a('PUT', '/shift', { modal: tk.modal_laci, shift: tk.shift })).kode, 200);
+});
 test('makanan & minuman terpisah penuh dari konter: produk, kas, laporan, utang, dan tutup kasir', async () => {
   const q = (c, m, p, b) => c(m, p + (p.includes('?') ? '&' : '?') + 'usaha=dagang', b), hari = (await a('GET', '/beranda')).d.tgl, lap = `/laporan?dari=${hari}&sampai=${hari}`;
   assert.deepEqual((await q(a, 'GET', '/produk')).d, []);

@@ -84,6 +84,11 @@ try { db.exec('ALTER TABLE item ADD COLUMN potong INTEGER NOT NULL DEFAULT 0'); 
 // nota yang membuat data pelanggan ini secara otomatis (0 = ditambah atau sudah diubah manual)
 try { db.exec('ALTER TABLE pelanggan ADD COLUMN dari_trx INTEGER NOT NULL DEFAULT 0'); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
 
+// tutup kasir per shift: uang yang diserahkan ke owner dan nama shiftnya
+for (const k of ["setor INTEGER NOT NULL DEFAULT 0", "shift TEXT NOT NULL DEFAULT ''"]) {
+  try { db.exec(`ALTER TABLE tutup ADD COLUMN ${k}`); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
+}
+
 // dua usaha dalam satu aplikasi: 'konter' dan 'dagang'. Produk, kas, transaksi, dan tutup kasirnya terpisah;
 // mutasi, pengeluaran, dan cicilan utang mengikuti usaha akun saldonya.
 for (const t of ['akun', 'produk', 'trx', 'tutup']) {
@@ -108,7 +113,9 @@ export function atomik(fn) {
   try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
-const BAWAAN = { nama: 'Konter ND PULSA', nama_dagang: 'ND Makanan & Minuman', alamat: '', hp: '', kaki: 'Terima kasih sudah berbelanja', kertas: '58', zona: '7', qris: '', rekening: '', info: '' };
+const BAWAAN = { nama: 'Konter ND PULSA', nama_dagang: 'ND Makanan & Minuman', alamat: '', hp: '', kaki: 'Terima kasih sudah berbelanja', kertas: '58', zona: '7', qris: '', rekening: '', info: '',
+  // modal_laci: uang yang ditinggal di laci untuk tiap shift (0 = tidak dipakai)
+  modal_laci: '1000000', shift: '[{"nama":"Shift 1","mulai":"07:00","selesai":"16:00"},{"nama":"Shift 2","mulai":"16:00","selesai":"23:00"}]', modal_laci_dagang: '0', shift_dagang: '[]' };
 export const setelan = () => Object.assign({}, BAWAAN, Object.fromEntries(semua('SELECT k,v FROM setelan').map(r => [r.k, r.v])));
 export const tanggal = (ms = Date.now()) => new Date(ms + Number(setelan().zona) * 3600e3).toISOString().slice(0, 10);
 

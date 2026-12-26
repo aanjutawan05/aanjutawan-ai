@@ -76,7 +76,11 @@ function catatGagal(kunci) {
 
 // usaha yang sedang dibuka: konter (bawaan) atau dagang
 const usahaReq = req => (req.headers['x-usaha'] || req.query.usaha) === 'dagang' ? 'dagang' : 'konter';
-const toko = us => { const { nama_dagang, ...s } = setelan(); return us === 'dagang' ? { ...s, nama: nama_dagang } : s; };
+const toko = us => {
+  const { nama_dagang, modal_laci, shift, modal_laci_dagang, shift_dagang, akun_setor_konter, akun_setor_dagang, ...s } = setelan(), d = us === 'dagang';
+  return { ...s, nama: d ? nama_dagang : s.nama, modal_laci: Number(d ? modal_laci_dagang : modal_laci), shift: JSON.parse(d ? shift_dagang : shift) };
+};
+const simpanSetelan = (k, v) => jalan('INSERT INTO setelan (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, String(v));
 
 const api = express.Router();
 app.use('/api', api);
@@ -140,6 +144,12 @@ function mutasi(akunId, jumlah, jenis, ket, userId, trxId = null) {
   sisip('mutasi', { akun_id: akunId, waktu, tgl: tanggal(waktu), jumlah, saldo: satu('SELECT saldo FROM akun WHERE id=?', akunId).saldo, jenis, ket, trx_id: trxId, user_id: userId });
 }
 const akunAda = (id, us) => satu('SELECT * FROM akun WHERE id=? AND usaha=? AND aktif=1', Number(id) || 0, us) || tolak('Akun saldo tidak ditemukan.');
+// uang laci yang sudah diserahkan ke owner. Dibuat saat setoran pertama; jenisnya kas supaya tidak bisa dipilih sebagai tujuan pembayaran
+const idSetor = us => Number(setelan()['akun_setor_' + us]) || 0;
+function akunSetor(us) {
+  const id = idSetor(us); if (id && satu('SELECT 1 x FROM akun WHERE id=?', id)) return id;
+  const baru = sisip('akun', { nama: us === 'dagang' ? 'Setoran Makanan & Minuman' : 'Uang Setoran', jenis: 'kas', usaha: us }); simpanSetelan('akun_setor_' + us, baru); return baru;
+}
 const akunKas = us => satu("SELECT * FROM akun WHERE jenis='kas' AND usaha=? ORDER BY id LIMIT 1", us);
 function geserStok(produkId, qty, jenis, ket, userId) {
   if (!qty) return;
@@ -374,7 +384,7 @@ api.post('/trx/:id/batal', pemilik, h(req => atomik(() => {
 })));
 
 // ---------- akun saldo ----------
-api.get('/akun', masuk, h(req => semua('SELECT id,nama,jenis,saldo FROM akun WHERE aktif=1 AND usaha=? ORDER BY id', req.us).map(a => { if (req.u.peran !== 'pemilik' && a.jenis === 'bank') delete a.saldo; return a; })));
+api.get('/akun', masuk, h(req => semua('SELECT id,nama,jenis,saldo FROM akun WHERE aktif=1 AND usaha=? ORDER BY id', req.us).filter(a => req.u.peran === 'pemilik' || a.id !== idSetor(req.us)).map(a => { if (req.u.peran !== 'pemilik' && a.jenis === 'bank') delete a.saldo; return a; })));
 const bacaAkun = b => ({ nama: teks(b.nama, 'Nama akun', { wajib: true, maks: 40 }), jenis: pilih(b.jenis, ['bank', 'ewallet', 'server'], 'Jenis') });
 api.post('/akun', pemilik, h(req => { const o = { ...bacaAkun(req.body), usaha: req.us }, s = uang(req.body.saldo, 'Saldo'); return atomik(() => { const id = sisip('akun', o); mutasi(id, s, 'saldo awal', '', req.u.id); return { id }; }); }));
 api.put('/akun/:id', pemilik, h(req => { const a = akunAda(req.params.id, req.us); jalan('UPDATE akun SET nama=? WHERE id=?', teks(req.body.nama, 'Nama akun', { wajib: true, maks: 40 }), a.id); }));
@@ -411,7 +421,7 @@ api.delete('/pengeluaran/:id', pemilik, h(req => atomik(() => {
 function ringkasTutup(us) {
   const kas = akunKas(us), akhir = satu('SELECT * FROM tutup WHERE usaha=? ORDER BY id DESC LIMIT 1', us), sejak = akhir?.waktu || 0;
   return {
-    sejak, awal: akhir ? akhir.fisik : 0, sistem: kas.saldo,
+    sejak, awal: akhir ? akhir.fisik - akhir.setor : 0, sistem: kas.saldo,
     metode: semua("SELECT metode, COUNT(*) jumlah, SUM(total) total FROM trx WHERE usaha=? AND waktu>? AND status='selesai' GROUP BY metode", us, sejak),
     // tanpa modal dan laba: ringkasan ini juga dilihat karyawan
     produk: semua("SELECT i.nama, SUM(i.qty) qty, SUM(i.harga*i.qty) total FROM item i JOIN trx t ON t.id=i.trx_id WHERE t.usaha=? AND t.waktu>? AND t.status='selesai' GROUP BY i.produk_id, CASE WHEN i.kategori='tembak' THEN i.nama END ORDER BY qty DESC, total DESC", us, sejak),
@@ -421,11 +431,14 @@ function ringkasTutup(us) {
 }
 api.get('/tutup', masuk, h(req => ({ kini: ringkasTutup(req.us), riwayat: semua(`SELECT t.*, p.nama oleh FROM tutup t JOIN pengguna p ON p.id=t.user_id WHERE t.usaha='${req.us}' ${req.u.peran === 'pemilik' ? '' : 'AND t.user_id=' + Number(req.u.id)} ORDER BY t.id DESC LIMIT 60`).map(t => ({ ...t, ringkas: JSON.parse(t.ringkas) })) })));
 api.post('/tutup', masuk, h(req => atomik(() => {
-  const fisik = uang(req.body.fisik, 'Uang di laci'), r = ringkasTutup(req.us), kas = akunKas(req.us);
+  const fisik = uang(req.body.fisik, 'Uang di laci'), setor = uang(req.body.setor, 'Uang disetor'), r = ringkasTutup(req.us), kas = akunKas(req.us), shift = String(req.body.shift || '');
+  if (setor > fisik) tolak('Uang yang disetor melebihi uang di laci.');
+  if (shift && !toko(req.us).shift.some(s => s.nama === shift)) tolak('Shift tidak dikenal. Muat ulang halaman.');
   if (Number(req.body.sistem) !== r.sistem) tolak('Ada transaksi baru masuk. Periksa lagi angkanya lalu simpan.', 409);
   mutasi(kas.id, fisik - r.sistem, 'selisih kasir', 'Tutup kasir', req.u.id);
+  if (setor) { const ket = [shift, req.u.nama].filter(Boolean).join(' · '); mutasi(kas.id, -setor, 'setoran', ket, req.u.id); mutasi(akunSetor(req.us), setor, 'setoran', ket, req.u.id); }
   // +1 md supaya mutasi selisih di atas tidak ikut ke periode berikutnya
-  const t = { usaha: req.us, waktu: Date.now() + 1, sejak: r.sejak, user_id: req.u.id, sistem: r.sistem, fisik, selisih: fisik - r.sistem, ringkas: JSON.stringify(r), catatan: teks(req.body.catatan, 'Catatan', { maks: 200 }) };
+  const t = { usaha: req.us, waktu: Date.now() + 1, sejak: r.sejak, user_id: req.u.id, sistem: r.sistem, fisik, setor, shift, selisih: fisik - r.sistem, ringkas: JSON.stringify(r), catatan: teks(req.body.catatan, 'Catatan', { maks: 200 }) };
   const id = sisip('tutup', t);
   return { id, ...t, ringkas: r, oleh: req.u.nama };
 })));
@@ -491,7 +504,14 @@ api.put('/setelan', pemilik, h(req => atomik(() => {
   };
   for (const k of ['rekening', 'info']) if (b[k] !== undefined) o[k] = teks(b[k], 'Info toko', { maks: 3000 }).replace(/\r/g, '');
   if (b.qris !== undefined) { if (b.qris && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.qris)) tolak('Gambar QRIS harus PNG, JPG atau WebP.'); o.qris = b.qris || ''; }
-  for (const [k, v] of Object.entries(o)) jalan('INSERT INTO setelan (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, v);
+  for (const [k, v] of Object.entries(o)) simpanSetelan(k, v);
+  return toko(req.us);
+})));
+api.put('/shift', pemilik, h(req => atomik(() => {
+  const akhir = req.us === 'dagang' ? '_dagang' : '', jam = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : tolak('Isi jam mulai dan jam selesai shift.');
+  const shift = (Array.isArray(req.body.shift) ? req.body.shift : []).slice(0, 6).filter(s => String(s?.nama || '').trim()).map(s => ({ nama: teks(s.nama, 'Nama shift', { wajib: true, maks: 30 }), mulai: jam(s.mulai), selesai: jam(s.selesai) }));
+  if (new Set(shift.map(s => s.nama.toLowerCase())).size < shift.length) tolak('Nama shift tidak boleh sama.');
+  simpanSetelan('modal_laci' + akhir, uang(req.body.modal, 'Modal laci')); simpanSetelan('shift' + akhir, JSON.stringify(shift));
   return toko(req.us);
 })));
 const hpBebas = (hp, id = 0) => { if (hp && satu('SELECT 1 x FROM pengguna WHERE hp=? AND id<>?', hp, id)) tolak('Nomor HP sudah dipakai akun lain.'); return hp; };

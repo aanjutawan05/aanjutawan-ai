@@ -232,3 +232,4 @@ dialog::backdrop{background:#0F1F1699}
 #cetak .r{display:flex;justify-content:space-between;gap:6px}#cetak .nm{font-size:15px;font-weight:800}#cetak .sn{font-size:13px;font-weight:700;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){.btn,.pr,.tmb,.kat button{transition:background .12s,border-color .12s}}
 input[type=search]::-webkit-search-cancel-button{display:none}
+.dua>.isian{min-width:0}input[type=time]{min-width:0;width:100%;-webkit-appearance:none;appearance:none;padding-left:10px;padding-right:8px}
