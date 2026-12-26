@@ -223,6 +223,23 @@ const needAdmin = (req, res, next) => req.user && req.user.admin ? next() : res.
 app.get('/api/config', (req, res) => { const st = settings(), pm = payment(); res.json({ manualPay: pm.methods.length > 0 || !!pm.qris, appName: CFG.appName, price: st.price, priceStrike: st.priceStrike, contactWa: st.contactWa, contactEmail: st.contactEmail, payment: CFG.midServerKey ? 'midtrans' : 'manual', google: !!google(), instagram: !!instagram() }); });
 
 // ----- akun -----
+// siapa yang otomatis menjadi admin saat mendaftar. Bila ADMIN_SETUP diisi, tidak ada: admin pertama dibuat lewat tautan sekali pakai
+const calonAdmin = email => CFG.adminEmail ? email === CFG.adminEmail : !env('ADMIN_SETUP') && !db.users.some(x => x.admin);
+// ADMIN_SETUP = <sha256 kode>.<batas waktu, detik unix>. Kode aslinya hanya ada di tautan, dan mati begitu sudah ada admin
+const kodeAdminSah = kode => { const m = env('ADMIN_SETUP').match(/^([0-9a-f]{64})\.(\d{10})$/); return !!m && !db.users.some(x => x.admin) && Date.now() < m[2] * 1000 && crypto.timingSafeEqual(crypto.createHash('sha256').update(String(kode || '')).digest(), Buffer.from(m[1], 'hex')); };
+app.post('/api/admin-baru', async (req, res) => {
+  if (limited('admbaru:' + req.ip, 20, 36e5)) return res.status(429).json({ error: 'Terlalu banyak percobaan. Coba lagi nanti.' });
+  if (!kodeAdminSah(req.body.kode)) return res.status(403).json({ error: 'Tautan ini sudah dipakai atau kedaluwarsa.', mati: true });
+  if (req.body.cek) return res.json({ ok: true });
+  const name = String(req.body.name || '').trim().slice(0, 60), email = String(req.body.email || '').trim().toLowerCase().slice(0, 120), pw = String(req.body.password || '');
+  if (!name) return res.status(400).json({ error: 'Nama wajib diisi.' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.endsWith('@' + IG_EMAIL)) return res.status(400).json({ error: 'Email tidak valid.' });
+  if (pw.length < 8) return res.status(400).json({ error: 'Kata sandi minimal 8 karakter.' });
+  let u = db.users.find(x => x.email === email);
+  if (u && !checkPassword(pw, u.pass)) return res.status(409).json({ error: 'Email ini sudah terdaftar. Isi kata sandi akun itu, atau pakai email lain.' });
+  if (u) u.admin = true; else { u = { id: crypto.randomUUID(), name, email, pass: hashPassword(pw), paid: false, admin: true, createdAt: new Date().toISOString() }; db.users.push(u); }
+  await persist(); setSession(req, res, u.id); res.json({ ok: true });
+});
 app.post('/api/register', async (req, res) => {
   if (limited('reg:' + req.ip, 8, 36e5)) return res.status(429).json({ error: 'Terlalu banyak percobaan. Coba lagi nanti.' });
   const name = String(req.body.name || '').trim().slice(0, 60), email = String(req.body.email || '').trim().toLowerCase().slice(0, 120), pw = String(req.body.password || '');
@@ -231,7 +248,7 @@ app.post('/api/register', async (req, res) => {
   if (email.endsWith('@' + IG_EMAIL)) return res.status(400).json({ error: 'Email tidak valid.' });
   if (pw.length < 8) return res.status(400).json({ error: 'Kata sandi minimal 8 karakter.' });
   if (db.users.some(u => u.email === email)) return res.status(409).json({ error: 'Email ini sudah terdaftar. Silakan masuk.' });
-  const user = { id: crypto.randomUUID(), name, email, pass: hashPassword(pw), paid: false, admin: CFG.adminEmail ? email === CFG.adminEmail : !db.users.some(x => x.admin), createdAt: new Date().toISOString() };
+  const user = { id: crypto.randomUUID(), name, email, pass: hashPassword(pw), paid: false, admin: calonAdmin(email), createdAt: new Date().toISOString() };
   db.users.push(user); await persist(); setSession(req, res, user.id); res.json({ user: publicUser(user) });
 });
 app.post('/api/login', async (req, res) => {
@@ -264,7 +281,7 @@ app.get('/auth/google/callback', async (req, res) => {
   } catch (e) { console.error('Login Google gagal:', e.message); return gagal('gagal'); }
   const email = String(p.email || '').trim().toLowerCase().slice(0, 120); if (p.aud !== c.id || !['https://accounts.google.com', 'accounts.google.com'].includes(p.iss) || !(p.exp * 1000 > Date.now()) || p.nonce !== s.nonce || !p.sub || !email || p.email_verified !== true) return gagal('gagal');
   let u = db.users.find(x => x.google === p.sub) || db.users.find(x => x.email === email);
-  if (!u) { u = { id: crypto.randomUUID(), name: String(p.name || email.split('@')[0]).trim().slice(0, 60), email, pass: hashPassword(acakSandi()), noPass: true, google: p.sub, paid: false, admin: CFG.adminEmail ? email === CFG.adminEmail : !db.users.some(x => x.admin), createdAt: new Date().toISOString() }; db.users.push(u); await persist(); }
+  if (!u) { u = { id: crypto.randomUUID(), name: String(p.name || email.split('@')[0]).trim().slice(0, 60), email, pass: hashPassword(acakSandi()), noPass: true, google: p.sub, paid: false, admin: calonAdmin(email), createdAt: new Date().toISOString() }; db.users.push(u); await persist(); }
   else if (u.google && u.google !== p.sub) return gagal('gagal');
   else if (!u.google) { // pemilik email terbukti lewat Google; kata sandi lama dibuat tanpa bukti kepemilikan email, jadi tidak dipakai lagi
     Object.assign(u, { google: p.sub, pass: hashPassword(acakSandi()), noPass: true, sessVer: (u.sessVer || 0) + 1 }); if (CFG.adminEmail && email === CFG.adminEmail) u.admin = true; await persist(); }
@@ -543,6 +560,7 @@ app.get('/masuk', page('masuk.html'));
 app.get('/akun', page('akun.html'));
 app.get('/lupa', page('lupa.html'));
 app.get('/reset', page('reset.html'));
+app.get('/admin-baru', page('admin-baru.html'));
 
 // ---------- halaman publik + data untuk mesin pencari & alat AI ----------
 // alamat kanonik selalu https (kecuali saat dicoba di komputer sendiri)
