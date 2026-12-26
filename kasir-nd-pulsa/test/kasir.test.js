@@ -94,3 +94,17 @@ test('tutup kasir dan laporan cocok dengan buku saldo', async () => {
   assert.equal(l.ringkas.bersih, l.ringkas.laba - 21000);
   assert.equal(l.kategori.reduce((x, y) => x + y.laba, 0) - l.ringkas.diskon, l.ringkas.laba);
 });
+test('info toko tersimpan dan hanya terlihat setelah masuk', async () => {
+  const b = { nama: 'ND', kertas: '58', zona: '7', rekening: 'BCA | 123 | Uji', info: 'Tri: aplikasi' };
+  assert.equal((await k('PUT', '/setelan', b)).kode, 403);
+  assert.equal((await a('PUT', '/setelan', b)).d.rekening, b.rekening);
+  assert.equal((await k('GET', '/awal')).d.toko.info, b.info);
+  assert.equal((await klien()('GET', '/awal')).d.toko.rekening, undefined);
+});
+test('tarif admin bertingkat', async () => {
+  const b = { nama: 'DANA', kategori: 'ewallet', tipe: 'jasa', modal: 0, harga: 0, akun_id: akun[3].id };
+  const { d } = await a('POST', '/produk', { ...b, tarif: '100.000 = 2.000\nRp 200.000 = 3.000\nseterusnya = 5.000' });
+  const p = (await k('GET', '/produk')).d.find(x => x.id === d.id);
+  assert.deepEqual(p.tarif, [[100000, 2000], [200000, 3000], [null, 5000]]); assert.equal(p.harga, 2000);
+  for (const tarif of ['100.000', 'abc = 2', '200 = 1\n100 = 2', 'seterusnya = 1\n100 = 2', '100 = -1', '100 =']) assert.equal((await a('POST', '/produk', { ...b, tarif })).kode, 400, tarif);
+});

@@ -129,13 +129,25 @@ function geserStok(produkId, qty, jenis, ket, userId) {
 }
 
 // ---------- produk ----------
-api.get('/produk', masuk, h(req => semua('SELECT * FROM produk WHERE aktif=1 ORDER BY kategori, operator, harga, nama').map(p => { if (req.u.peran !== 'pemilik') delete p.modal; return p; })));
+// tarif bertingkat ditulis satu baris satu tingkat: "100.000 = 2.000", baris terakhir boleh "seterusnya = 7.000"
+function bacaTarif(v) {
+  const t = String(v ?? '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 30).map(x => {
+    const [a, b, lebih] = x.split('='), batas = /^seterusnya$/i.test((a || '').trim()) ? null : Number((a || '').replace(/[.\s]|rp/gi, '')), admin = Number((b || 'x').replace(/[.\s]|rp/gi, ''));
+    if (lebih !== undefined || !(batas === null || (Number.isInteger(batas) && batas > 0)) || !String(b || '').trim() || !Number.isInteger(admin) || admin < 0) tolak(`Tarif "${x.slice(0, 40)}" tidak terbaca. Contoh: 100.000 = 2.000`);
+    return [batas, admin];
+  });
+  t.forEach(([b], i) => { if (i && (t[i - 1][0] === null || (b !== null && b <= t[i - 1][0]))) tolak('Urutkan tarif dari nominal terkecil.'); });
+  return t;
+}
+api.get('/produk', masuk, h(req => semua('SELECT * FROM produk WHERE aktif=1 ORDER BY kategori, operator, harga, nama').map(p => { p.tarif = JSON.parse(p.tarif); if (req.u.peran !== 'pemilik') delete p.modal; return p; })));
 function bacaProduk(b, id) {
   const o = {
     nama: teks(b.nama, 'Nama produk', { wajib: true, maks: 80 }), kategori: pilih(b.kategori, KATEGORI, 'Kategori'), operator: teks(b.operator, 'Operator', { maks: 30 }),
     tipe: pilih(b.tipe, ['digital', 'fisik', 'jasa', 'tarik'], 'Tipe'), modal: uang(b.modal, 'Modal'), harga: uang(b.harga, 'Harga jual'),
     stok_min: uang(b.stok_min, 'Batas stok', { maks: 1e6 }), barcode: teks(b.barcode, 'Barcode', { maks: 40 }), akun_id: null,
   };
+  const t = ['jasa', 'tarik'].includes(o.tipe) ? bacaTarif(b.tarif) : [];
+  o.tarif = JSON.stringify(t); if (t.length) o.harga = t[0][1];
   if (o.tipe !== 'fisik') o.akun_id = akunAda(b.akun_id).id;
   if (o.tipe === 'tarik' && satu('SELECT jenis FROM akun WHERE id=?', o.akun_id).jenis === 'kas') tolak('Tarik tunai butuh rekening penerima, bukan kas.');
   if (o.barcode && satu('SELECT 1 x FROM produk WHERE barcode=? AND aktif=1 AND id<>?', o.barcode, id || 0)) tolak('Barcode sudah dipakai produk lain.');
@@ -363,6 +375,7 @@ api.put('/setelan', pemilik, h(req => atomik(() => {
     nama: teks(b.nama, 'Nama toko', { wajib: true, maks: 40 }), alamat: teks(b.alamat, 'Alamat', { maks: 160 }), hp: teks(b.hp, 'Nomor HP', { maks: 30 }), kaki: teks(b.kaki, 'Catatan struk', { maks: 160 }),
     kertas: pilih(String(b.kertas), ['58', '80'], 'Kertas'), zona: pilih(String(b.zona), ['7', '8', '9'], 'Zona waktu'),
   };
+  for (const k of ['rekening', 'info']) if (b[k] !== undefined) o[k] = teks(b[k], 'Info toko', { maks: 3000 }).replace(/\r/g, '');
   if (b.qris !== undefined) { if (b.qris && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.qris)) tolak('Gambar QRIS harus PNG, JPG atau WebP.'); o.qris = b.qris || ''; }
   for (const [k, v] of Object.entries(o)) jalan('INSERT INTO setelan (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, v);
   return setelan();
