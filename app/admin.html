@@ -96,6 +96,25 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
     <div><label for="mFrom">Email pengirim (opsional)</label><input id="mFrom" type="email" placeholder="sama dengan username"></div>
     <div class="setact"><button class="btn btn-primary" id="mSave">Simpan email</button><button type="button" class="btn btn-ghost" id="mTest">Kirim email tes</button><span class="msg" id="mMsg"></span></div>
   </form>
+  <div class="head"><h2>Login Google</h2></div>
+  <form id="gForm" class="setgrid" novalidate autocomplete="off">
+    <div class="setact" style="display:block;color:var(--muted);font-size:14px"><p style="margin:0 0 6px">Di <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Google Cloud Console</a>, buat OAuth client jenis Web application. Isi Authorized redirect URI dengan alamat ini:</p><p style="margin:0"><code id="gUri" style="word-break:break-all;user-select:all"></code></p></div>
+    <div><label for="gId">Client ID</label><input id="gId" placeholder="123-abc.apps.googleusercontent.com" autocapitalize="off" spellcheck="false"></div>
+    <div><label for="gSecret">Client secret</label><input id="gSecret" type="password" autocomplete="new-password"></div>
+    <div class="setact"><button class="btn btn-primary">Simpan login Google</button><span class="msg" id="gMsg" role="status"></span></div>
+  </form>
+  <div class="head"><h2>Login Instagram</h2></div>
+  <form id="iForm" class="setgrid" novalidate autocomplete="off">
+    <div class="setact" style="display:block;color:var(--muted);font-size:14px"><p style="margin:0 0 6px">Di <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">Meta for Developers</a>, buat app dengan produk Instagram (API setup with Instagram login). Isi OAuth redirect URI dengan alamat ini:</p><p style="margin:0 0 6px"><code id="iUri" style="word-break:break-all;user-select:all"></code></p><p style="margin:0">Meta hanya mengizinkan akun Bisnis atau Kreator, dan app harus lolos App Review sebelum bisa dipakai umum.</p></div>
+    <div><label for="iId">Instagram App ID</label><input id="iId" inputmode="numeric" autocomplete="off"></div>
+    <div><label for="iSecret">Instagram App Secret</label><input id="iSecret" type="password" autocomplete="new-password"></div>
+    <div class="setact"><button class="btn btn-primary">Simpan login Instagram</button><span class="msg" id="iMsg" role="status"></span></div>
+  </form>
+  <div class="head"><h2>Tempat di Kampung Indonesia</h2></div>
+  <form id="tForm" class="setgrid" novalidate>
+    <div class="setact" style="display:block"><label for="tTeks">Daftar tempat, satu per baris</label><textarea id="tTeks" rows="5" spellcheck="false" style="width:100%" placeholder="Toko Pak Budi | -6.2001, 106.8166 | toko"></textarea><p style="color:var(--muted);font-size:14px;margin:6px 0 0">Bentuk: nama | koordinat atau tautan Google Maps | jenis (rumah, toko, warung, ibadah, sekolah, pasar, puskesmas, balai, terminal). Tempat ini muncul paling atas saat pemain mencari namanya. Cantumkan alamat rumah hanya atas izin pemiliknya.</p></div>
+    <div class="setact"><button class="btn btn-primary">Simpan tempat</button><span class="msg" id="tMsg" role="status"></span></div>
+  </form>
   <div id="linkBox" hidden class="setgrid" style="margin-top:14px"><div class="setact" style="display:block"><b id="linkFor"></b><p style="color:var(--muted);font-size:14px;margin:6px 0 10px">Link berlaku 1 jam dan hanya bisa dipakai sekali. Kirim ke pengguna lewat WhatsApp atau email.</p><input id="linkOut" readonly><div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn btn-primary" id="linkCopy">Salin link</button><button type="button" class="btn btn-ghost" id="linkClose">Tutup</button></div></div></div>
   <div class="head"><h2>Pengguna</h2><input id="q" placeholder="Cari email atau nama" aria-label="Cari pengguna"></div>
   <div class="tbl"><table><thead><tr><th>Nama</th><th>Email</th><th>Daftar</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="users"></tbody></table></div>
@@ -110,7 +129,7 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
   const $ = s => document.querySelector(s), d = s => s ? new Date(s).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '';
   const td = (t) => { const e = document.createElement('td'); e.textContent = t; return e; };
   let data = null;
-  async function load() { const r = await fetch('/api/admin/summary'); if (!r.ok) { location.href = '/masuk?next=/admin'; return; } data = await r.json(); fillSettings(); fillSmtp(); fillData(); if (!payDirty) fillPay(); draw(); }
+  async function load() { const r = await fetch('/api/admin/summary'); if (!r.ok) { location.href = '/masuk?next=/admin'; return; } data = await r.json(); fillSettings(); fillSmtp(); fillGoogle(); fillData(); if (!payDirty) fillPay(); draw(); }
   function draw() {
     const s = data.stats; $('#sUsers').textContent = s.users; $('#sPaid').textContent = s.paid; $('#sRev').textContent = AJ.rupiah(s.revenue); $('#sPending').textContent = s.review || 0;
     const q = $('#q').value.trim().toLowerCase(), tb = $('#users'); tb.textContent = '';
@@ -146,6 +165,11 @@ td button{font:600 13px var(--text);border:1px solid var(--line);background:#fff
   const mMsg = (t, k = '') => { const m = $('#mMsg'); m.className = 'msg ' + k; m.textContent = t; };
   $('#smtpForm').onsubmit = async e => { e.preventDefault(); mMsg('Menyimpan...'); try { await AJ.post('/api/admin/smtp', { host: $('#mHost').value, port: $('#mPort').value, user: $('#mUser').value, pass: $('#mPass').value, fromName: $('#mName').value, fromEmail: $('#mFrom').value }); const r = await (await fetch('/api/admin/summary')).json(); data.smtp = r.smtp; fillSmtp(); mMsg(data.smtp ? 'Tersimpan. Klik "Kirim email tes" untuk mencoba.' : 'Pengaturan email dihapus.', 'ok'); } catch (err) { mMsg(err.message, 'err'); } };
   $('#mTest').onclick = async () => { mMsg('Mengirim email tes...'); $('#mTest').disabled = true; try { const r = await AJ.post('/api/admin/smtp-test', {}); mMsg('Terkirim ke ' + r.to + '. Cek kotak masuk dan folder spam.', 'ok'); } catch (err) { mMsg(err.message, 'err'); } $('#mTest').disabled = false; };
+  function fillGoogle() { const c = data.google; $('#gUri').textContent = c.redirect; $('#gId').value = c.id; $('#gSecret').value = ''; $('#gSecret').placeholder = c.hasSecret ? 'tersimpan (isi untuk mengganti)' : ''; $('#gId').disabled = $('#gSecret').disabled = c.env; if (c.env) { $('#gMsg').textContent = 'Diatur lewat pengaturan hosting.'; } const i = data.instagram; $('#iUri').textContent = i.redirect; $('#iId').value = i.id; $('#iSecret').value = ''; $('#iSecret').placeholder = i.hasSecret ? 'tersimpan (isi untuk mengganti)' : ''; $('#iId').disabled = $('#iSecret').disabled = i.env; $('#tTeks').value = data.tempat; }
+  const kirim = (f, m, url, isi, ok) => $(f).onsubmit = async e => { e.preventDefault(); const p = $(m); p.className = 'msg'; p.textContent = 'Menyimpan...'; try { const r = await AJ.post(url, isi()); const d = await (await fetch('/api/admin/summary')).json(); data.google = d.google; data.instagram = d.instagram; data.tempat = d.tempat; fillGoogle(); p.className = 'msg ok'; p.textContent = ok(r); } catch (err) { p.className = 'msg err'; p.textContent = err.message; } };
+  kirim('#gForm', '#gMsg', '/api/admin/google', () => ({ id: $('#gId').value, secret: $('#gSecret').value }), r => r.aktif ? 'Tersimpan. Tombol Google sudah tampil di halaman masuk.' : 'Login Google dimatikan.');
+  kirim('#iForm', '#iMsg', '/api/admin/instagram', () => ({ id: $('#iId').value, secret: $('#iSecret').value }), r => r.aktif ? 'Tersimpan. Tombol Instagram sudah tampil di halaman masuk.' : 'Login Instagram dimatikan.');
+  kirim('#tForm', '#tMsg', '/api/admin/tempat', () => ({ teks: $('#tTeks').value }), r => `Tersimpan, ${r.jumlah} tempat.`);
   async function resetLink(u) { try { const r = await AJ.post('/api/admin/reset-link', { userId: u.id }); $('#linkFor').textContent = 'Link reset untuk ' + r.name + ' (' + r.email + ')'; $('#linkOut').value = r.link; $('#linkBox').hidden = false; $('#linkBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { $('#msg').textContent = e.message; } }
   $('#linkCopy').onclick = async () => { const i = $('#linkOut'); i.select(); try { await navigator.clipboard.writeText(i.value); } catch { document.execCommand('copy'); } $('#linkCopy').textContent = 'Tersalin'; setTimeout(() => $('#linkCopy').textContent = 'Salin link', 1500); };
   $('#linkClose').onclick = () => { $('#linkBox').hidden = true; $('#linkOut').value = ''; };

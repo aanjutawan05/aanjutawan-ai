@@ -152,15 +152,26 @@ Pembuatan video cepat (lebih cepat dari durasi video) memakai WebCodecs: Chrome,
 
 Halaman Syarat Layanan dan Kebijakan Privasi adalah draf umum. Sesuaikan dengan usahamu, dan sebaiknya diperiksa oleh ahli hukum sebelum mulai berjualan.
 
+## Masuk dengan Google atau Instagram
+
+Tombolnya baru tampil di `/masuk` setelah kuncinya diisi di `/admin` (atau lewat `.env`, lihat `.env.example`).
+
+- **Google:** di [Google Cloud Console](https://console.cloud.google.com/apis/credentials) buat **OAuth client ID** jenis **Web application**. Isi **Authorized redirect URI** dengan alamat yang tampil di `/admin` (`https://<domain>/auth/google/callback`), lalu salin Client ID dan Client secret ke `/admin`. Bila email Google sama dengan akun lama, akunnya digabung dan kata sandi lamanya tidak berlaku lagi (bisa dibuat ulang lewat **Lupa kata sandi**).
+- **Instagram:** di [Meta for Developers](https://developers.facebook.com/apps) buat app dengan produk Instagram (*API setup with Instagram login*), isi redirect URI `https://<domain>/auth/instagram/callback`, lalu salin Instagram App ID dan Secret ke `/admin`. Meta hanya mengizinkan akun **Bisnis atau Kreator**, dan app perlu lolos App Review sebelum dipakai umum. Instagram tidak memberi alamat email, jadi akunnya terpisah dari akun Google atau email.
+
 ## Game Kampung Indonesia (`/kampung/`)
 
-Game simulasi kehidupan desa 3D yang berjalan sepenuhnya di browser (HP dan laptop), tanpa login. Pemain memilih provinsi, kota/kabupaten, kecamatan, lalu satu dari 83.762 desa/kelurahan. Desa-desa di satu pulau menyambung dan bisa ditembus lewat jalan atau jembatan. Bangunan umum dan rumah warga bisa dimasuki, laut bisa diseberangi dengan perahu, gunung bisa didaki (suhu, minum, energi), dan uang hasil kerja dipakai untuk kendaraan, baju, perabot, dan renovasi rumah.
+Karya **Aanjutawan**. Game simulasi kehidupan desa 3D yang berjalan sepenuhnya di browser (HP dan laptop), tanpa login. Pemain memilih provinsi, kota/kabupaten, kecamatan, lalu satu dari 83.762 desa/kelurahan. Desa-desa di satu pulau menyambung dan bisa ditembus lewat jalan atau jembatan. Bangunan umum dan rumah warga bisa dimasuki, laut bisa diseberangi dengan perahu, gunung bisa didaki (suhu, minum, energi), dan uang hasil kerja dipakai untuk kendaraan, baju, perabot, dan renovasi rumah.
 
 - **Dunia menyambung:** `data/pulau.json` menyusun desa tiap pulau menjadi kisi. Letak antardesa adalah perkiraan dari titik kecamatan, bukan batas desa asli.
 
 - **Nama wilayah asli, tata letak rekaan.** Desa disusun otomatis dari kode wilayahnya, jadi desa yang sama selalu tampil sama. Pesisir dan arah gunung mengikuti data lokasi; jalan dan bangunannya bukan peta asli.
 - **Ciri daerah** (rumah adat, salam, makanan, kesenian, hasil bumi) diatur per provinsi di `public/kampung/js/budaya.js`.
 - **Simpanan** ada di browser pemain (localStorage), belum di akun.
-- **Bertemu pemain lain** (`kampung-online.js`): browser mengirim posisi sekitar 2–3 kali per detik ke `/api/kampung/sinkron` (lebih jarang bila tidak ada pemain di dekatnya). Daftar pemain hanya di memori, tidak masuk `db.json`, dan hilang saat server dimulai ulang. Batas: 600 pemain sekaligus dan 24 pemain terlihat. Obrolan memakai kalimat siap pakai, jadi tidak ada pesan bebas yang perlu dimoderasi.
+- **Bertemu pemain lain** (`kampung-online.js`): browser mengirim posisi sekitar 2–3 kali per detik ke `/api/kampung/sinkron` (lebih jarang bila tidak ada pemain di dekatnya). Daftar pemain hanya di memori, tidak masuk `db.json`, dan hilang saat server dimulai ulang. Batas: 600 pemain sekaligus dan 24 pemain terlihat. Pemain bisa mengetik pesan sendiri; tautan, nomor telepon, dan kata kasar yang umum ditolak, dan pengiriman dibatasi. Saringan ini sederhana, jadi pantau bila pemain sudah ramai.
+- **Beranda:** pemain memilih kegiatan dulu, lalu masuk ke permainan dengan tampilan bersih. Menu lengkap ada di tombol kiri atas.
+- **Waktu dan cuaca asli** (`kampung-cuaca.js`): jam mengikuti WIB/WITA/WIT. Cuaca diambil dari prakiraan BMKG per 3 jam untuk desa itu, jadi bisa sedikit berbeda dari langit saat itu. Nama BMKG wajib tetap dicantumkan.
+- **Pekerjaan dan rumah:** 16 pekerjaan dengan upah dan golongan. Uangnya dipakai untuk upgrade rumah (4 tingkat), cat, perabot, kendaraan, baju, dan skin.
+- **Cari alamat** (`kampung-tempat.js`): kolom cari di peta menerima nama tempat, alamat, koordinat, atau tautan Google Maps. Tempat yang belum ada di OpenStreetMap didaftarkan di `/admin` bagian **Tempat di Kampung Indonesia**, satu baris per tempat: `Nama | tautan Google Maps | jenis`.
 - **Memperbarui data wilayah:** ambil paket `@nusawilayah/data` dan `@nusawilayah/geo-data`, lalu jalankan `node tools/bangun-data-kampung.mjs <dist data> <dist geo-data>`.
-- **Sumber:** Kepmendagri No. 300.2.2-2430 Tahun 2025 (nama); BPS 2020 via HDX, CC BY 3.0 IGO (batas wilayah, wajib dicantumkan); three.js (MIT).
+- **Sumber:** Kepmendagri No. 300.2.2-2430 Tahun 2025 (nama); BPS 2020 via HDX, CC BY 3.0 IGO (batas wilayah, wajib dicantumkan); three.js (MIT); BMKG (cuaca); © kontributor OpenStreetMap (pencarian alamat).

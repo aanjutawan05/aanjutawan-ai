@@ -1,0 +1,49 @@
+// Pencarian alamat dan nama tempat untuk game: daftar pengelola lebih dulu, lalu OpenStreetMap (Nominatim).
+const NOM = 'https://nominatim.openstreetmap.org', simpan = new Map(), MAKS = 500, UMUR = 864e5;
+const angka = v => { const n = Number(v); return v !== '' && Number.isFinite(n) ? n : NaN; }, diIndonesia = (a, o) => a > -11.5 && a < 6.5 && o > 94 && o < 142;
+// jenis bangunan di OpenStreetMap yang ada padanannya di dalam desa
+const JENIS = [[/place_of_worship|mosque|church|temple/, 'ibadah'], [/school|university|college|kindergarten/, 'sekolah'], [/marketplace|supermarket/, 'pasar'], [/hospital|clinic|doctors|pharmacy/, 'puskesmas'], [/restaurant|cafe|fast_food|food_court/, 'warung'], [/bus_station|station|taxi/, 'terminal'], [/townhall|government|police|post_office/, 'balai'], [/^shop$/, 'toko']];
+const jenis = h => (JENIS.find(([r]) => r.test(h.type) || r.test(h.class || h.category)) || [0, ''])[1];
+const wilayah = a => ['village', 'suburb', 'quarter', 'neighbourhood', 'hamlet', 'city_block', 'town', 'municipality', 'city_district', 'district', 'county', 'subdistrict'].map(k => a?.[k]).filter(Boolean).slice(0, 8);
+const bentuk = (h, n) => ({ n: (n || h.name || String(h.display_name || '').split(',')[0]).slice(0, 60), k: String(h.display_name || '').slice(0, 160), lat: +h.lat, lon: +h.lon, j: jenis(h), w: wilayah(h.address) });
+// aturan Nominatim: paling banyak satu permintaan per detik, hasil disimpan
+let giliran = Promise.resolve(), terakhir = 0, antre = 0;
+function tanya(jalur) {
+  const c = simpan.get(jalur); if (c && Date.now() - c.t < UMUR) return Promise.resolve(c.v); if (antre > 8) return Promise.reject(new Error('penuh')); antre++;
+  const p = giliran.then(async () => { const jeda = terakhir + 1100 - Date.now(); if (jeda > 0) await new Promise(q => setTimeout(q, jeda)); terakhir = Date.now(); const r = await fetch(NOM + jalur, { headers: { 'User-Agent': 'KampungGame/1.0', 'Accept-Language': 'id' }, signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error('status ' + r.status); const v = await r.json(); if (simpan.size >= MAKS) simpan.delete(simpan.keys().next().value); simpan.set(jalur, { t: Date.now(), v }); return v; }).finally(() => antre--);
+  giliran = p.catch(() => {}); return p;
+}
+/* koordinat dan nama dari teks atau tautan Google Maps */
+export function bacaKoordinat(s) {
+  s = String(s).trim(); const m = s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || s.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)\+?(-?\d+\.\d+)/i) || s.match(/\/search\/(-?\d+\.\d+)(?:,|%2C)\+?(-?\d+\.\d+)/i) || s.match(/^\(?(-?\d{1,2}(?:\.\d+)?)[,\s]+(\d{2,3}(?:\.\d+)?)\)?$/); if (!m) return null;
+  const lat = +m[1], lon = +m[2]; let n = ''; try { n = decodeURIComponent((s.match(/\/place\/([^/@?]+)/) || [])[1]?.replace(/\+/g, ' ') || '').slice(0, 60); } catch { /* nama rusak diabaikan */ } return diIndonesia(lat, lon) ? { lat, lon, n } : null;
+}
+// tautan pendek hanya dari Google Maps, dan hanya alamat tujuannya yang dibaca
+export async function bukaTautan(u) {
+  for (let i = 0; i < 4; i++) {
+    const k = bacaKoordinat(u); if (k) return k; if (!/^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.|maps\.)?google\.(com|co\.id))\//.test(u)) return null;
+    const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(8000) }), l = r.headers.get('location'); r.body?.cancel().catch(() => {}); if (!l) { const n = u.match(/\/place\/([^/@?]+)/) || u.match(/[?&]q=([^&]+)/); return n ? { teks: decodeURIComponent(n[1].replace(/\+/g, ' ')).slice(0, 120) } : null; } u = new URL(l, u).href;
+  } return null;
+}
+const rata = s => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+export const cocokDaftar = (daftar, q) => { const k = rata(q).split(' ').filter(Boolean); return k.length ? daftar.filter(t => { const n = rata(t.n); return k.every(x => n.includes(x)); }).slice(0, 8) : []; };
+export function cariTempat({ daftar, batas }) {
+  return async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store'); const s = (v, n = 120) => typeof v === 'string' ? v.trim().slice(0, n) : '', q = s(req.query.q), milik = daftar();
+    if (batas(req, req.query.lokal ? 'l' : 'o')) return res.status(429).json({ error: 'Terlalu banyak pencarian. Tunggu sebentar.' });
+    try {
+      let t = null, teks = q; if (req.query.tautan) { t = await bukaTautan(s(req.query.tautan, 500)); if (t?.teks) { teks = t.teks; t = null; } else if (!t) return res.json({ hasil: [] }); } else if (req.query.lat !== undefined) { const lat = angka(s(req.query.lat)), lon = angka(s(req.query.lon)); if (!diIndonesia(lat, lon)) return res.status(400).json({ error: 'Lokasi itu di luar Indonesia.' }); t = { lat, lon, n: s(req.query.n, 60) }; }
+      if (t) { const h = await tanya(`/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${t.lat.toFixed(5)}&lon=${t.lon.toFixed(5)}`).catch(() => ({})); return res.json({ hasil: [{ ...bentuk(h, t.n || (h.name ? '' : 'Lokasi pilihanmu')), lat: t.lat, lon: t.lon }] }); }
+      const a = cocokDaftar(milik, teks).map(x => ({ n: x.n, k: x.k || '', lat: x.lat, lon: x.lon, j: x.j || '', w: x.w || [] })); if (req.query.lokal || teks.length < 3) return res.json({ hasil: a });
+      let b = []; try { b = (await tanya(`/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=id&q=${encodeURIComponent(teks)}`)).map(h => bentuk(h)); } catch (e) { if (!a.length) throw e; }
+      res.json({ hasil: [...a, ...b].slice(0, 12) });
+    } catch { res.status(503).json({ error: 'Layanan peta sedang sibuk. Coba lagi sebentar.' }); }
+  };
+}
+/* satu baris daftar pengelola: "Nama | koordinat atau tautan Google Maps | jenis" */
+export async function bacaDaftar(teks, lama = []) {
+  let baru = 0; const hasil = [], salah = [], J = new Set(['', 'rumah', 'toko', 'warung', 'ibadah', 'sekolah', 'pasar', 'puskesmas', 'balai', 'terminal']);
+  for (const [i, b] of String(teks).split(/\r?\n/).entries()) { if (!b.trim()) continue; if (hasil.length >= 200) { salah.push('Paling banyak 200 tempat.'); break; } const [n, k = '', j = ''] = b.split('|').map(x => x.trim()), jn = j.toLowerCase(); const ada = lama.find(x => x.n === n && x.a === k && x.jt === jn); if (ada) { hasil.push(ada); continue; } let t = null; try { t = await bukaTautan(k); } catch { /* dianggap tidak terbaca */ } if (!n || !t || t.teks || !J.has(jn)) { salah.push(`Baris ${i + 1}: ${!n ? 'nama kosong' : !J.has(jn) ? `jenis "${j}" tidak dikenal` : 'lokasi tidak terbaca'}`); continue; }
+    const h = ++baru > 20 ? {} : await tanya(`/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${t.lat.toFixed(5)}&lon=${t.lon.toFixed(5)}`).catch(() => ({})); hasil.push({ n: n.slice(0, 60), a: k.slice(0, 300), lat: t.lat, lon: t.lon, j: jn === 'rumah' ? '' : jn, jt: jn, k: String(h.display_name || '').slice(0, 160), w: wilayah(h.address) }); }
+  return { hasil, salah };
+}

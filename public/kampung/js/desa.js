@@ -1,6 +1,6 @@
 // Menyusun satu desa 3D dari kode wilayahnya. Kode yang sama selalu menghasilkan desa yang sama.
 import * as T from '../vendor/three.js';
-import { Pahat, rumahWarga, rumahMilik, rumahAdat, LAYANAN, gapura, mobil, hutan, wujud } from './bangunan.js';
+import { Pahat, titikDunia, rumahWarga, rumahMilik, rumahAdat, LAYANAN, gapura, mobil, hutan, wujud } from './bangunan.js';
 import { bahan, bahanCahaya, bahanDaun, bahanTanah, warnaTanah, petakDaun, bongkar } from './bahan.js';
 import { acak } from './data.js';
 const ringan = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
@@ -13,18 +13,25 @@ export function perahuGeo(b, c) { c = c + ' cat'; const f = (q, m) => (i, j) => 
   for (const s of [-1, 1]) { const t = []; for (let i = 0; i <= 12; i++) { const p = f(1, 0)(i / 12 * 16, 4 + s * 4); t.push([p[0], p[1] + .02, p[2]]); } b.pipa(t, .045, '#8a5a34 kayu', 6); } for (const x of [-1.9, -.5, .9, 2.1]) b.empuk(x, .3, 0, .34, .05, 1.36 - Math.abs(x) * .14, '#a5784c kayu', .015); for (const x of [-1.4, 1.4]) b.pipa([[x, .1, -2.75], [x, .5, -1.9], [x, .62, 0], [x, .5, 1.9], [x, .1, 2.75]], .05, '#e8dcc3 kayu', 7); for (const s of [-1, 1]) b.pipa([[-2.9, .24, s * 2.75], [-2.3, .06, s * 2.75], [2.3, .06, s * 2.75], [2.9, .26, s * 2.75]], .09, '#e8c53a cat', 8); b.empuk(-3.05, .75, 0, .3, .42, .26, '#26262a cat', .06); b.batang([-3.05, .8, 0], [-3.3, -.35, 0], .035, '#c9ced2'); }
 /* tet = desa tetangga {b,t,u,s} (barat, timur, utara, selatan) atau null; lv = tingkat rumah pemain (-1 = rumah singgah) */
 export function bangunDesa(l, tet = {}, lv = -1) {
-  const r = acak(l.kode), grup = new T.Group(), b = new Pahat(), g = new Pahat(), kolider = [], tempat = [], papan = [], isi = [], lampu = [], cermin = r() > .5 ? -1 : 1;
+  let catR; if (Array.isArray(lv)) [lv, catR] = lv;
+  const r = acak(l.kode), grup = new T.Group(), b = new Pahat(), g = new Pahat(), kolider = [], tempat = [], papan = [], isi = [], pintu = [], duduk = [], lantai = [], lampu = [], cermin = r() > .5 ? -1 : 1;
   const M = x => x * cermin, laut = l.pesisir, zAir = laut ? 56 : 60, sebutan = `${l.sebut} ${l.desa}`;
   const kotak = (x, z, hw, hd, h, ry = 0) => { const q = Math.abs(Math.sin(ry)) > .5; kolider.push({ x, z, hw: q ? hd : hw, hd: q ? hw : hd, h }); };
+  // pintu (untuk dimasuki dengan berjalan), kursi, dan lantai yang bisa dinaiki dari bangunan yang baru dibuat
+  const LT = { masjid: [0, 0, 7, 6.5, .5], gereja: [0, 0, 5, 7.5, .5], pura: [0, -1, 7.5, 7.5, .4], sekolah: [0, .9, 9.5, 4.5, .4], puskesmas: [0, .8, 7, 4.8, .4], warung: [0, .6, 4, 3.3, .3], toko: [0, .8, 8, 4.8, .3], dealer: [0, 1.4, 8, 5.7, .25], pasar: [0, 0, 10, 5.5, .16], terminal: [0, 0, 7, 4.5, .2], balaijoglo: [0, 0, 8.5, 6, .5], balaibali: [0, 0, 9.5, 6.5, .4], balaibaileo: [0, 0, 8, 5, .7, .75], balaikebaya: [0, 0, 8, 5, .6, .62], ronda: [0, 0, 1.7, 1.4, .86, .95], panggung: [0, 0, 6, 4, 1], basecamp: [0, -3.4, 2.5, 1.7, .3], rumah: [0, .8, 4.8, 4.3, .3] };
+  function bagian(o, u, x, z, ry, kx, kz) { const c = Math.cos(ry), s = Math.sin(ry), q = Math.abs(s) > .5, px = (a, d) => [x + a * c + d * s, z - a * s + d * c];
+    const L = LT[o.lt]; if (L) { const [a, d] = px(L[0], L[1]); lantai.push({ x: a, z: d, hw: q ? L[3] : L[2], hd: q ? L[2] : L[3], y: L[4], n: L[5] || .56 }); } if (o.lt === 'panggung') { const [a, d] = px(0, 4.6); lantai.push({ x: a, z: d, hw: q ? .7 : 1.5, hd: q ? 1.5 : .7, y: 1, n: 9, tj: [s, c], z0: 5.2, bx: x, bz: z }); }
+    for (const [X, Y, Z, a] of b._dk) duduk.push({ x: X, z: Z, y: .47, a, t: 'Duduk', pose: 'duduk' }); if (o.lt === 'ronda') for (const k of [-.9, 0, .9]) { const [a, d] = px(k, .3); duduk.push({ x: a, z: d, y: .02, a: ry, t: 'Duduk di pos ronda', pose: 'lesehan', lt: .86 }); }
+    const T = o.rumah ? { rumah: o.rumah } : o.masuk ? { id: o.id } : null; if (!T) return; const dp = b._pt.filter(p => Math.cos(p[3] - ry) > .9); if (dp.length) for (const p of dp) { const m = (p[0] - kx) * s + (p[2] - kz) * c; if (m > u.hd - 1.6 || o.id === 'balai') pintu.push({ j: Math.max(1.15, u.hd - m + .85), x: p[0], y: p[1], z: p[2], a: ry, w: p[4], h: p[5], c: p[6], ...T }); } if (!dp.length || !pintu.some(p => p.id === o.id && p.rumah === o.rumah)) { const [a, d] = [kx + s * (u.hd - .1), kz + c * (u.hd - .1)]; pintu.push({ x: a, y: 0, z: d, a: ry, w: Math.min(6, u.hw * 1.3), h: 2.3, buka: 1, ...T }); } }
   // taruh bangunan: f mengembalikan ukuran tabrakan lokal; menghadap ry (0 = selatan)
   function taruh(x, z, ry, f, o = {}) {
-    x = M(x); if (cermin < 0) ry = -ry; b.set(x, 0, z, ry); g.set(x, 0, z, ry);
-    const u = f(), c = Math.cos(ry), s = Math.sin(ry), px = (a, d) => [x + a * c + d * s, z - a * s + d * c], [kx, kz] = px(u.dx || 0, u.dz || 0); kotak(kx, kz, u.hw, u.hd, u.h, ry); if (u.lain) { const [a, d, w, h] = u.lain, [lx, lz] = px(a, d); kotak(lx, lz, w, w, h); }
-    const q = Math.abs(s) > .5; isi.push([x, z, q ? (o.d || 6) + 2 : (o.w || 6) + 1.5, q ? (o.w || 6) + 1.5 : (o.d || 6) + 2]);
+    x = M(x); if (cermin < 0) ry = -ry; b.set(x, 0, z, ry); g.set(x, 0, z, ry); b._pt = []; b._dk = [];
+    const u = f(), c = Math.cos(ry), s = Math.sin(ry), px = (a, d) => [x + a * c + d * s, z - a * s + d * c], [kx, kz] = px(u.dx || 0, u.dz || 0); for (const [a, d, w, h] of o.lt === 'ronda' ? [[0, -1.3, 1.7, .1], [-1.6, 0, .1, 1.3]] : []) { const [lx, lz] = px(a, d); kotak(lx, lz, w, h, u.h, ry); } if (o.lt !== 'ronda') kotak(kx, kz, u.hw, u.hd, u.h, ry); if (u.lain) { const [a, d, w, h] = u.lain, [lx, lz] = px(a, d); kotak(lx, lz, w, w, h); }
+    const q = Math.abs(s) > .5; bagian(o, u, x, z, ry, kx, kz); isi.push([x, z, q ? (o.d || 6) + 2 : (o.w || 6) + 1.5, q ? (o.w || 6) + 1.5 : (o.d || 6) + 2]);
     if (o.id) { const [a, d] = px(o.ox || 0, o.jauh || 6); tempat.push({ id: o.id, nama: o.nama, x: a, z: d, bx: x, bz: z, r: o.r || 3.2, warna: o.warna || '#d8202a', ket: o.ket || o.nama }); }
     if (o.papan) { const [a, d] = px(o.papan[3] || 0, o.papan[1]); papan.push({ t: o.papan[0], x: a, y: o.papan[2], z: d, ry, w: o.papan[4] || 5, bg: o.warna || '#d8202a' }); }
   }
-  const layan = (n, x, z, ry, o) => taruh(x, z, ry, () => LAYANAN[n](b, g, r, l), o), S = 0, U = Math.PI, B = -Math.PI / 2, TT = Math.PI / 2;
+  const layan = (n, x, z, ry, o) => taruh(x, z, ry, () => LAYANAN[n](b, g, r, l), { ...o, lt: n, masuk: !['ronda', 'panggung', 'basecamp', 'kandang'].includes(n) }), S = 0, U = Math.PI, B = -Math.PI / 2, TT = Math.PI / 2;
   const nm = l.budaya.nama, ibu = ['Sri', 'Yanti', 'Ani', 'Dewi', 'Ina', 'Rina', 'Mama Yos'][Math.floor(r() * (nm === 'papua' || nm === 'timur' ? 7 : 6))], tempatIbadah = { masjid: 'Masjid', gereja: 'Gereja', pura: 'Pura' }[l.budaya.ibadah];
 
   // ---- jalan ----
@@ -34,7 +41,7 @@ export function bangunDesa(l, tet = {}, lv = -1) {
   for (const z of [-36, 36]) jalan(0, z, 180, 4.6, gang, .035); for (const x of [-50, 50]) jalan(x, 0, 4.6, 76, gang, .03); jalan(0, 9, 4.6, laut ? 90 : 96, gang, .032); if (tet.u) jalan(0, -69, 4.6, 62, gang, .032); if (tet.s) jalan(0, 98.6, 4.6, 2.8, gang, .032);
 
   // ---- bangunan umum ----
-  taruh(-25, -19, S, () => rumahAdat(b, g, l.budaya.gaya, r), { w: 24, d: 14, id: 'balai', nama: 'Balai ' + l.sebut, jauh: 9.5, r: 4, ket: `Balai ${l.sebut} bergaya ${l.budaya.rumah}` });
+  taruh(-25, -19, S, () => rumahAdat(b, g, l.budaya.gaya, r), { w: 24, d: 14, masuk: 1, lt: 'balai' + l.budaya.gaya, id: 'balai', nama: 'Balai ' + l.sebut, jauh: 9.5, r: 4, ket: `Balai ${l.sebut} bergaya ${l.budaya.rumah}` });
   papan.push({ t: `BALAI ${sebutan}`, x: M(-25), y: 1.5, z: -5.2, ry: 0, w: 8.4, bg: '#1d6b45', kaki: 1 });
   layan('ronda', -7, -8, S, { w: 4, d: 3, id: 'ronda', nama: 'Pos ronda', jauh: 3.2, warna: '#7a5bbf', papan: ['POS RONDA', 1.95, 2.75, 0, 2.6] });
   layan('warung', -39, 10.5, U, { w: 8, d: 7, id: 'warung', nama: `Warung ${ibu.startsWith('Mama') ? ibu : 'Bu ' + ibu}`, jauh: 6, warna: '#d8202a', papan: [`WARUNG ${ibu.startsWith('Mama') ? ibu : 'BU ' + ibu}`, 3.75, 3, 0, 6] });
@@ -49,8 +56,8 @@ export function bangunDesa(l, tet = {}, lv = -1) {
   layan('kandang', -26, -46, S, { w: 9, d: 7, id: 'kandang', nama: 'Kandang ayam', jauh: 4.6, warna: '#c98a2a' });
 
   // ---- rumah warga ----
-  const rumah = [], rw = (x, z, ry, o) => { taruh(x, z, ry, () => rumahWarga(b, g, r, { panggung: ['melayu', 'bugis', 'dayak'].includes(nm) && !l.kota && r() > .45, kayu: nm === 'papua' || nm === 'dayak', ...o }), { w: 10, d: 10 }); rumah.push({ n: rumah.length, x: M(x) + Math.sin(cermin < 0 ? -ry : ry) * 6.6, z: z + Math.cos(ry) * 6.6 }); };
-  taruh(-11, -45, S, () => rumahMilik(b, g, acak(l.kode + 'r'), lv < 0 ? 1 : lv), { w: 11, d: 10, id: 'rumah', nama: lv < 0 ? 'Rumah singgah' : 'Rumahmu', jauh: 6.2, warna: '#d8202a', papan: [lv < 0 ? 'RUMAH SINGGAH' : 'RUMAH SAYA', 5.35, 2.85, 0, 3.4] });
+  const rumah = [], rw = (x, z, ry, o) => { const pg = ['melayu', 'bugis', 'dayak'].includes(nm) && !l.kota && r() > .45, R = { n: rumah.length, x: M(x) + Math.sin(cermin < 0 ? -ry : ry) * 6.6, z: z + Math.cos(ry) * 6.6 }; taruh(x, z, ry, () => rumahWarga(b, g, r, { panggung: pg, kayu: nm === 'papua' || nm === 'dayak', ...o }), { w: 10, d: 10, rumah: R, lt: pg ? '' : 'rumah' }); rumah.push(R); };
+  taruh(-11, -45, S, () => rumahMilik(b, g, acak(l.kode + 'r'), lv < 0 ? 1 : lv, catR), { w: 11, d: 10, masuk: 1, lt: 'rumah', id: 'rumah', nama: lv < 0 ? 'Rumah singgah' : 'Rumahmu', jauh: 6.2, warna: '#d8202a', papan: [lv < 0 ? 'RUMAH SINGGAH' : 'RUMAH SAYA', 5.35, 2.85, 0, 3.4] });
   for (const x of [-41, -29, -15]) rw(x, 27 + r(), S); for (const x of [14, 27, 40]) rw(x, 27.5 + r() * .5, S);
   for (const x of [-42, -57]) rw(x + r() * 2, -46 - r(), S); for (const x of [-74, -60, -40, -26, -12, 13, 28, 42, 60, 75]) if (r() > .12) rw(x + r() * 2, 45 + r() * .6, U);
   rw(-61, 12, TT); rw(-61, 26, TT); rw(-78, -14, TT);  rw(78, -16, B); rw(61, 28, B); if (r() > .3) rw(60, -29, B);
@@ -93,7 +100,7 @@ export function bangunDesa(l, tet = {}, lv = -1) {
   // ---- pohon & tanaman (instanced) ----
   const kosong = (x, z, k) => { if (Math.abs(z) < 5.5 + k || (Math.abs(Math.abs(z) - 36) < 3.4 + k && Math.abs(x) < 92) || (Math.abs(Math.abs(x) - 50) < 3.4 + k && Math.abs(z) < 40) || (Math.abs(x) < 3.6 + k)) return false; return !isi.some(([a, c, w, d]) => Math.abs(x - a) < w / 2 + k && Math.abs(z - c) < d / 2 + k); };
   const jenis = { pesisir: ['kelapa', 'kelapa', 'kelapa', 'pisang', 'rindang'], kota: ['rindang', 'rindang', 'kelapa', 'pisang'], pegunungan: ['pinus', 'pinus', 'bambu', 'rindang', 'pisang'], sabana: ['lontar', 'lontar', 'rindang', 'kelapa'], sungai: ['rindang', 'rindang', 'bambu', 'kelapa', 'pisang'], persawahan: ['kelapa', 'pisang', 'rindang', 'bambu', 'kelapa'] }[l.alam], daftar = {}, detail = [];
-  const tanam = (x, z, j, y = 0) => { (daftar[j] ||= []).push([x, y, z, .8 + r() * .5, r() * 6.28]); kolider.push({ x, z, rr: j === 'bambu' ? .8 : .4, h: 3 }); };
+  const tanam = (x, z, j, y = 0) => { (daftar[j] ||= []).push([x, y, z, .8 + r() * .5, r() * 6.28]); kolider.push({ x, z, rr: j === 'bambu' ? .7 : .22, h: 3 }); };
   isi.push([M(-11), -29, 20, 14]);
   for (let i = 0, n = 0; i < 900 && n < (l.alam === 'kota' ? 70 : 105); i++) { const x = (r() - .5) * 194, z = -97 + r() * 148; if (kosong(x, z, 1.6)) { tanam(x, z, jenis[Math.floor(r() * jenis.length)]); isi.push([x, z, 3, 3]); n++; } }
   const ob = new T.Object3D(); for (const j in daftar) hutan(j, daftar[j], grup);
@@ -115,9 +122,9 @@ export function bangunDesa(l, tet = {}, lv = -1) {
   const lc = document.createElement('canvas'); lc.width = lc.height = 64; const lx = lc.getContext('2d'), gr = lx.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#b98236'); gr.addColorStop(.3, '#7d5520'); gr.addColorStop(.65, '#2c1c08'); gr.addColorStop(1, '#000'); lx.fillStyle = gr; lx.fillRect(0, 0, 64, 64); const lm = new T.InstancedMesh(new T.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: Object.assign(new T.CanvasTexture(lc), { colorSpace: T.SRGBColorSpace }), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0 }), lampu.length); lampu.forEach(([x, z], i) => { ob.position.set(x, .12, z); ob.rotation.set(0, 0, 0); ob.scale.setScalar(1); ob.updateMatrix(); lm.setMatrixAt(i, ob.matrix); }); grup.add(lm);
 
   const simpul = []; for (const x of [-72, -50, -34, -18, 0, 18, 34, 50, 72]) for (const z of [-36, 0, 36]) simpul.push({ x, z: z === 0 ? (r() > .5 ? 4.2 : -4.2) : z });
-  return { l, tet, grup, kolider, tempat, petak, lap, simpul, rumah, detail, dmX, zAir, jenis: 'desa',
+  return { l, tet, grup, kolider, tempat, pintu, duduk, lantai, petak, lap, simpul, rumah, detail, dmX, zAir, jenis: 'desa',
     // batas jalan: tepi yang punya tetangga terbuka, sungai hanya lewat jembatan
     batas(p) { if (!tet.b) p.x = Math.max(p.x, -97); if (!tet.t) p.x = Math.min(p.x, 97); if (!tet.u) p.z = Math.max(p.z, -97); const bibir = zAir - 2.6; if (p.z > bibir && (laut || p.z < 97)) { if (tet.s && Math.abs(p.x) < 2.7) { if (p.z > 54) p.x = Math.max(-1.9, Math.min(1.9, p.x)); } else if (Math.abs(p.x - dmX) < 1.9 && p.z < zAir + 20) { p.x = Math.max(dmX - 1.2, Math.min(dmX + 1.2, p.x)); p.z = Math.min(p.z, zAir + 13); } else p.z = p.z > 88 && !laut ? 97 : bibir; } if (!tet.s) p.z = Math.min(p.z, 97); },
-    tinggi(p) { if (tet.s && Math.abs(p.x) < 2.6 && p.z > 53.6 && p.z < 98.6) return .66; if (p.z > zAir - 7.6 && p.z < zAir + 15 && Math.abs(p.x - dmX) < 1.75) return p.z > zAir - 6.8 ? .66 : .36; return petak.some(q => Math.abs(q.x - p.x) < 2.8 && Math.abs(q.z - p.z) < 2.6) ? .22 : 0; }, laut, cermin, lampu: lm, titikLampu: lampu, bangunan: isi.filter(q => q[2] !== 3 && q[1] !== -29), cari: id => tempat.find(t => t.id === id),
+    tinggi(p) { if (tet.s && Math.abs(p.x) < 2.6 && p.z > 53.6 && p.z < 98.6) return .66; if (p.z > zAir - 7.6 && p.z < zAir + 15 && Math.abs(p.x - dmX) < 1.75) return p.z > zAir - 6.8 ? .66 : .36; let y = 0; for (const q of lantai) if (Math.abs(q.x - p.x) < q.hw && Math.abs(q.z - p.z) < q.hd && (p.y === undefined || p.y > q.y - q.n - .02)) { const t = q.tj ? Math.max(0, Math.min(1, (q.z0 - ((p.x - q.bx) * q.tj[0] + (p.z - q.bz) * q.tj[1])) / 1.1)) : 1; y = Math.max(y, q.y * t); } if (y) return y; return petak.some(q => Math.abs(q.x - p.x) < 2.8 && Math.abs(q.z - p.z) < 2.6) ? .22 : 0; }, laut, cermin, lampu: lm, titikLampu: lampu, bangunan: isi.filter(q => q[2] !== 3 && q[1] !== -29), cari: id => tempat.find(t => t.id === id),
     buang() { bongkar(grup); } };
 }

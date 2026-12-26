@@ -9,6 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { cariTempat, bacaDaftar } from './kampung-tempat.js';
+import { cuacaDesa } from './kampung-cuaca.js';
 import { kampungBersama } from './kampung-online.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -52,7 +54,7 @@ if (DATA_DIR !== OLD_DATA) for (const f of ['db.json', 'secret.key']) {
   try { if (fs.existsSync(from) && !fs.existsSync(to)) { fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL); console.log(`Data lama dipindahkan: ${from} -> ${to}`); } } catch (e) { console.error('Gagal memindahkan data lama:', e.message); }
 }
 console.log('Folder data:', DATA_DIR);
-let db = { users: [], orders: [], settings: {}, smtp: null, resets: [], payment: null };
+let db = { users: [], orders: [], settings: {}, smtp: null, resets: [], payment: null, google: null, instagram: null, tempat: [] };
 const EMPTY_DB = JSON.stringify(db);
 let loadedMtime = 0;
 // hosting (mis. cPanel/Passenger) bisa menjalankan beberapa proses sekaligus:
@@ -121,7 +123,7 @@ if (SESSION_SECRET.length < 24) {
   }
 }
 const findUser = id => db.users.find(u => u.id === id);
-const publicUser = u => u && ({ id: u.id, name: u.name, email: u.email, paid: !!u.paid, admin: !!u.admin, createdAt: u.createdAt });
+const publicUser = u => u && ({ id: u.id, name: u.name, email: u.instagram ? '@' + u.igNama + ' (Instagram)' : u.email, paid: !!u.paid, admin: !!u.admin, createdAt: u.createdAt });
 
 // ---------- kata sandi & sesi ----------
 const hashPassword = (pw, salt = crypto.randomBytes(16).toString('hex')) => `${salt}:${crypto.scryptSync(pw, salt, 64).toString('hex')}`;
@@ -208,15 +210,17 @@ app.use((req, res, next) => (req.path === '/api/admin/restore' ? jsonBig : req.p
 // semua POST ke /api harus JSON (perlindungan dasar terhadap form lintas situs)
 app.use('/api', (req, res, next) => (req.method === 'POST' && !req.is('application/json') && req.path !== '/midtrans/notify') ? res.status(415).json({ error: 'Format tidak didukung.' }) : next());
 // halaman & data pribadi tidak boleh disimpan cache hosting/CDN (supaya halaman admin tidak tampil ke orang lain)
-const PRIVATE = /^\/(api\/|akun|admin|studio|carousel|masuk|lupa|reset)/;
+const PRIVATE = /^\/(api\/|akun|admin|studio|carousel|masuk|lupa|reset|auth\/)/;
 app.use((req, res, next) => { if (PRIVATE.test(req.path)) { res.setHeader('Cache-Control', 'private, no-store, max-age=0'); res.setHeader('Vary', 'Cookie'); } next(); });
+app.get('/api/kampung/cuaca', cuacaDesa(req => limited('cuaca:' + req.ip, 60, 6e4)));
+app.get('/api/kampung/tempat', cariTempat({ daftar: () => { syncDb(); return db.tempat || []; }, batas: (req, j) => limited('tempat' + j + ':' + req.ip, j === 'l' ? 120 : 20, 6e4) }));
 app.use('/api/kampung', kampungBersama(DATA_DIR)); // pemain game yang sedang daring, tanpa database
 app.use((req, res, next) => { syncDb(); req.user = readSession(req); next(); });
 const needLogin = (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Silakan masuk dulu.' });
 const needPaid = (req, res, next) => req.user && (req.user.paid || req.user.admin) ? next() : res.status(402).json({ error: 'Akses studio belum aktif.' });
 const needAdmin = (req, res, next) => req.user && req.user.admin ? next() : res.status(403).json({ error: 'Khusus admin.' });
 
-app.get('/api/config', (req, res) => { const st = settings(), pm = payment(); res.json({ manualPay: pm.methods.length > 0 || !!pm.qris, appName: CFG.appName, price: st.price, priceStrike: st.priceStrike, contactWa: st.contactWa, contactEmail: st.contactEmail, payment: CFG.midServerKey ? 'midtrans' : 'manual' }); });
+app.get('/api/config', (req, res) => { const st = settings(), pm = payment(); res.json({ manualPay: pm.methods.length > 0 || !!pm.qris, appName: CFG.appName, price: st.price, priceStrike: st.priceStrike, contactWa: st.contactWa, contactEmail: st.contactEmail, payment: CFG.midServerKey ? 'midtrans' : 'manual', google: !!google(), instagram: !!instagram() }); });
 
 // ----- akun -----
 app.post('/api/register', async (req, res) => {
@@ -224,6 +228,7 @@ app.post('/api/register', async (req, res) => {
   const name = String(req.body.name || '').trim().slice(0, 60), email = String(req.body.email || '').trim().toLowerCase().slice(0, 120), pw = String(req.body.password || '');
   if (!name) return res.status(400).json({ error: 'Nama wajib diisi.' });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Email tidak valid.' });
+  if (email.endsWith('@' + IG_EMAIL)) return res.status(400).json({ error: 'Email tidak valid.' });
   if (pw.length < 8) return res.status(400).json({ error: 'Kata sandi minimal 8 karakter.' });
   if (db.users.some(u => u.email === email)) return res.status(409).json({ error: 'Email ini sudah terdaftar. Silakan masuk.' });
   const user = { id: crypto.randomUUID(), name, email, pass: hashPassword(pw), paid: false, admin: CFG.adminEmail ? email === CFG.adminEmail : !db.users.some(x => x.admin), createdAt: new Date().toISOString() };
@@ -232,10 +237,65 @@ app.post('/api/register', async (req, res) => {
 app.post('/api/login', async (req, res) => {
   if (limited('login:' + req.ip, 12, 9e5)) return res.status(429).json({ error: 'Terlalu banyak percobaan. Tunggu 15 menit.' });
   const email = String(req.body.email || '').trim().toLowerCase(), user = db.users.find(u => u.email === email);
+  if (user?.google && user.noPass) return res.status(401).json({ error: 'Akun ini masuk lewat Google. Tekan Lanjut dengan Google, atau Lupa kata sandi untuk membuat kata sandi.' });
   if (!user || !checkPassword(String(req.body.password || ''), user.pass)) return res.status(401).json({ error: 'Email atau kata sandi salah.' });
   if (CFG.adminEmail && user.email === CFG.adminEmail && !user.admin) { user.admin = true; await persist(); }
   setSession(req, res, user.id); res.json({ user: publicUser(user) });
 });
+// ----- masuk dengan akun Google (OAuth 2.0 + PKCE; Client ID dan secret diisi di panel admin atau .env) -----
+const google = () => { const id = env('GOOGLE_CLIENT_ID') || db.google?.id, secret = env('GOOGLE_CLIENT_SECRET') || db.google?.secret; return id && secret ? { id, secret } : null; };
+const googleBalik = req => `${siteUrl(req)}/auth/google/callback`, lanjutKe = v => /^\/[a-z]*$/.test(v || '') ? v : '/akun';
+const kueG = (req, v, umur) => `gauth=${v}; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=${umur}${req.secure ? '; Secure' : ''}`;
+app.get('/auth/google', (req, res) => {
+  const c = google(); if (!c) return res.redirect('/masuk?google=belum'); if (limited('goo:' + req.ip, 30, 9e5)) return res.redirect('/masuk?google=gagal');
+  const acak = () => crypto.randomBytes(24).toString('base64url'), state = acak(), nonce = acak(), kunci = acak() + acak(), isi = Buffer.from(JSON.stringify({ state, nonce, kunci, next: lanjutKe(req.query.next), exp: Date.now() + 6e5 })).toString('base64url');
+  res.setHeader('Cache-Control', 'no-store'); res.setHeader('Set-Cookie', kueG(req, `${isi}.${sign('google' + isi)}`, 600));
+  res.redirect('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: c.id, redirect_uri: googleBalik(req), response_type: 'code', scope: 'openid email profile', state, nonce, code_challenge: crypto.createHash('sha256').update(kunci).digest('base64url'), code_challenge_method: 'S256', prompt: 'select_account' }));
+});
+app.get('/auth/google/callback', async (req, res) => {
+  const c = google(), gagal = k => { res.append('Set-Cookie', kueG(req, '', 0)); res.redirect('/masuk?google=' + k); }; res.setHeader('Cache-Control', 'no-store'); if (!c) return gagal('belum');
+  const [isi, ttd] = ((req.headers.cookie || '').split(/;\s*/).find(k => k.startsWith('gauth=')) || '').slice(6).split('.'); let s = null;
+  if (isi && ttd) { const baik = sign('google' + isi); if (ttd.length === baik.length && crypto.timingSafeEqual(Buffer.from(ttd), Buffer.from(baik))) try { s = JSON.parse(Buffer.from(isi, 'base64url').toString()); } catch { /* kue rusak */ } }
+  if (!s || s.exp < Date.now() || s.state !== req.query.state) return gagal('gagal'); if (typeof req.query.code !== 'string') return gagal('batal');
+  let p; try {
+    const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: req.query.code, client_id: c.id, client_secret: c.secret, redirect_uri: googleBalik(req), grant_type: 'authorization_code', code_verifier: s.kunci }), signal: AbortSignal.timeout(12000) });
+    const j = await r.json(); if (!r.ok) { console.error('Login Google ditolak:', j.error); return gagal(['invalid_client', 'redirect_uri_mismatch', 'unauthorized_client'].includes(j.error) ? 'salah' : 'gagal'); }
+    p = JSON.parse(Buffer.from(String(j.id_token).split('.')[1], 'base64url').toString()); // datang langsung dari Google lewat TLS
+  } catch (e) { console.error('Login Google gagal:', e.message); return gagal('gagal'); }
+  const email = String(p.email || '').trim().toLowerCase().slice(0, 120); if (p.aud !== c.id || !['https://accounts.google.com', 'accounts.google.com'].includes(p.iss) || !(p.exp * 1000 > Date.now()) || p.nonce !== s.nonce || !p.sub || !email || p.email_verified !== true) return gagal('gagal');
+  let u = db.users.find(x => x.google === p.sub) || db.users.find(x => x.email === email);
+  if (!u) { u = { id: crypto.randomUUID(), name: String(p.name || email.split('@')[0]).trim().slice(0, 60), email, pass: hashPassword(acakSandi()), noPass: true, google: p.sub, paid: false, admin: CFG.adminEmail ? email === CFG.adminEmail : !db.users.some(x => x.admin), createdAt: new Date().toISOString() }; db.users.push(u); await persist(); }
+  else if (u.google && u.google !== p.sub) return gagal('gagal');
+  else if (!u.google) { // pemilik email terbukti lewat Google; kata sandi lama dibuat tanpa bukti kepemilikan email, jadi tidak dipakai lagi
+    Object.assign(u, { google: p.sub, pass: hashPassword(acakSandi()), noPass: true, sessVer: (u.sessVer || 0) + 1 }); if (CFG.adminEmail && email === CFG.adminEmail) u.admin = true; await persist(); }
+  setSession(req, res, u.id); res.append('Set-Cookie', kueG(req, '', 0)); res.redirect(s.next);
+});
+// ----- masuk dengan Instagram (Instagram API with Instagram Login). Meta hanya mengizinkan akun profesional dan tidak memberi alamat email -----
+const instagram = () => { const id = env('INSTAGRAM_APP_ID') || db.instagram?.id, secret = env('INSTAGRAM_APP_SECRET') || db.instagram?.secret; return id && secret ? { id, secret } : null; };
+const igBalik = req => `${siteUrl(req)}/auth/instagram/callback`, kueI = (req, v, umur) => `iauth=${v}; Path=/auth/instagram; HttpOnly; SameSite=Lax; Max-Age=${umur}${req.secure ? '; Secure' : ''}`;
+app.get('/auth/instagram', (req, res) => {
+  const c = instagram(); if (!c) return res.redirect('/masuk?instagram=belum'); if (limited('ig:' + req.ip, 30, 9e5)) return res.redirect('/masuk?instagram=gagal');
+  const state = crypto.randomBytes(24).toString('base64url'), isi = Buffer.from(JSON.stringify({ state, next: lanjutKe(req.query.next), exp: Date.now() + 6e5 })).toString('base64url');
+  res.setHeader('Set-Cookie', kueI(req, `${isi}.${sign('instagram' + isi)}`, 600));
+  res.redirect('https://www.instagram.com/oauth/authorize?' + new URLSearchParams({ client_id: c.id, redirect_uri: igBalik(req), response_type: 'code', scope: 'instagram_business_basic', state }));
+});
+app.get('/auth/instagram/callback', async (req, res) => {
+  const c = instagram(), gagal = k => { res.append('Set-Cookie', kueI(req, '', 0)); res.redirect('/masuk?instagram=' + k); }; if (!c) return gagal('belum');
+  const [isi, ttd] = ((req.headers.cookie || '').split(/;\s*/).find(k => k.startsWith('iauth=')) || '').slice(6).split('.'); let s = null;
+  if (isi && ttd) { const baik = sign('instagram' + isi); if (ttd.length === baik.length && crypto.timingSafeEqual(Buffer.from(ttd), Buffer.from(baik))) try { s = JSON.parse(Buffer.from(isi, 'base64url').toString()); } catch { /* kue rusak */ } }
+  if (!s || s.exp < Date.now() || s.state !== req.query.state) return gagal('gagal'); if (typeof req.query.code !== 'string') return gagal('batal');
+  let p; try {
+    const r = await fetch('https://api.instagram.com/oauth/access_token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: c.id, client_secret: c.secret, grant_type: 'authorization_code', redirect_uri: igBalik(req), code: req.query.code.replace(/#_$/, '') }), signal: AbortSignal.timeout(12000) }), j = await r.json(), t = j.data?.[0] || j;
+    if (!r.ok || !t.access_token) { console.error('Login Instagram ditolak:', j.error_type || j.error?.type || r.status); return gagal('salah'); }
+    const q = await fetch('https://graph.instagram.com/me?' + new URLSearchParams({ fields: 'user_id,username,name', access_token: t.access_token }), { signal: AbortSignal.timeout(12000) }), m = await q.json(); p = q.ok ? m.data?.[0] || m : null; // token tidak disimpan
+  } catch (e) { console.error('Login Instagram gagal:', e.name); return gagal('gagal'); }
+  const id = String(p?.user_id || ''), nama = String(p?.username || '').slice(0, 40); if (!/^\d{3,30}$/.test(id) || !nama) return gagal('gagal');
+  let u = db.users.find(x => x.instagram === id);
+  if (!u) { u = { id: crypto.randomUUID(), name: String(p.name || nama).trim().slice(0, 60), email: `ig-${id}@${IG_EMAIL}`, instagram: id, pass: hashPassword(acakSandi()), noPass: true, paid: false, admin: false, createdAt: new Date().toISOString() }; db.users.push(u); }
+  u.igNama = nama; await persist(); setSession(req, res, u.id); res.append('Set-Cookie', kueI(req, '', 0)); res.redirect(s.next);
+});
+const IG_EMAIL = 'instagram.invalid'; // penanda: akun ini tidak punya email
+const acakSandi = () => crypto.randomBytes(24).toString('hex');
 // lupa kata sandi: jawaban selalu sama, supaya orang lain tidak bisa mengecek email mana yang terdaftar
 app.post('/api/forgot', async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase().slice(0, 120);
@@ -259,7 +319,7 @@ app.post('/api/reset', async (req, res) => {
   const r = (db.resets || []).find(x => x.hash === h && x.exp > Date.now()), user = r && findUser(r.userId);
   if (!user) return res.status(400).json({ error: 'Link sudah tidak berlaku. Silakan minta link baru.' });
   if (pw.length < 8) return res.status(400).json({ error: 'Kata sandi minimal 8 karakter.' });
-  user.pass = hashPassword(pw); user.sessVer = (user.sessVer || 0) + 1;
+  user.pass = hashPassword(pw); delete user.noPass; user.sessVer = (user.sessVer || 0) + 1;
   db.resets = db.resets.filter(x => x.userId !== user.id && x.exp > Date.now());
   await persist(); setSession(req, res, user.id); res.json({ user: publicUser(user) });
 });
@@ -267,6 +327,7 @@ app.post('/api/reset', async (req, res) => {
 app.post('/api/password', needLogin, async (req, res) => {
   if (limited('pw:' + req.user.id, 8, 9e5)) return res.status(429).json({ error: 'Terlalu banyak percobaan. Tunggu 15 menit.' });
   const u = req.user, pw = String(req.body.password || '');
+  if (u.noPass) return res.status(400).json({ error: 'Akun ini masuk lewat Google dan belum punya kata sandi. Buat lewat tautan Lupa kata sandi.' });
   if (!checkPassword(String(req.body.current || ''), u.pass)) return res.status(400).json({ error: 'Kata sandi lama salah.' });
   if (pw.length < 8) return res.status(400).json({ error: 'Kata sandi baru minimal 8 karakter.' });
   u.pass = hashPassword(pw); u.sessVer = (u.sessVer || 0) + 1;
@@ -283,7 +344,7 @@ app.post('/api/checkout', needLogin, async (req, res) => {
   const st = settings();
   if (!CFG.midServerKey) return res.json({ manual: true, contactWa: st.contactWa });
   const orderId = `AJA-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-  const body = { transaction_details: { order_id: orderId, gross_amount: st.price }, item_details: [{ id: 'akses-studio', price: st.price, quantity: 1, name: `Akses ${CFG.appName} selamanya`.slice(0, 50) }], customer_details: { first_name: u.name, email: u.email }, callbacks: { finish: `${baseUrl(req)}/akun?order=${orderId}` } };
+  const body = { transaction_details: { order_id: orderId, gross_amount: st.price }, item_details: [{ id: 'akses-studio', price: st.price, quantity: 1, name: `Akses ${CFG.appName} selamanya`.slice(0, 50) }], customer_details: { first_name: u.name, ...(u.instagram ? {} : { email: u.email }) }, callbacks: { finish: `${baseUrl(req)}/akun?order=${orderId}` } };
   try {
     const r = await fetch(MID().snap, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: 'Basic ' + Buffer.from(CFG.midServerKey + ':').toString('base64') }, body: JSON.stringify(body) });
     const j = await r.json();
@@ -372,6 +433,9 @@ app.get('/api/admin/summary', needAdmin, (req, res) => {
     data: { dir: DATA_DIR, inApp: DATA_DIR === OLD_DATA, backups: backupList().slice(0, 5) },
     settings: settings(),
     smtp: db.smtp ? { host: db.smtp.host, port: db.smtp.port, user: db.smtp.user, hasPass: !!db.smtp.pass, fromName: db.smtp.fromName, fromEmail: db.smtp.fromEmail } : null,
+    google: { id: env('GOOGLE_CLIENT_ID') || db.google?.id || '', hasSecret: !!(env('GOOGLE_CLIENT_SECRET') || db.google?.secret), env: !!env('GOOGLE_CLIENT_ID'), redirect: googleBalik(req) },
+    instagram: { id: env('INSTAGRAM_APP_ID') || db.instagram?.id || '', hasSecret: !!(env('INSTAGRAM_APP_SECRET') || db.instagram?.secret), env: !!env('INSTAGRAM_APP_ID'), redirect: igBalik(req) },
+    tempat: (db.tempat || []).map(t => [t.n, t.a, t.jt].filter(Boolean).join(' | ')).join('\n'),
   });
 });
 app.post('/api/admin/access', needAdmin, async (req, res) => {
@@ -408,6 +472,24 @@ app.post('/api/admin/smtp', needAdmin, async (req, res) => {
   if (!pass) return res.status(400).json({ error: 'Kata sandi email wajib diisi.' });
   db.smtp = { host, port, user, pass, fromName: String(b.fromName || '').trim().slice(0, 60), fromEmail: String(b.fromEmail || '').trim().slice(0, 120) };
   await persist(); res.json({ ok: true });
+});
+app.post('/api/admin/google', needAdmin, async (req, res) => {
+  const id = String(req.body.id || '').trim().slice(0, 200), secret = String(req.body.secret || '').trim().slice(0, 200) || (db.google?.id === id ? db.google.secret : '');
+  if (!id) { db.google = null; await persist(); return res.json({ ok: true, aktif: !!google() }); }
+  if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(id)) return res.status(400).json({ error: 'Client ID tidak valid. Bentuknya: angka-huruf.apps.googleusercontent.com' });
+  if (!secret) return res.status(400).json({ error: 'Client secret wajib diisi.' });
+  db.google = { id, secret }; await persist(); res.json({ ok: true, aktif: true });
+});
+app.post('/api/admin/instagram', needAdmin, async (req, res) => {
+  const id = String(req.body.id || '').trim().slice(0, 40), secret = String(req.body.secret || '').trim().slice(0, 200) || (db.instagram?.id === id ? db.instagram.secret : '');
+  if (!id) { db.instagram = null; await persist(); return res.json({ ok: true, aktif: !!instagram() }); }
+  if (!/^\d{8,24}$/.test(id)) return res.status(400).json({ error: 'Instagram App ID tidak valid. Isinya hanya angka.' });
+  if (!secret) return res.status(400).json({ error: 'Instagram App Secret wajib diisi.' });
+  db.instagram = { id, secret }; await persist(); res.json({ ok: true, aktif: true });
+});
+app.post('/api/admin/tempat', needAdmin, async (req, res) => {
+  const r = await bacaDaftar(String(req.body.teks || '').slice(0, 60000), db.tempat || []); if (r.salah.length) return res.status(400).json({ error: r.salah.slice(0, 4).join('. ') });
+  db.tempat = r.hasil; await persist(); res.json({ jumlah: r.hasil.length });
 });
 app.post('/api/admin/smtp-test', needAdmin, async (req, res) => {
   if (!smtpReady()) return res.status(400).json({ error: 'Simpan pengaturan email dulu.' });
