@@ -74,3 +74,4 @@ kbd{font:700 14px Figtree,sans-serif;background:var(--garis);border-radius:6px;p
 .maju{height:12px;border-radius:7px;background:var(--garis);overflow:hidden;margin:8px 0 6px}.maju i{display:block;height:100%;background:var(--hijau)}
 @media(max-height:520px){#menu{grid-template-columns:repeat(4,1fr);width:min(600px,74vw)}}
 #hud.buka #stik,#hud:has(#tl.buka) #stik{display:none}
+#muat button{min-height:48px;padding:10px 26px;border:0;border-radius:14px;background:var(--merah,#d8202a);color:#fff;font:800 17px Figtree,sans-serif;justify-self:center}

@@ -38,5 +38,15 @@
 <div id="dialog" hidden></div>
 <div id="redup"><p></p></div>
 <div id="muat"><p>Menyiapkan peta Indonesia…</p><small>Game karya Aanjutawan</small></div>
+<script>
+/* jangan pernah diam di layar muat: tampilkan sebabnya dan tombol muat ulang */
+(function () {
+  var m = document.getElementById('muat'), sudah;
+  function kabari(t, sebab) { if (!m.isConnected || (sudah && !sebab)) return; if (sebab && sudah === 2) return; sudah = sebab ? 2 : 1; m.firstElementChild.textContent = t; var b = m.querySelector('button') || m.appendChild(document.createElement('button')); b.textContent = 'Muat ulang'; b.onclick = function () { location.replace(location.pathname + '?r=' + Date.now()); }; if (sebab) m.querySelector('small').textContent = String(sebab).slice(0, 160); }
+  addEventListener('error', function (e) { var g = e.target && e.target.tagName; if (g === 'SCRIPT') kabari('Game gagal dimuat.', 'Berkas game tidak terunduh. Periksa internet.'); else if (e.message) kabari('Game gagal dimuat.', e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')'); }, true);
+  addEventListener('unhandledrejection', function (e) { kabari('Game gagal dimuat.', e.reason && e.reason.message || e.reason); });
+  setTimeout(function () { kabari('Masih memuat. Internetmu mungkin sedang lambat.'); }, 25000);
+})();
+</script>
 <script type="module" src="js/game.js"></script>
 </body></html>
