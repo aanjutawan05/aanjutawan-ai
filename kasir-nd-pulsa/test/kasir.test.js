@@ -85,6 +85,7 @@ test('masukan tidak wajar ditolak', async () => {
 test('tutup kasir dan laporan cocok dengan buku saldo', async () => {
   await a('POST', '/pengeluaran', { kategori: 'Listrik', jumlah: 20000, akun_id: akun[0].id });
   const { kini } = (await a('GET', '/tutup')).d;
+  assert.equal(kini.produk.reduce((n, x) => n + x.total, 0) - kini.diskon, kini.metode.reduce((n, x) => n + x.total, 0));
   assert.equal((await a('POST', '/tutup', { fisik: 1, sistem: 0 })).kode, 409);
   assert.equal((await a('POST', '/tutup', { fisik: kini.sistem - 1000, sistem: kini.sistem })).kode, 200);
   assert.equal((await saldo()).kas, kini.sistem - 1000);
@@ -222,7 +223,10 @@ test('makanan & minuman terpisah penuh dari konter: produk, kas, laporan, utang,
   assert.equal((await q(k, 'POST', '/pengeluaran', { kategori: 'Es batu', jumlah: 500 })).kode, 200);
   const l = (await q(a, 'GET', lap)).d.ringkas; assert.deepEqual([l.omzet, l.laba, l.pengeluaran, l.jumlah], [5000, 1500, 500, 2]);
   const x = (await q(k, 'GET', '/tutup')).d; assert.equal(x.kini.sistem, 4500); assert.equal(x.riwayat.length, 0);
-  assert.equal((await q(k, 'POST', '/tutup', { fisik: 4400, sistem: 4500 })).kode, 200);
+  const c = await q(k, 'POST', '/trx', { kunci: 'd4', metode: 'tunai', bayar: 1000, item: [{ id: p.id, qty: 1 }] }); assert.equal((await q(a, 'POST', `/trx/${c.d.id}/batal`, { alasan: 'coba' })).kode, 200);
+  const tt = await q(k, 'POST', '/tutup', { fisik: 4400, sistem: 4500 }); assert.equal(tt.kode, 200);
+  assert.deepEqual(tt.d.ringkas.produk, [{ nama: 'Teh Gelas', qty: 5, total: 5000 }], 'nota batal tidak ikut, modal tidak terlihat');
+  const xx = (await q(k, 'GET', '/tutup')).d; assert.deepEqual(xx.kini.produk, []); assert.deepEqual(xx.riwayat[0].ringkas.produk, tt.d.ringkas.produk);
   assert.equal((await q(a, 'GET', lap)).d.ringkas.selisih, -100);
   assert.deepEqual(await saldo(), s0); assert.deepEqual((await a('GET', lap)).d.ringkas, l0); assert.deepEqual((await a('GET', '/tutup')).d.kini, t0);
   assert.equal((await a('GET', `/trx?dari=${hari}&sampai=${hari}`)).d.jumlah, n0); assert.equal((await q(a, 'GET', '/beranda')).d.hariIni.omzet, 5000);
