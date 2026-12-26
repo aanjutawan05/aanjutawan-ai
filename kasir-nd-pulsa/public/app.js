@@ -364,7 +364,7 @@ dlg.addEventListener('change', e => { if (e.target.dataset?.sn) simpanSn().then(
 
 // ---------- printer struk Bluetooth (ESC/POS lewat Web Bluetooth) ----------
 // Pilihan printer disimpan per perangkat: 'bt' = printer Bluetooth, 'sistem' = menu cetak browser.
-const PRN = { get cara() { try { return localStorage.getItem('nd_printer') || ''; } catch { return ''; } }, set cara(v) { try { localStorage.setItem('nd_printer', v); } catch {} }, alat: null, jalur: null, sibuk: false };
+const PRN = { get cara() { try { return localStorage.getItem('nd_printer') || ''; } catch { return ''; } }, set cara(v) { try { localStorage.setItem('nd_printer', v); } catch {} }, alat: null, jalur: null, pernah: false, sibuk: false, catat: [] };
 const LAYANAN = ['000018f0-0000-1000-8000-00805f9b34fb', '0000ff00-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
 const batasWaktu = (j, ms, pesan) => { let w; return Promise.race([j, new Promise((_, x) => { w = setTimeout(() => x(new Error(pesan)), ms); })]).finally(() => clearTimeout(w)); };
 // jalur tulis yang biasa dipakai tiap layanan di atas, untuk browser yang tidak melaporkan sifat jalurnya
@@ -395,43 +395,72 @@ async function cariJalur(g, nama, catat) {
   }
   return null;
 }
+const jeda = ms => new Promise(r => setTimeout(r, ms));
+const catatPrn = t => { PRN.catat.push(t); if (PRN.catat.length > 25) PRN.catat.shift(); };
+async function pilihAlat() {
+  try { return await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: LAYANAN }); } catch (e) {
+    catatPrn(`pilih alat: ${e.name} ${e.message}`);
+    throw Object.assign(new Error(e.name === 'NotFoundError' ? 'Printer belum dipilih. Nyalakan printer dan Bluetooth, lalu tekan Cetak struk lagi.' : 'Bluetooth tidak bisa dibuka. Nyalakan Bluetooth, izinkan browser memakainya, lalu coba lagi.'), { ringan: e.name === 'NotFoundError' });
+  }
+}
+// sambungan lama ditutup dulu, karena di iPhone bisa terlihat tersambung padahal sudah putus
+async function bukaAlat() {
+  for (let i = 0; i < 2; i++) {
+    if (i || PRN.pernah) { try { PRN.alat.gatt.disconnect(); } catch {} await jeda(400); }
+    try { const g = await batasWaktu(PRN.alat.gatt.connect(), i ? 8000 : 6000, 'terlalu lama'); PRN.pernah = true; return g || PRN.alat.gatt; } catch (e) { catatPrn(`sambung ${i + 1}: ${e.name} ${e.message}`); }
+  }
+  return null;
+}
 async function sambungPrinter() {
-  if (PRN.jalur && PRN.alat?.gatt.connected) return PRN.jalur;
-  PRN.jalur = null;
-  try {
-    PRN.alat ||= await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: LAYANAN });
-  } catch (e) { throw new Error(e.name === 'NotFoundError' ? 'Printer belum dipilih. Nyalakan printer dan Bluetooth, lalu tekan Cetak struk lagi.' : 'Bluetooth tidak bisa dibuka. Nyalakan Bluetooth dan izinkan browser memakainya.'); }
-  const nama = PRN.alat.name || 'Tanpa nama', catat = []; let g;
-  try {
-    toast('Menyambungkan ke printer…');
-    g = await batasWaktu(PRN.alat.gatt.connect(), 12000, 'lama');
-  } catch { lepasPrinter(); throw new Error('Printer tidak tersambung. Pastikan printer menyala, dekat, dan tidak sedang dipakai HP lain, lalu coba lagi.'); }
-  PRN.jalur = await cariJalur(g || PRN.alat.gatt, nama, catat);
-  if (!PRN.jalur) { lepasPrinter(); alatAsing(nama, catat); throw new Error('Jalur cetak tidak ditemukan di alat ini.'); }
+  if (PRN.jalur && PRN.alat && PRN.alat.gatt.connected !== false) return PRN.jalur;
+  PRN.jalur = null; const lama = !!PRN.alat; let g;
+  if (lama) { toast('Menyambungkan ke printer…'); g = await bukaAlat(); if (!g) lepasPrinter(); }
+  if (!g) { PRN.alat = await pilihAlat(); toast('Menyambungkan ke printer…'); g = await bukaAlat(); }
+  if (!g) { lepasPrinter(); throw new Error('Printer tidak tersambung. Pastikan printer menyala, dekat, dan tidak sedang dipakai HP lain, lalu coba lagi.'); }
+  const alat = PRN.alat, nama = alat.name || 'Tanpa nama', catat = [];
+  if (!alat.dipantau) { alat.dipantau = true; alat.addEventListener?.('gattserverdisconnected', () => { if (PRN.alat === alat) { PRN.jalur = null; catatPrn('printer memutus sambungan'); } }); }
+  PRN.jalur = await cariJalur(g, nama, catat);
+  if (!PRN.jalur) { lepasPrinter(); alatAsing(nama, catat); throw Object.assign(new Error('Jalur cetak tidak ditemukan di alat ini.'), { ringan: true }); }
   return PRN.jalur;
+}
+// jendela galat tetap terbuka supaya sebabnya terbaca, dengan tombol untuk mencoba lagi
+async function jagaCetak(kerja, tombol) {
+  PRN.catat = [];
+  try { await kerja(); } catch (e) {
+    if (!e.ringan) {
+      const t = `${e.message}\n${PRN.catat.join('\n')}\n${navigator.userAgent}`;
+      buka('Struk belum tercetak', `<p>${esc(e.message)}</p>${tombol}<details><summary class="tebal">Keterangan untuk pembuat aplikasi</summary><pre class="kecil" style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--latar);border-radius:10px;padding:10px 12px">${esc(t)}</pre><button class="btn besar" data-aksi="salin" data-t="${esc(t)}">Salin keterangan</button></details>`);
+    }
+    throw e;
+  }
 }
 function alatAsing(nama, catat) {
   const t = `Alat: ${nama}\n${[...new Set(catat)].join('\n') || 'Tidak ada layanan yang terbaca'}\n${navigator.userAgent}`;
   buka('Printer belum bisa dipakai', `<p><b>${esc(nama)}</b> tersambung, tetapi jalur cetaknya tidak ditemukan.</p><ol class="langkah"><li>Pastikan yang dipilih memang printernya.</li><li>Matikan printer, nyalakan lagi, lalu coba sekali lagi.</li><li>Kalau tetap gagal, kirim tangkapan layar halaman ini ke pembuat aplikasi.</li></ol><pre class="kecil" style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--latar,#F3F6F4);border-radius:10px;padding:10px 12px">${esc(t)}</pre><button class="btn besar" data-aksi="salin" data-t="${esc(t)}">Salin keterangan</button>`);
 }
-function lepasPrinter() { try { PRN.alat?.gatt.disconnect(); } catch {} PRN.alat = PRN.jalur = null; }
+function lepasPrinter() { try { PRN.alat?.gatt.disconnect(); } catch {} PRN.alat = PRN.jalur = null; PRN.pernah = false; }
 async function kirimPrinter(isi) {
-  if (PRN.sibuk) throw new Error('Struk sebelumnya masih dicetak. Tunggu sebentar.');
+  if (PRN.sibuk) throw Object.assign(new Error('Struk sebelumnya masih dicetak. Tunggu sebentar.'), { ringan: true });
   PRN.sibuk = true;
   try {
-    const c = await sambungPrinter(), p = c.properties || {}, tunda = () => new Promise(r => setTimeout(r, 20));
-    const dgn = ['writeValueWithResponse', 'writeValue'], tanpa = ['writeValueWithoutResponse', 'writeValue'];
-    // cara kirim yang dilaporkan printer dicoba dulu; bila potongan pertama ditolak, pakai cara lain
-    const cara = [...new Set(p.write || !p.writeWithoutResponse ? [...dgn, ...tanpa] : [...tanpa, ...dgn])].filter(m => typeof c[m] === 'function');
-    // potongan 20 byte: batas aman untuk printer Bluetooth kecil
-    try {
-      const kirim = b => batasWaktu(c[cara[0]](b), 5000, 'lama');
-      for (let i = 0; i < isi.length; i += 20) {
-        const b = isi.slice(i, i + 20);
-        for (;;) try { await kirim(b); break; } catch (e) { if (i || cara.length < 2 || e.message === 'lama') throw e; cara.shift(); }
-        if (cara[0] !== 'writeValueWithResponse') await tunda();
+    for (let ulang = 0; ; ulang++) {
+      const c = await sambungPrinter(), p = c.properties || {}; let i = 0;
+      const dgn = ['writeValueWithResponse', 'writeValue'], tanpa = ['writeValueWithoutResponse', 'writeValue'];
+      // cara kirim yang dilaporkan printer dicoba dulu; bila potongan pertama ditolak, pakai cara lain
+      const cara = [...new Set(p.write || !p.writeWithoutResponse ? [...dgn, ...tanpa] : [...tanpa, ...dgn])].filter(m => typeof c[m] === 'function');
+      try { // potongan 20 byte: batas aman untuk printer Bluetooth kecil
+        for (; i < isi.length; i += 20) {
+          const b = isi.slice(i, i + 20);
+          for (;;) try { await batasWaktu(c[cara[0]](b), 5000, 'terlalu lama'); break; } catch (e) { catatPrn(`kirim ${i}/${isi.length} ${cara[0]}: ${e.name} ${e.message}`); if (i || cara.length < 2 || e.message === 'terlalu lama') throw e; cara.shift(); }
+          if (cara[0] !== 'writeValueWithResponse') await jeda(20);
+        }
+        return;
+      } catch {
+        PRN.jalur = null; // belum ada yang tercetak: sambungkan ulang ke printer yang sama, lalu kirim dari awal sekali lagi
+        if (!i && !ulang) continue;
+        lepasPrinter(); throw new Error('Sambungan ke printer terputus. Struk mungkin tidak lengkap, coba cetak lagi.');
       }
-    } catch { lepasPrinter(); throw new Error('Sambungan ke printer terputus. Struk mungkin tidak lengkap, coba cetak lagi.'); }
+    }
   } finally { PRN.sibuk = false; }
 }
 // isi struk dalam perintah ESC/POS; lebar 32 huruf (58 mm) atau 48 huruf (80 mm)
@@ -465,18 +494,17 @@ function bantuanBt() {
 }
 const pilihPrinter = (id = '') => buka('Cetak pakai apa?', `<p class="redup">Pilihan ini diingat di perangkat ini. Bisa diganti di Pengaturan.</p><button class="btn utama besar" data-aksi="pakaiPrinter" data-m="bt" data-id="${id}">Printer Bluetooth</button><button class="btn besar" data-aksi="pakaiPrinter" data-m="sistem" data-id="${id}">Menu cetak HP / laptop</button>`);
 async function cetak(id) {
-  await simpanSn();
-  if (!PRN.cara) return pilihPrinter(id);
-  if (PRN.cara === 'sistem') return cetakSistem(id);
-  if (!navigator.bluetooth) return bantuanBt();
-  await sambungPrinter(); // sebelum mengambil data, karena browser hanya mengizinkan pilihan printer sesaat setelah tombol ditekan
-  await kirimPrinter(strukEsc(await api('GET', '/trx/' + id), S.toko)); toast('Struk dicetak');
+  if (PRN.cara !== 'bt' || !navigator.bluetooth) { await simpanSn(); return !PRN.cara ? pilihPrinter(id) : PRN.cara === 'sistem' ? cetakSistem(id) : bantuanBt(); }
+  await jagaCetak(async () => {
+    const siap = sambungPrinter(); siap.catch(() => {}); // paling awal, karena browser hanya mengizinkan pilihan printer sesaat setelah tombol ditekan
+    await simpanSn(); const [t] = await Promise.all([api('GET', '/trx/' + id), siap]);
+    await kirimPrinter(strukEsc(t, S.toko)); toast('Struk dicetak');
+  }, `<button class="btn utama besar" data-aksi="cetak" data-id="${id}">Coba lagi</button>`);
 }
 async function tesCetak() {
   if (PRN.cara !== 'bt') return PRN.cara ? toast('Tes cetak hanya untuk printer Bluetooth.', 1) : pilihPrinter();
   if (!navigator.bluetooth) return bantuanBt();
-  await sambungPrinter();
-  await kirimPrinter(strukEsc({ no: 'TES CETAK', waktu: Date.now(), kasir: S.user.nama, status: 'selesai', metode: 'tunai', total: 12000, bayar: 20000, kembali: 8000, item: [{ nama: 'Contoh Pulsa', tujuan: '081234567890', nominal: 10000, harga: 12000, qty: 1, tipe: 'jasa', kategori: 'pulsa', potong: 0 }], potong: 0 }, S.toko)); toast('Tes cetak terkirim');
+  await jagaCetak(async () => { await kirimPrinter(strukEsc({ no: 'TES CETAK', waktu: Date.now(), kasir: S.user.nama, status: 'selesai', metode: 'tunai', total: 12000, bayar: 20000, kembali: 8000, item: [{ nama: 'Contoh Pulsa', tujuan: '081234567890', nominal: 10000, harga: 12000, qty: 1, tipe: 'jasa', kategori: 'pulsa', potong: 0 }], potong: 0 }, S.toko)); toast('Tes cetak terkirim'); }, '<button class="btn utama besar" data-aksi="tesCetak">Coba lagi</button>');
 }
 const kotakPrinter = () => `<section class="kotak"><h2>Printer di perangkat ini</h2><p class="kecil redup" style="margin:6px 0 12px">${PRN.cara === 'bt' ? 'Memakai printer Bluetooth.' : PRN.cara ? 'Memakai menu cetak perangkat.' : 'Belum dipilih.'}</p><div class="dua"><button class="btn" data-aksi="gantiPrinter">Ganti printer</button><button class="btn" data-aksi="tesCetak">Tes cetak</button></div></section>`;
 
