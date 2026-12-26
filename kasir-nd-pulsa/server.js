@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { db, DATA_DIR, semua, satu, jalan, sisip, atomik, setelan, tanggal, backupHarian } from './db.js';
+import { db, DATA_DIR, semua, satu, jalan, sisip, atomik, setelan, tanggal, backupHarian, siapkanDagang } from './db.js';
 import { AKUN, PRODUK } from './contoh.js';
 import { excel } from './excel.js';
 
@@ -40,6 +40,7 @@ const pilih = (v, daftar, nama) => daftar.includes(v) ? v : tolak(`${nama} tidak
 const tglOk = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v : tolak('Tanggal tidak valid.');
 const rp = n => 'Rp' + Math.abs(n).toLocaleString('id-ID');
 const KATEGORI = ['pulsa', 'data', 'tembak', 'pln', 'ewallet', 'game', 'perdana', 'aksesoris', 'jasa', 'tagihan', 'lainnya'];
+const KATEGORI_DAGANG = ['susu', 'kopi', 'minuman', 'makanan', 'lainnya'];
 
 // ---------- akun pengguna dan sesi ----------
 const UMUR = 30 * 86400e3;
@@ -73,12 +74,17 @@ function catatGagal(kunci) {
   gagal.set(kunci, g && g.sampai > n ? { kali: g.kali + 1, sampai: g.sampai } : { kali: 1, sampai: n + 600e3 });
 }
 
+// usaha yang sedang dibuka: konter (bawaan) atau dagang
+const usahaReq = req => (req.headers['x-usaha'] || req.query.usaha) === 'dagang' ? 'dagang' : 'konter';
+const toko = us => { const { nama_dagang, ...s } = setelan(); return us === 'dagang' ? { ...s, nama: nama_dagang } : s; };
+
 const api = express.Router();
 app.use('/api', api);
 api.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
   // penolak permintaan lintas situs
   if (req.method !== 'GET' && req.headers['x-kasir'] !== '1') return res.status(403).json({ pesan: 'Permintaan ditolak.' });
+  req.us = usahaReq(req);
   const t = ambilToken(req);
   req.u = t ? satu('SELECT p.id,p.nama,p.username,p.peran FROM sesi s JOIN pengguna p ON p.id=s.user_id WHERE s.token=? AND s.habis>? AND p.aktif=1', kunciSesi(halaman(req), t), Date.now()) : null;
   if (req.u) { req.u.pemilik = req.u.peran === 'pemilik'; if (halaman(req) === 'kasir') req.u.peran = 'kasir'; else if (!req.u.pemilik) req.u = null; }
@@ -90,7 +96,7 @@ const pemilik = (req, res, next) => !req.u ? res.status(401).json({ pesan: 'Sila
 
 const perluSetup = () => !satu('SELECT 1 x FROM pengguna LIMIT 1');
 const KODE = String(process.env.KODE_SETUP || '').trim();
-api.get('/awal', h(req => ({ perluSetup: perluSetup(), pakaiKode: !!KODE, user: req.u, toko: req.u ? setelan() : { nama: setelan().nama } })));
+api.get('/awal', h(req => ({ perluSetup: perluSetup(), pakaiKode: !!KODE, user: req.u, toko: req.u ? toko(req.us) : { nama: setelan().nama } })));
 api.post('/setup', h((req, res) => {
   batasi('setup:' + req.ip, 10);
   if (KODE && String(req.body.kode || '').trim() !== KODE) { catatGagal('setup:' + req.ip); tolak('Kode pemasangan salah.'); }
@@ -100,6 +106,7 @@ api.post('/setup', h((req, res) => {
     const id = sisip('pengguna', o);
     const akun = AKUN.map(([nama, jenis]) => sisip('akun', { nama, jenis }));
     if (req.body.contoh) for (const { akun: i, ...p } of PRODUK) sisip('produk', { ...p, akun_id: i === undefined ? null : akun[i] });
+    siapkanDagang();
     return id;
   });
   mulaiSesi(req, res, id, 'owner');
@@ -132,8 +139,8 @@ function mutasi(akunId, jumlah, jenis, ket, userId, trxId = null) {
   const waktu = Date.now();
   sisip('mutasi', { akun_id: akunId, waktu, tgl: tanggal(waktu), jumlah, saldo: satu('SELECT saldo FROM akun WHERE id=?', akunId).saldo, jenis, ket, trx_id: trxId, user_id: userId });
 }
-const akunAda = id => satu('SELECT * FROM akun WHERE id=? AND aktif=1', Number(id) || 0) || tolak('Akun saldo tidak ditemukan.');
-const akunKas = () => satu("SELECT * FROM akun WHERE jenis='kas' ORDER BY id LIMIT 1");
+const akunAda = (id, us) => satu('SELECT * FROM akun WHERE id=? AND usaha=? AND aktif=1', Number(id) || 0, us) || tolak('Akun saldo tidak ditemukan.');
+const akunKas = us => satu("SELECT * FROM akun WHERE jenis='kas' AND usaha=? ORDER BY id LIMIT 1", us);
 function geserStok(produkId, qty, jenis, ket, userId) {
   if (!qty) return;
   jalan('UPDATE produk SET stok=stok+? WHERE id=?', qty, produkId);
@@ -151,47 +158,56 @@ function bacaTarif(v) {
   t.forEach(([b], i) => { if (i && (t[i - 1][0] === null || (b !== null && b <= t[i - 1][0]))) tolak('Urutkan tarif dari nominal terkecil.'); });
   return t;
 }
-api.get('/produk', masuk, h(req => semua('SELECT * FROM produk WHERE aktif=1 ORDER BY kategori, operator, harga, nama').map(p => { p.tarif = JSON.parse(p.tarif); if (req.u.peran !== 'pemilik') delete p.modal; return p; })));
-function bacaProduk(b, id) {
+api.get('/produk', masuk, h(req => semua('SELECT * FROM produk WHERE aktif=1 AND usaha=? ORDER BY kategori, operator, harga, nama', req.us).map(p => { p.tarif = JSON.parse(p.tarif); if (req.u.peran !== 'pemilik') delete p.modal; return p; })));
+// foto dari HP dikecilkan di browser lalu disimpan di database, jadi ikut tercadangkan
+function simpanFoto(v) {
+  if (!v) return '';
+  const m = /^data:(image\/(?:jpeg|webp|png));base64,([A-Za-z0-9+/]+=*)$/.exec(String(v)); if (!m || m[2].length > 6e5) tolak('Foto tidak bisa dipakai. Coba foto lain.');
+  return '/foto/' + sisip('foto', { id: crypto.randomInt(1, 2 ** 47), tipe: m[1], isi: Buffer.from(m[2], 'base64') });
+}
+const produkAda = (id, us) => satu('SELECT * FROM produk WHERE id=? AND usaha=? AND aktif=1', Number(id) || 0, us) || tolak('Produk tidak ditemukan.', 404);
+function bacaProduk(b, us, id) {
   const o = {
-    nama: teks(b.nama, 'Nama produk', { wajib: true, maks: 80 }), kategori: pilih(b.kategori, KATEGORI, 'Kategori'), operator: teks(b.operator, 'Operator', { maks: 30 }),
-    tipe: pilih(b.tipe, ['digital', 'fisik', 'jasa', 'tarik'], 'Tipe'), modal: uang(b.modal, 'Modal'), harga: uang(b.harga, 'Harga jual'),
+    nama: teks(b.nama, 'Nama produk', { wajib: true, maks: 80 }), kategori: pilih(b.kategori, us === 'dagang' ? KATEGORI_DAGANG : KATEGORI, 'Kategori'), operator: teks(b.operator, 'Operator', { maks: 30 }),
+    tipe: us === 'dagang' ? 'fisik' : pilih(b.tipe, ['digital', 'fisik', 'jasa', 'tarik'], 'Tipe'), modal: uang(b.modal, 'Modal'), harga: uang(b.harga, 'Harga jual'),
     stok_min: uang(b.stok_min, 'Batas stok', { maks: 1e6 }), barcode: teks(b.barcode, 'Barcode', { maks: 40 }), akun_id: null,
   };
   if (o.kategori === 'tembak') o.tipe = 'jasa'; // tembak paket selalu diisi manual: modal dan admin
   const t = o.kategori !== 'tembak' && ['jasa', 'tarik'].includes(o.tipe) ? bacaTarif(b.tarif) : [];
   o.tarif = JSON.stringify(t); if (t.length) o.harga = t[0][1];
-  if (o.tipe !== 'fisik') o.akun_id = akunAda(b.akun_id).id;
+  if (o.tipe !== 'fisik') o.akun_id = akunAda(b.akun_id, us).id;
   if (o.tipe === 'tarik' && satu('SELECT jenis FROM akun WHERE id=?', o.akun_id).jenis === 'kas') tolak('Tarik tunai butuh rekening penerima, bukan kas.');
-  if (o.barcode && satu('SELECT 1 x FROM produk WHERE barcode=? AND aktif=1 AND id<>?', o.barcode, id || 0)) tolak('Barcode sudah dipakai produk lain.');
+  if (o.barcode && satu('SELECT 1 x FROM produk WHERE barcode=? AND usaha=? AND aktif=1 AND id<>?', o.barcode, us, id || 0)) tolak('Barcode sudah dipakai produk lain.');
   return o;
 }
 api.post('/produk', pemilik, h(req => {
-  const o = bacaProduk(req.body), stok = o.tipe === 'fisik' ? uang(req.body.stok, 'Stok', { maks: 1e6 }) : 0;
-  return atomik(() => { const id = sisip('produk', o); geserStok(id, stok, 'awal', 'Stok awal', req.u.id); return { id }; });
+  const o = { ...bacaProduk(req.body, req.us), usaha: req.us }, stok = o.tipe === 'fisik' ? uang(req.body.stok, 'Stok', { maks: 1e6 }) : 0;
+  return atomik(() => { o.foto = simpanFoto(req.body.foto); const id = sisip('produk', o); geserStok(id, stok, 'awal', 'Stok awal', req.u.id); return { id }; });
 }));
-api.put('/produk/:id', pemilik, h(req => {
-  const lama = satu('SELECT * FROM produk WHERE id=? AND aktif=1', Number(req.params.id)) || tolak('Produk tidak ditemukan.', 404);
-  const o = bacaProduk(req.body, lama.id);
+api.put('/produk/:id', pemilik, h(req => atomik(() => {
+  const lama = produkAda(req.params.id, req.us);
+  const o = bacaProduk(req.body, req.us, lama.id);
   if (lama.stok && o.tipe !== 'fisik') tolak('Stok harus 0 sebelum tipe barang diubah.');
+  if (req.body.foto !== undefined) { o.foto = simpanFoto(req.body.foto); const f = /^\/foto\/(\d+)$/.exec(lama.foto); if (f) jalan('DELETE FROM foto WHERE id=?', Number(f[1])); }
   jalan(`UPDATE produk SET ${Object.keys(o).map(k => k + '=?').join(',')} WHERE id=?`, ...Object.values(o), lama.id);
-}));
-api.delete('/produk/:id', pemilik, h(req => { jalan('UPDATE produk SET aktif=0 WHERE id=?', Number(req.params.id)); }));
+})));
+api.delete('/produk/:id', pemilik, h(req => { jalan('UPDATE produk SET aktif=0 WHERE id=?', produkAda(req.params.id, req.us).id); }));
 api.get('/produk/:id/stok', masuk, h(req => semua('SELECT l.waktu,l.qty,l.stok,l.jenis,l.ket,u.nama oleh FROM stok_log l LEFT JOIN pengguna u ON u.id=l.user_id WHERE l.produk_id=? ORDER BY l.id DESC LIMIT 15', Number(req.params.id) || 0)));
 // Karyawan boleh mengatur jumlah stok, tetapi modal dan saldo hanya berubah lewat halaman owner.
 api.post('/produk/:id/stok', masuk, h(req => atomik(() => {
-  const p = satu("SELECT * FROM produk WHERE id=? AND aktif=1 AND tipe='fisik'", Number(req.params.id)) || tolak('Barang tidak ditemukan.', 404);
+  const p = produkAda(req.params.id, req.us); if (p.tipe !== 'fisik') tolak('Barang tidak ditemukan.', 404);
   const b = req.body, ket = teks(b.ket, 'Keterangan');
   if (pilih(b.jenis, ['masuk', 'koreksi'], 'Jenis') === 'koreksi') return geserStok(p.id, uang(b.qty, 'Jumlah stok', { maks: 1e6 }) - p.stok, 'koreksi', ket || 'Hitung ulang', req.u.id);
   const owner = req.u.peran === 'pemilik', qty = uang(b.qty, 'Jumlah', { min: 1, maks: 1e6 }), beli = owner ? uang(b.modal, 'Harga beli') : p.modal, ada = Math.max(0, p.stok);
   if (owner) jalan('UPDATE produk SET modal=? WHERE id=?', Math.round((ada * p.modal + qty * beli) / (ada + qty)), p.id); // rata-rata tertimbang
   geserStok(p.id, qty, 'masuk', ket || 'Belanja stok', req.u.id);
-  if (owner && b.akun_id) mutasi(akunAda(b.akun_id).id, -qty * beli, 'belanja', `${p.nama} x${qty}`, req.u.id);
+  if (owner && b.akun_id) mutasi(akunAda(b.akun_id, req.us).id, -qty * beli, 'belanja', `${p.nama} x${qty}`, req.u.id);
 })));
 
 // ---------- pelanggan dan utang ----------
-const SQL_UTANG = "(SELECT COALESCE(SUM(utang),0) FROM trx WHERE pelanggan_id=p.id AND status='selesai') - (SELECT COALESCE(SUM(jumlah),0) FROM utang_bayar WHERE pelanggan_id=p.id)";
-const pelangganAda = id => satu(`SELECT p.*, ${SQL_UTANG} utang FROM pelanggan p WHERE id=? AND aktif=1`, Number(id) || 0) || tolak('Pelanggan tidak ditemukan.', 404);
+// daftar pelanggan dipakai bersama, tetapi utangnya dihitung per usaha. us hanya 'konter' atau 'dagang' (lihat usahaReq)
+const SQL_UTANG = us => `(SELECT COALESCE(SUM(utang),0) FROM trx WHERE pelanggan_id=p.id AND status='selesai' AND usaha='${us}') - (SELECT COALESCE(SUM(b.jumlah),0) FROM utang_bayar b JOIN akun a ON a.id=b.akun_id WHERE b.pelanggan_id=p.id AND a.usaha='${us}')`;
+const pelangganAda = (id, us) => satu(`SELECT p.*, ${SQL_UTANG(us)} utang FROM pelanggan p WHERE id=? AND aktif=1`, Number(id) || 0) || tolak('Pelanggan tidak ditemukan.', 404);
 // nomor: nomor selain HP milik pelanggan (token PLN, PDAM, rekening, ...), jenis: kategorinya
 const JENIS_NOMOR = { pln: 'Token PLN', pdam: 'PDAM', bank: 'Rekening', ewallet: 'E-wallet', game: 'ID game', lainnya: 'Nomor lain' };
 const bacaPelanggan = b => {
@@ -199,23 +215,23 @@ const bacaPelanggan = b => {
   const jenis = nomor ? String(b.jenis || 'lainnya') : ''; if (nomor && !Object.hasOwn(JENIS_NOMOR, jenis)) tolak('Kategori nomor tidak dikenal.');
   return { nama: teks(b.nama, 'Nama pelanggan', { wajib: true, maks: 60 }), hp: String(b.hp || '').replace(/[^\d+]/g, '').slice(0, 16), catatan: teks(b.catatan, 'Catatan', { maks: 200 }), jenis, nomor };
 };
-api.get('/pelanggan', masuk, h(() => semua(`SELECT p.*, ${SQL_UTANG} utang FROM pelanggan p WHERE aktif=1 ORDER BY utang DESC, nama`)));
+api.get('/pelanggan', masuk, h(req => semua(`SELECT p.*, ${SQL_UTANG(req.us)} utang FROM pelanggan p WHERE aktif=1 ORDER BY utang DESC, nama`)));
 api.get('/pelanggan.xlsx', pemilik, h((req, res) => {
-  const d = semua(`SELECT p.*, ${SQL_UTANG} utang FROM pelanggan p WHERE aktif=1 ORDER BY nama COLLATE NOCASE, id`);
+  const d = semua(`SELECT p.*, ${SQL_UTANG(req.us)} utang FROM pelanggan p WHERE aktif=1 ORDER BY nama COLLATE NOCASE, id`);
   res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="pelanggan-${tanggal()}.xlsx"`, 'Cache-Control': 'no-store' });
   res.send(excel('Pelanggan', [['No', 6], ['Nama', 34], ['Nomor HP', 18], ['Kategori nomor lain', 20], ['Nomor lain', 22], ['Catatan', 32], ['Utang (Rp)', 14]], d.map((p, i) => [i + 1, p.nama, p.hp, JENIS_NOMOR[p.jenis] || '', p.nomor, p.catatan, p.utang])));
 }));
 api.post('/pelanggan', masuk, h(req => ({ id: sisip('pelanggan', bacaPelanggan(req.body)) })));
-api.put('/pelanggan/:id', masuk, h(req => { const p = pelangganAda(req.params.id), o = bacaPelanggan(req.body); jalan('UPDATE pelanggan SET nama=?,hp=?,catatan=?,jenis=?,nomor=? WHERE id=?', o.nama, o.hp, o.catatan, o.jenis, o.nomor, p.id); }));
-api.delete('/pelanggan/:id', pemilik, h(req => { const p = pelangganAda(req.params.id); if (p.utang) tolak('Utang pelanggan ini belum nol.'); jalan('UPDATE pelanggan SET aktif=0 WHERE id=?', p.id); }));
+api.put('/pelanggan/:id', masuk, h(req => { const p = pelangganAda(req.params.id, req.us), o = bacaPelanggan(req.body); jalan('UPDATE pelanggan SET nama=?,hp=?,catatan=?,jenis=?,nomor=? WHERE id=?', o.nama, o.hp, o.catatan, o.jenis, o.nomor, p.id); }));
+api.delete('/pelanggan/:id', pemilik, h(req => { const p = pelangganAda(req.params.id, 'konter'); if (p.utang || pelangganAda(p.id, 'dagang').utang) tolak('Utang pelanggan ini belum nol.'); jalan('UPDATE pelanggan SET aktif=0 WHERE id=?', p.id); }));
 api.get('/pelanggan/:id', masuk, h(req => {
-  const p = pelangganAda(req.params.id);
-  p.trx = semua('SELECT id,no,waktu,total,utang,status FROM trx WHERE pelanggan_id=? ORDER BY id DESC LIMIT 50', p.id);
-  p.bayar = semua('SELECT b.id,b.waktu,b.jumlah,a.nama akun FROM utang_bayar b JOIN akun a ON a.id=b.akun_id WHERE pelanggan_id=? ORDER BY b.id DESC LIMIT 50', p.id);
+  const p = pelangganAda(req.params.id, req.us);
+  p.trx = semua('SELECT id,no,waktu,total,utang,status FROM trx WHERE pelanggan_id=? AND usaha=? ORDER BY id DESC LIMIT 50', p.id, req.us);
+  p.bayar = semua('SELECT b.id,b.waktu,b.jumlah,a.nama akun FROM utang_bayar b JOIN akun a ON a.id=b.akun_id WHERE pelanggan_id=? AND a.usaha=? ORDER BY b.id DESC LIMIT 50', p.id, req.us);
   return p;
 }));
 api.post('/pelanggan/:id/bayar', masuk, h(req => atomik(() => {
-  const p = pelangganAda(req.params.id), jumlah = uang(req.body.jumlah, 'Jumlah bayar', { min: 1 }), a = akunAda(req.body.akun_id);
+  const p = pelangganAda(req.params.id, req.us), jumlah = uang(req.body.jumlah, 'Jumlah bayar', { min: 1 }), a = akunAda(req.body.akun_id, req.us);
   if (jumlah > p.utang) tolak(`Utang hanya ${rp(p.utang)}.`);
   sisip('utang_bayar', { pelanggan_id: p.id, waktu: Date.now(), jumlah, akun_id: a.id, user_id: req.u.id });
   mutasi(a.id, jumlah, 'bayar utang', p.nama, req.u.id);
@@ -229,10 +245,10 @@ api.post('/trx', masuk, h(req => atomik(() => {
   const dobel = satu('SELECT id FROM trx WHERE kunci=?', kunci); // koneksi putus lalu dikirim ulang: jangan dicatat dua kali
   if (dobel) return detail(dobel.id, req.u);
   if (!Array.isArray(b.item) || !b.item.length || b.item.length > 100) tolak('Keranjang masih kosong.');
-  const metode = pilih(b.metode, ['tunai', 'qris', 'transfer', 'utang'], 'Metode bayar'), kas = akunKas();
+  const metode = pilih(b.metode, ['tunai', 'qris', 'transfer', 'utang'], 'Metode bayar'), kas = akunKas(req.us);
   const butuh = new Map();
   const item = b.item.map(x => {
-    const p = satu('SELECT * FROM produk WHERE id=? AND aktif=1', Number(x.id) || 0) || tolak('Ada produk yang sudah dihapus. Muat ulang halaman.');
+    const p = satu('SELECT * FROM produk WHERE id=? AND usaha=? AND aktif=1', Number(x.id) || 0, req.us) || tolak('Ada produk yang sudah dihapus. Muat ulang halaman.');
     const r = { p, nama: p.nama, tujuan: teks(x.tujuan, 'Tujuan', { maks: 60 }), bank: teks(x.bank, 'Bank', { maks: 40 }), penerima: teks(x.penerima, 'Nama', { maks: 60 }), hp: x.hp ? hpOk(x.hp) : '', sn: teks(x.sn, 'SN', { maks: 80 }), qty: 1, modal: p.modal, harga: p.harga, nominal: 0, potong: 0 };
     if (p.tipe === 'fisik') {
       r.qty = uang(x.qty, 'Jumlah', { min: 1, maks: 10000 }); r.tujuan = r.bank = r.penerima = r.hp = '';
@@ -260,7 +276,7 @@ api.post('/trx', masuk, h(req => atomik(() => {
   const diskon = uang(b.diskon, 'Diskon'); if (diskon > subtotal - potong) tolak('Diskon melebihi total belanja.');
   const total = subtotal - diskon, tagih = total - potong;
   let plg = null;
-  if (b.pelanggan_id) plg = pelangganAda(b.pelanggan_id).id;
+  if (b.pelanggan_id) plg = pelangganAda(b.pelanggan_id, req.us).id;
   else if (b.pelanggan?.nama) {
     const o = bacaPelanggan(b.pelanggan);
     plg = satu('SELECT id FROM pelanggan WHERE nama=? COLLATE NOCASE AND aktif=1 AND (hp=? OR ?=\'\')', o.nama, o.hp, o.hp)?.id || sisip('pelanggan', o);
@@ -268,11 +284,11 @@ api.post('/trx', masuk, h(req => atomik(() => {
   let bayar, kembali = 0, utang = 0, akun = kas;
   if (metode === 'tunai') { bayar = uang(b.bayar, 'Uang diterima'); if (bayar < tagih) tolak('Uang diterima kurang.'); kembali = bayar - tagih; bayar += potong; }
   else if (metode === 'utang') { if (!plg) tolak('Isi nama pelanggan untuk mencatat utang.'); bayar = uang(b.bayar, 'Uang muka'); if (bayar >= tagih) tolak('Uang muka sudah menutup total. Pilih metode Tunai.'); utang = tagih - bayar; bayar += potong; }
-  else { bayar = total; akun = akunAda(b.akun_id); if (akun.jenis === 'kas') tolak('Pilih rekening atau e-wallet penerima.'); }
-  const waktu = Date.now(), tgl = tanggal(waktu), awalan = `ND-${tgl.slice(2).replaceAll('-', '')}-`;
+  else { bayar = total; akun = akunAda(b.akun_id, req.us); if (akun.jenis === 'kas') tolak('Pilih rekening atau e-wallet penerima.'); }
+  const waktu = Date.now(), tgl = tanggal(waktu), awalan = `${req.us === 'dagang' ? 'UD' : 'ND'}-${tgl.slice(2).replaceAll('-', '')}-`;
   const urut = (satu('SELECT MAX(CAST(substr(no,11) AS INTEGER)) n FROM trx WHERE no >= ? AND no < ?', awalan, awalan + ':').n || 0) + 1;
   const no = awalan + String(urut).padStart(4, '0');
-  const id = sisip('trx', { no, kunci, waktu, tgl, user_id: req.u.id, pelanggan_id: plg, subtotal, diskon, total, modal, laba: total - modal, metode, akun_id: akun.id, bayar, kembali, utang, catatan: teks(b.catatan, 'Catatan', { maks: 200 }) });
+  const id = sisip('trx', { usaha: req.us, no, kunci, waktu, tgl, user_id: req.u.id, pelanggan_id: plg, subtotal, diskon, total, modal, laba: total - modal, metode, akun_id: akun.id, bayar, kembali, utang, catatan: teks(b.catatan, 'Catatan', { maks: 200 }) });
   mutasi(akun.id, bayar - kembali - potong, 'penjualan', no, req.u.id, id);
   mutasi(kas.id, potong, 'penjualan', `${no} admin dipotong`, req.u.id, id);
   for (const r of item) {
@@ -295,8 +311,8 @@ function detail(id, u) {
 }
 api.get('/trx', masuk, h(req => {
   const dari = tglOk(req.query.dari), sampai = tglOk(req.query.sampai), q = '%' + teks(req.query.q, 'Cari').replace(/[\\%_]/g, '\\$&') + '%';
-  const saring = `FROM trx t LEFT JOIN pelanggan p ON p.id=t.pelanggan_id WHERE t.tgl BETWEEN ? AND ? AND (t.no LIKE ? ESCAPE '\\' OR p.nama LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM item i WHERE i.trx_id=t.id AND (i.nama LIKE ? ESCAPE '\\' OR i.tujuan LIKE ? ESCAPE '\\' OR i.penerima || ' ' || i.hp LIKE ? ESCAPE '\\' OR i.sn LIKE ? ESCAPE '\\')))`;
-  const a = [dari, sampai, q, q, q, q, q, q];
+  const saring = `FROM trx t LEFT JOIN pelanggan p ON p.id=t.pelanggan_id WHERE t.usaha=? AND t.tgl BETWEEN ? AND ? AND (t.no LIKE ? ESCAPE '\\' OR p.nama LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM item i WHERE i.trx_id=t.id AND (i.nama LIKE ? ESCAPE '\\' OR i.tujuan LIKE ? ESCAPE '\\' OR i.penerima || ' ' || i.hp LIKE ? ESCAPE '\\' OR i.sn LIKE ? ESCAPE '\\')))`;
+  const a = [req.us, dari, sampai, q, q, q, q, q, q];
   return {
     ...satu(`SELECT COUNT(*) jumlah, COALESCE(SUM(CASE WHEN t.status='selesai' THEN t.total END),0) total ${saring}`, ...a),
     data: semua(`SELECT t.id,t.no,t.waktu,t.total,t.metode,t.status,p.nama pelanggan, (SELECT nama FROM pengguna WHERE id=t.user_id) kasir, (SELECT group_concat(nama || CASE WHEN bank<>'' THEN ' · '||bank ELSE '' END || CASE WHEN tujuan<>'' THEN ' · '||tujuan ELSE '' END || CASE WHEN penerima<>'' THEN ' · '||penerima ELSE '' END, ', ') FROM item WHERE trx_id=t.id) isi ${saring} ORDER BY t.id DESC LIMIT 300`, ...a),
@@ -307,7 +323,7 @@ api.put('/item/:id/sn', masuk, h(req => { jalan('UPDATE item SET sn=? WHERE id=?
 api.post('/trx/:id/batal', pemilik, h(req => atomik(() => {
   const t = satu('SELECT * FROM trx WHERE id=?', Number(req.params.id)) || tolak('Transaksi tidak ditemukan.', 404);
   if (t.status !== 'selesai') tolak('Transaksi ini sudah dibatalkan.');
-  if (t.utang && pelangganAda(t.pelanggan_id).utang < t.utang) tolak('Utang transaksi ini sudah dicicil, jadi tidak bisa dibatalkan.');
+  if (t.utang && pelangganAda(t.pelanggan_id, t.usaha).utang < t.utang) tolak('Utang transaksi ini sudah dicicil, jadi tidak bisa dibatalkan.');
   const alasan = teks(req.body.alasan, 'Alasan', { wajib: true });
   for (const m of semua('SELECT akun_id, SUM(jumlah) n FROM mutasi WHERE trx_id=? GROUP BY akun_id', t.id)) mutasi(m.akun_id, -m.n, 'pembatalan', t.no, req.u.id, t.id);
   for (const i of semua("SELECT produk_id,qty FROM item WHERE trx_id=? AND tipe='fisik'", t.id)) geserStok(i.produk_id, i.qty, 'batal', t.no, req.u.id);
@@ -316,64 +332,64 @@ api.post('/trx/:id/batal', pemilik, h(req => atomik(() => {
 })));
 
 // ---------- akun saldo ----------
-api.get('/akun', masuk, h(req => semua('SELECT id,nama,jenis,saldo FROM akun WHERE aktif=1 ORDER BY id').map(a => { if (req.u.peran !== 'pemilik' && a.jenis === 'bank') delete a.saldo; return a; })));
+api.get('/akun', masuk, h(req => semua('SELECT id,nama,jenis,saldo FROM akun WHERE aktif=1 AND usaha=? ORDER BY id', req.us).map(a => { if (req.u.peran !== 'pemilik' && a.jenis === 'bank') delete a.saldo; return a; })));
 const bacaAkun = b => ({ nama: teks(b.nama, 'Nama akun', { wajib: true, maks: 40 }), jenis: pilih(b.jenis, ['bank', 'ewallet', 'server'], 'Jenis') });
-api.post('/akun', pemilik, h(req => { const o = bacaAkun(req.body), s = uang(req.body.saldo, 'Saldo'); return atomik(() => { const id = sisip('akun', o); mutasi(id, s, 'saldo awal', '', req.u.id); return { id }; }); }));
-api.put('/akun/:id', pemilik, h(req => { const a = akunAda(req.params.id); jalan('UPDATE akun SET nama=? WHERE id=?', teks(req.body.nama, 'Nama akun', { wajib: true, maks: 40 }), a.id); }));
+api.post('/akun', pemilik, h(req => { const o = { ...bacaAkun(req.body), usaha: req.us }, s = uang(req.body.saldo, 'Saldo'); return atomik(() => { const id = sisip('akun', o); mutasi(id, s, 'saldo awal', '', req.u.id); return { id }; }); }));
+api.put('/akun/:id', pemilik, h(req => { const a = akunAda(req.params.id, req.us); jalan('UPDATE akun SET nama=? WHERE id=?', teks(req.body.nama, 'Nama akun', { wajib: true, maks: 40 }), a.id); }));
 api.delete('/akun/:id', pemilik, h(req => atomik(() => {
-  const a = akunAda(req.params.id);
+  const a = akunAda(req.params.id, req.us);
   if (a.jenis === 'kas') tolak('Kas laci tidak bisa dihapus.');
   if (a.saldo) tolak('Saldo harus 0 sebelum akun dihapus.');
   if (satu('SELECT 1 x FROM produk WHERE akun_id=? AND aktif=1', a.id)) tolak('Masih ada produk yang memakai akun ini.');
   jalan('UPDATE akun SET aktif=0 WHERE id=?', a.id);
 })));
 api.post('/akun/pindah', pemilik, h(req => atomik(() => {
-  const a = akunAda(req.body.dari), b = akunAda(req.body.ke), n = uang(req.body.jumlah, 'Jumlah', { min: 1 }), biaya = uang(req.body.biaya, 'Biaya admin');
+  const a = akunAda(req.body.dari, req.us), b = akunAda(req.body.ke, req.us), n = uang(req.body.jumlah, 'Jumlah', { min: 1 }), biaya = uang(req.body.biaya, 'Biaya admin');
   if (a.id === b.id) tolak('Pilih dua akun yang berbeda.');
   mutasi(a.id, -n, 'pindah saldo', 'ke ' + b.nama, req.u.id); mutasi(b.id, n, 'pindah saldo', 'dari ' + a.nama, req.u.id);
   if (biaya) { const waktu = Date.now(); sisip('pengeluaran', { waktu, tgl: tanggal(waktu), kategori: 'Biaya admin', ket: `${a.nama} ke ${b.nama}`, jumlah: biaya, akun_id: a.id, user_id: req.u.id }); mutasi(a.id, -biaya, 'pengeluaran', 'Biaya admin', req.u.id); }
 })));
-api.post('/akun/:id/sesuaikan', pemilik, h(req => atomik(() => { const a = akunAda(req.params.id); mutasi(a.id, uang(req.body.saldo, 'Saldo') - a.saldo, 'penyesuaian', teks(req.body.ket, 'Keterangan') || 'Disesuaikan', req.u.id); })));
-api.get('/akun/:id/mutasi', pemilik, h(req => semua('SELECT m.*, p.nama oleh FROM mutasi m LEFT JOIN pengguna p ON p.id=m.user_id WHERE akun_id=? ORDER BY m.id DESC LIMIT 200', Number(req.params.id))));
+api.post('/akun/:id/sesuaikan', pemilik, h(req => atomik(() => { const a = akunAda(req.params.id, req.us); mutasi(a.id, uang(req.body.saldo, 'Saldo') - a.saldo, 'penyesuaian', teks(req.body.ket, 'Keterangan') || 'Disesuaikan', req.u.id); })));
+api.get('/akun/:id/mutasi', pemilik, h(req => semua('SELECT m.*, p.nama oleh FROM mutasi m LEFT JOIN pengguna p ON p.id=m.user_id WHERE akun_id=? ORDER BY m.id DESC LIMIT 200', akunAda(req.params.id, req.us).id)));
 
 // ---------- pengeluaran ----------
-api.get('/pengeluaran', masuk, h(req => semua(`SELECT k.*, a.nama akun, p.nama oleh FROM pengeluaran k JOIN akun a ON a.id=k.akun_id LEFT JOIN pengguna p ON p.id=k.user_id WHERE k.batal=0 AND k.tgl BETWEEN ? AND ? ${req.u.peran === 'pemilik' ? '' : 'AND k.user_id=' + Number(req.u.id)} ORDER BY k.id DESC LIMIT 500`, tglOk(req.query.dari), tglOk(req.query.sampai))));
+api.get('/pengeluaran', masuk, h(req => semua(`SELECT k.*, a.nama akun, p.nama oleh FROM pengeluaran k JOIN akun a ON a.id=k.akun_id LEFT JOIN pengguna p ON p.id=k.user_id WHERE a.usaha='${req.us}' AND k.batal=0 AND k.tgl BETWEEN ? AND ? ${req.u.peran === 'pemilik' ? '' : 'AND k.user_id=' + Number(req.u.id)} ORDER BY k.id DESC LIMIT 500`, tglOk(req.query.dari), tglOk(req.query.sampai))));
 api.post('/pengeluaran', masuk, h(req => atomik(() => {
-  const a = req.u.peran === 'pemilik' ? akunAda(req.body.akun_id) : akunKas(), jumlah = uang(req.body.jumlah, 'Jumlah', { min: 1 }), waktu = Date.now();
+  const a = req.u.peran === 'pemilik' ? akunAda(req.body.akun_id, req.us) : akunKas(req.us), jumlah = uang(req.body.jumlah, 'Jumlah', { min: 1 }), waktu = Date.now();
   const kategori = teks(req.body.kategori, 'Kategori', { wajib: true, maks: 40 }), ket = teks(req.body.ket, 'Keterangan');
   sisip('pengeluaran', { waktu, tgl: tanggal(waktu), kategori, ket, jumlah, akun_id: a.id, user_id: req.u.id });
   mutasi(a.id, -jumlah, 'pengeluaran', [kategori, ket].filter(Boolean).join(': '), req.u.id);
 })));
 api.delete('/pengeluaran/:id', pemilik, h(req => atomik(() => {
-  const k = satu('SELECT * FROM pengeluaran WHERE id=? AND batal=0', Number(req.params.id)) || tolak('Pengeluaran tidak ditemukan.', 404);
+  const k = satu('SELECT k.* FROM pengeluaran k JOIN akun a ON a.id=k.akun_id WHERE k.id=? AND a.usaha=? AND k.batal=0', Number(req.params.id), req.us) || tolak('Pengeluaran tidak ditemukan.', 404);
   jalan('UPDATE pengeluaran SET batal=1 WHERE id=?', k.id); mutasi(k.akun_id, k.jumlah, 'pembatalan', 'Pengeluaran ' + k.kategori, req.u.id);
 })));
 
 // ---------- tutup kasir ----------
-function ringkasTutup() {
-  const kas = akunKas(), akhir = satu('SELECT * FROM tutup ORDER BY id DESC LIMIT 1'), sejak = akhir?.waktu || 0;
+function ringkasTutup(us) {
+  const kas = akunKas(us), akhir = satu('SELECT * FROM tutup WHERE usaha=? ORDER BY id DESC LIMIT 1', us), sejak = akhir?.waktu || 0;
   return {
     sejak, awal: akhir ? akhir.fisik : 0, sistem: kas.saldo,
-    metode: semua("SELECT metode, COUNT(*) jumlah, SUM(total) total FROM trx WHERE waktu>? AND status='selesai' GROUP BY metode", sejak),
+    metode: semua("SELECT metode, COUNT(*) jumlah, SUM(total) total FROM trx WHERE usaha=? AND waktu>? AND status='selesai' GROUP BY metode", us, sejak),
     kas: semua('SELECT jenis, SUM(jumlah) total FROM mutasi WHERE akun_id=? AND waktu>? GROUP BY jenis ORDER BY MIN(id)', kas.id, sejak),
   };
 }
-api.get('/tutup', masuk, h(req => ({ kini: ringkasTutup(), riwayat: semua(`SELECT t.*, p.nama oleh FROM tutup t JOIN pengguna p ON p.id=t.user_id ${req.u.peran === 'pemilik' ? '' : 'WHERE t.user_id=' + Number(req.u.id)} ORDER BY t.id DESC LIMIT 60`).map(t => ({ ...t, ringkas: JSON.parse(t.ringkas) })) })));
+api.get('/tutup', masuk, h(req => ({ kini: ringkasTutup(req.us), riwayat: semua(`SELECT t.*, p.nama oleh FROM tutup t JOIN pengguna p ON p.id=t.user_id WHERE t.usaha='${req.us}' ${req.u.peran === 'pemilik' ? '' : 'AND t.user_id=' + Number(req.u.id)} ORDER BY t.id DESC LIMIT 60`).map(t => ({ ...t, ringkas: JSON.parse(t.ringkas) })) })));
 api.post('/tutup', masuk, h(req => atomik(() => {
-  const fisik = uang(req.body.fisik, 'Uang di laci'), r = ringkasTutup(), kas = akunKas();
+  const fisik = uang(req.body.fisik, 'Uang di laci'), r = ringkasTutup(req.us), kas = akunKas(req.us);
   if (Number(req.body.sistem) !== r.sistem) tolak('Ada transaksi baru masuk. Periksa lagi angkanya lalu simpan.', 409);
   mutasi(kas.id, fisik - r.sistem, 'selisih kasir', 'Tutup kasir', req.u.id);
   // +1 md supaya mutasi selisih di atas tidak ikut ke periode berikutnya
-  sisip('tutup', { waktu: Date.now() + 1, sejak: r.sejak, user_id: req.u.id, sistem: r.sistem, fisik, selisih: fisik - r.sistem, ringkas: JSON.stringify(r), catatan: teks(req.body.catatan, 'Catatan', { maks: 200 }) });
+  sisip('tutup', { usaha: req.us, waktu: Date.now() + 1, sejak: r.sejak, user_id: req.u.id, sistem: r.sistem, fisik, selisih: fisik - r.sistem, ringkas: JSON.stringify(r), catatan: teks(req.body.catatan, 'Catatan', { maks: 200 }) });
 })));
 
 // ---------- laporan ----------
-function laporan(dari, sampai) {
-  const w = "t.status='selesai' AND t.tgl BETWEEN ? AND ?";
+function laporan(us, dari, sampai) {
+  const w = `t.usaha='${us}' AND t.status='selesai' AND t.tgl BETWEEN ? AND ?`;
   const s = satu(`SELECT COUNT(*) jumlah, COALESCE(SUM(total),0) omzet, COALESCE(SUM(laba),0) laba, COALESCE(SUM(diskon),0) diskon, COALESCE(SUM(utang),0) utang FROM trx t WHERE ${w}`, dari, sampai);
-  s.pengeluaran = satu('SELECT COALESCE(SUM(jumlah),0) n FROM pengeluaran WHERE batal=0 AND tgl BETWEEN ? AND ?', dari, sampai).n;
+  s.pengeluaran = satu('SELECT COALESCE(SUM(k.jumlah),0) n FROM pengeluaran k JOIN akun a ON a.id=k.akun_id WHERE a.usaha=? AND k.batal=0 AND k.tgl BETWEEN ? AND ?', us, dari, sampai).n;
   // selisih hitung laci ikut memengaruhi laba bersih
-  s.selisih = satu("SELECT COALESCE(SUM(jumlah),0) n FROM mutasi WHERE jenis='selisih kasir' AND tgl BETWEEN ? AND ?", dari, sampai).n;
+  s.selisih = satu("SELECT COALESCE(SUM(m.jumlah),0) n FROM mutasi m JOIN akun a ON a.id=m.akun_id WHERE a.usaha=? AND m.jenis='selisih kasir' AND m.tgl BETWEEN ? AND ?", us, dari, sampai).n;
   s.bersih = s.laba - s.pengeluaran + s.selisih;
   return {
     ringkas: s,
@@ -384,36 +400,36 @@ function laporan(dari, sampai) {
     metode: semua(`SELECT metode, COUNT(*) jumlah, SUM(total) omzet FROM trx t WHERE ${w} GROUP BY metode ORDER BY omzet DESC`, dari, sampai),
   };
 }
-api.get('/laporan', pemilik, h(req => laporan(tglOk(req.query.dari), tglOk(req.query.sampai))));
+api.get('/laporan', pemilik, h(req => laporan(req.us, tglOk(req.query.dari), tglOk(req.query.sampai))));
 api.get('/laporan.csv', pemilik, h((req, res) => {
   const dari = tglOk(req.query.dari), sampai = tglOk(req.query.sampai), zona = Number(setelan().zona) * 3600e3;
   // awalan ' mencegah isi sel dijalankan sebagai rumus oleh Excel
   const sel = v => typeof v === 'number' ? v : '"' + String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""') + '"';
-  const baris = semua("SELECT t.no,t.waktu,k.nama kasir,p.nama plg,i.nama,i.kategori,i.bank,i.tujuan,i.penerima,i.hp,i.sn,i.qty,i.modal*i.qty modal,i.harga*i.qty harga,(i.harga-i.modal)*i.qty laba,t.diskon,t.metode,t.status FROM item i JOIN trx t ON t.id=i.trx_id JOIN pengguna k ON k.id=t.user_id LEFT JOIN pelanggan p ON p.id=t.pelanggan_id WHERE t.tgl BETWEEN ? AND ? ORDER BY i.id", dari, sampai)
+  const baris = semua("SELECT t.no,t.waktu,k.nama kasir,p.nama plg,i.nama,i.kategori,i.bank,i.tujuan,i.penerima,i.hp,i.sn,i.qty,i.modal*i.qty modal,i.harga*i.qty harga,(i.harga-i.modal)*i.qty laba,t.diskon,t.metode,t.status FROM item i JOIN trx t ON t.id=i.trx_id JOIN pengguna k ON k.id=t.user_id LEFT JOIN pelanggan p ON p.id=t.pelanggan_id WHERE t.usaha=? AND t.tgl BETWEEN ? AND ? ORDER BY i.id", req.us, dari, sampai)
     .map(r => { r.waktu = new Date(r.waktu + zona).toISOString().slice(0, 19).replace('T', ' '); return Object.values(r).map(sel).join(';'); });
-  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="penjualan-${dari}-${sampai}.csv"` });
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="penjualan-${req.us}-${dari}-${sampai}.csv"` });
   res.send('\ufeff' + ['No;Waktu;Kasir;Pelanggan;Produk;Kategori;Bank;Tujuan;Atas nama;HP pelanggan;SN;Qty;Modal;Harga;Laba sebelum diskon;Diskon nota;Metode;Status', ...baris].join('\r\n'));
 }));
-api.get('/beranda', pemilik, h(() => {
+api.get('/beranda', pemilik, h(req => {
   const kini = tanggal(), awal = new Date(Date.parse(kini) - 13 * 86400e3).toISOString().slice(0, 10), kemarin = new Date(Date.parse(kini) - 86400e3).toISOString().slice(0, 10);
   return {
-    tgl: kini, hariIni: laporan(kini, kini).ringkas, kemarin: laporan(kemarin, kemarin).ringkas, harian: laporan(awal, kini).harian, awal,
-    akun: semua('SELECT id,nama,jenis,saldo FROM akun WHERE aktif=1 ORDER BY id'),
-    stok: semua("SELECT id,nama,stok,stok_min FROM produk WHERE aktif=1 AND tipe='fisik' AND stok<=stok_min ORDER BY stok, nama LIMIT 20"),
-    piutang: semua(`SELECT * FROM (SELECT p.id,p.nama,p.hp, ${SQL_UTANG} utang FROM pelanggan p WHERE aktif=1) WHERE utang>0 ORDER BY utang DESC`),
+    tgl: kini, hariIni: laporan(req.us, kini, kini).ringkas, kemarin: laporan(req.us, kemarin, kemarin).ringkas, harian: laporan(req.us, awal, kini).harian, awal,
+    akun: semua('SELECT id,nama,jenis,saldo FROM akun WHERE aktif=1 AND usaha=? ORDER BY id', req.us),
+    stok: semua("SELECT id,nama,stok,stok_min FROM produk WHERE usaha=? AND aktif=1 AND tipe='fisik' AND stok<=stok_min ORDER BY stok, nama LIMIT 20", req.us),
+    piutang: semua(`SELECT * FROM (SELECT p.id,p.nama,p.hp, ${SQL_UTANG(req.us)} utang FROM pelanggan p WHERE aktif=1) WHERE utang>0 ORDER BY utang DESC`),
   };
 }));
 
 // ---------- pengaturan ----------
 api.put('/setelan', pemilik, h(req => atomik(() => {
   const b = req.body, o = {
-    nama: teks(b.nama, 'Nama toko', { wajib: true, maks: 40 }), alamat: teks(b.alamat, 'Alamat', { maks: 160 }), hp: teks(b.hp, 'Nomor HP', { maks: 30 }), kaki: teks(b.kaki, 'Catatan struk', { maks: 160 }),
+    [req.us === 'dagang' ? 'nama_dagang' : 'nama']: teks(b.nama, 'Nama toko', { wajib: true, maks: 40 }), alamat: teks(b.alamat, 'Alamat', { maks: 160 }), hp: teks(b.hp, 'Nomor HP', { maks: 30 }), kaki: teks(b.kaki, 'Catatan struk', { maks: 160 }),
     kertas: pilih(String(b.kertas), ['58', '80'], 'Kertas'), zona: pilih(String(b.zona), ['7', '8', '9'], 'Zona waktu'),
   };
   for (const k of ['rekening', 'info']) if (b[k] !== undefined) o[k] = teks(b[k], 'Info toko', { maks: 3000 }).replace(/\r/g, '');
   if (b.qris !== undefined) { if (b.qris && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.qris)) tolak('Gambar QRIS harus PNG, JPG atau WebP.'); o.qris = b.qris || ''; }
   for (const [k, v] of Object.entries(o)) jalan('INSERT INTO setelan (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, v);
-  return setelan();
+  return toko(req.us);
 })));
 const hpBebas = (hp, id = 0) => { if (hp && satu('SELECT 1 x FROM pengguna WHERE hp=? AND id<>?', hp, id)) tolak('Nomor HP sudah dipakai akun lain.'); return hp; };
 const penggunaAda = id => satu("SELECT * FROM pengguna WHERE id=? AND dihapus=''", Number(id)) || tolak('Pengguna tidak ditemukan.', 404);
@@ -453,6 +469,10 @@ const HALAMAN = fs.readFileSync(path.join(PUBLIK, 'index.html'), 'utf8').replace
 const OWNER = HALAMAN.replace('<title>Kasir ND PULSA', '<title>Owner ND PULSA').replace('/manifest.webmanifest', '/owner.webmanifest');
 const kirim = isi => (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(isi);
 app.get(['/', '/index.html', '/kasir'], kirim(HALAMAN)); app.get('/owner', kirim(OWNER));
+app.get('/foto/:id', (req, res) => {
+  const f = satu('SELECT tipe,isi FROM foto WHERE id=?', Number(req.params.id) || 0); if (!f) return res.status(404).end();
+  res.set('Cache-Control', 'public, max-age=2592000, immutable').type(f.tipe).send(Buffer.from(f.isi));
+});
 app.use('/assets', express.static(path.join(ROOT, 'public/assets'), { maxAge: '30d' }));
 app.use(express.static(path.join(ROOT, 'public'), { setHeaders: r => r.setHeader('Cache-Control', 'no-cache') }));
 app.use((req, res) => res.redirect('/'));
@@ -463,6 +483,6 @@ app.use((e, req, res, next) => {
   res.status(kode).json({ pesan: e instanceof Salah ? e.message : kode < 500 ? 'Permintaan tidak valid.' : 'Terjadi kesalahan di server. Coba lagi.' });
 });
 
-backupHarian(); setInterval(backupHarian, 3600e3).unref();
+backupHarian(); siapkanDagang(); setInterval(backupHarian, 3600e3).unref();
 const port = process.env.PORT || 3000;
 export const server = app.listen(port, () => console.log(`Kasir ND PULSA berjalan di port ${port}, data di ${DATA_DIR}`));

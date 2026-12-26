@@ -51,3 +51,35 @@ Printer Bluetooth 58/80 mm dicetak langsung dari browser dengan perintah ESC/POS
 ## Logo
 
 `public/assets/logo/` berisi ikon aplikasi resmi tiap brand (sumber: Google Play), dipakai hanya untuk menandai layanan yang dijual. Merek dagang tetap milik pemiliknya. Logo dicocokkan otomatis dari isian Operator / merek, lalu dari nama produk (`LOGO` di `public/app.js`). Produk tanpa brand memakai ikon gambar.
+
+## Dua usaha: Konter dan Makanan & Minuman
+
+Tombol di atas halaman memilih usaha. Produk, akun saldo, transaksi (nomor `ND-` dan `UD-`), pengeluaran, tutup kasir, utang, dan laporan dipisah lewat kolom `usaha`; hanya daftar nama pelanggan dan akun pengguna yang dipakai bersama. Browser mengirim header `X-Usaha: dagang` (atau `?usaha=dagang` untuk unduhan).
+
+## Foto produk
+
+Pemilik bisa memasang foto per produk di Produk & stok, Ubah. Foto dikecilkan di browser dan disimpan di database.
+
+Foto bawaan di `public/assets/foto` berasal dari kontributor [Open Food Facts](https://world.openfoodfacts.org), lisensi [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), latarnya dibuang dan dipotong. Halaman asal tiap foto: `https://world.openfoodfacts.org/product/<barcode>`.
+
+- adem-sari: 8992772585026
+- aqua-1500ml: 8886008101091
+- aqua-600ml: 8886008101053
+- chocolatos: 8992775002735
+- cimory: 8993200666133
+- frisian-flag-besar: 8992753033720
+- frisian-flag-kecil: 8992753182008
+- golda: 8998866202893
+- indomilk-botol: 8992702005945
+- indomilk-kotak: 8993007006842
+- lasegar: 8999988778877
+- m-150: 8851123212021
+- milku: 8998866202725
+- milo: 8992696523067
+- nescafe: 8992696526051
+- power-f: 8998866500401
+- susu-beruang: 8992696404441
+- teh-botol: 8996006855145
+- teh-gelas: 8991102222006
+- teh-pucuk: 8996001600146
+- ultra-milk: 8998009010552
