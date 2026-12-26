@@ -94,3 +94,10 @@ test('tutup kasir dan laporan cocok dengan buku saldo', async () => {
   assert.equal(l.ringkas.bersih, l.ringkas.laba - 21000);
   assert.equal(l.kategori.reduce((x, y) => x + y.laba, 0) - l.ringkas.diskon, l.ringkas.laba);
 });
+test('info toko tersimpan dan hanya terlihat setelah masuk', async () => {
+  const b = { nama: 'ND', kertas: '58', zona: '7', rekening: 'BCA | 123 | Uji', info: 'Tri: aplikasi' };
+  assert.equal((await k('PUT', '/setelan', b)).kode, 403);
+  assert.equal((await a('PUT', '/setelan', b)).d.rekening, b.rekening);
+  assert.equal((await k('GET', '/awal')).d.toko.info, b.info);
+  assert.equal((await klien()('GET', '/awal')).d.toko.rekening, undefined);
+});

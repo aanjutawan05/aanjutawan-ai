@@ -88,7 +88,7 @@ export function atomik(fn) {
   try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
-const BAWAAN = { nama: 'Konter ND PULSA', alamat: '', hp: '', kaki: 'Terima kasih sudah berbelanja', kertas: '58', zona: '7', qris: '' };
+const BAWAAN = { nama: 'Konter ND PULSA', alamat: '', hp: '', kaki: 'Terima kasih sudah berbelanja', kertas: '58', zona: '7', qris: '', rekening: '', info: '' };
 export const setelan = () => Object.assign({}, BAWAAN, Object.fromEntries(semua('SELECT k,v FROM setelan').map(r => [r.k, r.v])));
 export const tanggal = (ms = Date.now()) => new Date(ms + Number(setelan().zona) * 3600e3).toISOString().slice(0, 10);
 

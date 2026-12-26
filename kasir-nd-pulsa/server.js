@@ -363,6 +363,7 @@ api.put('/setelan', pemilik, h(req => atomik(() => {
     nama: teks(b.nama, 'Nama toko', { wajib: true, maks: 40 }), alamat: teks(b.alamat, 'Alamat', { maks: 160 }), hp: teks(b.hp, 'Nomor HP', { maks: 30 }), kaki: teks(b.kaki, 'Catatan struk', { maks: 160 }),
     kertas: pilih(String(b.kertas), ['58', '80'], 'Kertas'), zona: pilih(String(b.zona), ['7', '8', '9'], 'Zona waktu'),
   };
+  for (const k of ['rekening', 'info']) if (b[k] !== undefined) o[k] = teks(b[k], 'Info toko', { maks: 3000 }).replace(/\r/g, '');
   if (b.qris !== undefined) { if (b.qris && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.qris)) tolak('Gambar QRIS harus PNG, JPG atau WebP.'); o.qris = b.qris || ''; }
   for (const [k, v] of Object.entries(o)) jalan('INSERT INTO setelan (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, v);
   return setelan();
