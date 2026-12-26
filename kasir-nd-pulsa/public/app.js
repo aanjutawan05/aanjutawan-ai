@@ -544,7 +544,7 @@ HAL.laporan = async el => {
 
 // ---------- info toko ----------
 // rekening: satu baris satu rekening, "Bank | nomor | atas nama"
-const daftarRek = () => S.toko.rekening.split('\n').map(b => b.split('|').map(x => x.trim())).filter(b => b[1]).map(([bank, no, an]) => `<div class="brg"><div><span class="kecil redup">${esc(bank)}${an ? ', a.n. ' + esc(an) : ''}</span><div class="tuj">${esc(no)}</div></div><button type="button" class="btn mini" data-aksi="salin" data-t="${esc(no)}">Salin</button></div>`).join('');
+const daftarRek = () => `<div class="rek">${S.toko.rekening.split('\n').map(b => b.split('|').map(x => x.trim())).filter(b => b[1]).map(([bank, no, an]) => `<button type="button" data-aksi="salin" data-t="${esc(no)}" aria-label="Salin nomor ${esc(bank)} ${esc(no)}${an ? ' atas nama ' + esc(an) : ''}">${logo({ operator: bank, nama: bank, kategori: 'bank' })}<b>${esc(bank)}</b><span class="no">${esc(no.replace(/(\d{4})(?=\d)/g, '$1 '))}</span>${an ? `<small>${esc(an)}</small>` : ''}<i>Salin</i></button>`).join('')}</div>`;
 HAL.info = async el => {
   S.toko = (await api('GET', '/awal')).toko;
   const t = S.toko, r = (a, b) => `<div><span>${esc(a)}</span><b>${b}</b></div>`, jasa = S.produk.filter(p => p.tipe !== 'fisik' && p.tipe !== 'digital'), telp = S.produk.filter(p => /nelp|telp/i.test(p.nama)), datar = jasa.filter(p => !p.tarif.length), grup = new Map();
