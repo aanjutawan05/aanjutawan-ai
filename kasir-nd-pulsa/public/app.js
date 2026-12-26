@@ -31,7 +31,7 @@ const waktu = (ms, thn) => { const s = new Date(ms + zona()).toISOString(); retu
 // ---------- operator dari awalan nomor ----------
 const AWALAN = { Telkomsel: '0811 0812 0813 0821 0822 0823 0852 0853', 'by.U': '0851', Indosat: '0814 0815 0816 0855 0856 0857 0858', XL: '0817 0818 0819 0859 0877 0878 0879', Axis: '0831 0832 0833 0838', Tri: '0895 0896 0897 0898 0899', Smartfren: '0881 0882 0883 0884 0885 0886 0887 0888 0889' };
 const PETA = Object.fromEntries(Object.entries(AWALAN).flatMap(([o, a]) => a.split(' ').map(x => [x, o])));
-const WARNA = { Telkomsel: '#D21F26', 'by.U': '#0079B8', Indosat: '#C98A00', XL: '#1747A6', Axis: '#6A2A8C', Tri: '#C4006A', Smartfren: '#C8102E', PLN: '#00799A', DANA: '#1070C8', GoPay: '#00831B', OVO: '#4C2A86', ShopeePay: '#D9431E' };
+const WARNA = { Telkomsel: '#D21F26', 'by.U': '#0079B8', Indosat: '#C98A00', XL: '#1747A6', Axis: '#6A2A8C', Tri: '#C4006A', Smartfren: '#C8102E', PLN: '#00799A', DANA: '#1070C8', GoPay: '#00831B', OVO: '#4C2A86', ShopeePay: '#D9431E', LinkAja: '#D3222A' };
 const rapiNomor = v => { let s = String(v).replace(/[\s.()-]/g, ''); if (/^\+?62\d/.test(s)) s = '0' + s.replace(/^\+?62/, ''); return s; };
 const operator = v => { const s = rapiNomor(v); return /^08\d{2,}$/.test(s) ? PETA[s.slice(0, 4)] || '' : ''; };
 const pisah = s => /^08\d{6,}$/.test(s) ? s.replace(/^(\d{4})(\d{4})(\d*)$/, '$1 $2 $3').trim() : s;
@@ -144,7 +144,7 @@ function rak() {
   if (S.op && pilihan.includes(S.op)) d = d.filter(p => p.operator === S.op);
   const grup = Object.keys(KAT).map(k => [k, d.filter(p => p.kategori === k)]).filter(x => x[1].length);
   $('#rak').innerHTML = (pilihan.length > 1 ? `<div class="baris" style="padding-top:12px">${pilihan.map(o => `<button class="btn mini ${S.op === o ? 'utama' : ''}" data-aksi="op" data-k="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : '') +
-    (grup.map(([k, l]) => `<h2>${KAT[k]}</h2><div class="ubin">${l.map(p => `<button data-aksi="tambah" data-id="${p.id}" style="${warna(p)}" ${p.tipe === 'fisik' && p.stok < 1 ? 'disabled' : ''}><b>${esc(p.nama)}</b><span>${p.tipe === 'fisik' || p.tipe === 'digital' ? rp(p.harga) : 'Admin ' + rp(p.harga)}${p.tipe === 'fisik' ? `<small>${p.stok < 1 ? 'Stok habis' : 'Stok ' + p.stok}</small>` : ''}</span></button>`).join('')}</div>`).join('') ||
+    (grup.map(([k, l]) => `<h2>${KAT[k]}</h2><div class="ubin">${l.map(p => `<button data-aksi="tambah" data-id="${p.id}" style="${warna(p)}" ${p.tipe === 'fisik' && p.stok < 1 ? 'disabled' : ''}><b>${esc(p.nama)}</b><span>${p.tipe === 'fisik' || p.tipe === 'digital' ? rp(p.harga) : (p.tarif.length ? 'Admin mulai ' : 'Admin ') + rp(p.harga)}${p.tipe === 'fisik' ? `<small>${p.stok < 1 ? 'Stok habis' : 'Stok ' + p.stok}</small>` : ''}</span></button>`).join('')}</div>`).join('') ||
     `<p class="kosong">${S.produk.length ? 'Tidak ada produk yang cocok.' : 'Belum ada produk.'}${bos() ? '<br><br><a class="btn" href="#produk">Buka daftar produk</a>' : ''}</p>`);
 }
 const cartTotal = () => S.cart.reduce((n, c) => n + hargaItem(c), 0);
@@ -162,6 +162,9 @@ function nota() {
   <footer><div class="jml"><span>Total</span><b>${rp(t)}</b></div><button class="btn bayar besar lebar" data-aksi="bayar" ${S.cart.length ? '' : 'disabled'}>Bayar</button></footer>`;
   $('#barhp').innerHTML = S.cart.length && !notaBuka ? `<button class="bar-hp" data-aksi="bukaNota"><span>${S.cart.length} item</span><span>${rp(t)} · Lihat</span></button>` : '';
 }
+// tarif bertingkat: ambil tingkat pertama yang batasnya mencukupi; di atas batas terakhir tidak ada tarif
+const adminUntuk = (p, n) => { if (!p.tarif.length) return p.harga; const t = p.tarif.find(([b]) => b === null || n <= b); return t ? t[1] : null; };
+const barisTarif = t => t.map(([b, a], i) => [b === null ? `Di atas ${ribu(t[i - 1]?.[0] || 0)}` : `${i ? `Di atas ${ribu(t[i - 1][0])} sampai` : 'Sampai'} ${ribu(b)}`, a]);
 const butuhPanjang = p => p.kategori === 'pln' ? 11 : 10;
 function tambah(p) {
   if (p.tipe === 'fisik') {
@@ -187,10 +190,13 @@ function tanyaItem(p, c, simpan) {
   const cek = () => {
     const d = data(f), o = operator(d.tujuan), k = $('#ket', f); let t = '';
     if (['pulsa', 'data'].includes(p.kategori) && o && p.operator && o !== p.operator) t = `Nomor ini terbaca sebagai ${o}, sedangkan produknya ${p.operator}. Pastikan tidak salah.`;
-    if (p.tipe === 'tarik' && d.nominal) t = `Pelanggan mengirim ${rp(d.nominal)} ke ${akun}. Kamu menyerahkan tunai ${rp(d.nominal)} dan menerima admin ${rp(d.admin)}.`;
-    if (p.tipe === 'jasa' && d.nominal) t = `Pelanggan membayar ${rp(d.nominal + d.admin)}. ${akun} berkurang ${rp(d.nominal)}.`;
+    const luar = bebas && d.nominal && adminUntuk(p, d.nominal) === null ? ' Nominal ini di atas daftar tarif, jadi periksa biaya adminnya.' : '';
+    if (p.tipe === 'tarik' && d.nominal) t = `Pelanggan mengirim ${rp(d.nominal)} ke ${akun}. Kamu menyerahkan tunai ${rp(d.nominal)} dan menerima admin ${rp(d.admin)}.${luar}`;
+    if (p.tipe === 'jasa' && d.nominal) t = `Pelanggan membayar ${rp(d.nominal + d.admin)}. ${akun} berkurang ${rp(d.nominal)}.${luar}`;
     k.textContent = t; k.hidden = !t;
   };
+  let manual = false;
+  if (bebas) { f.admin.addEventListener('input', () => { manual = true; }); f.nominal.addEventListener('input', () => { if (manual) return; const n = angka(f.nominal.value), a = adminUntuk(p, n) ?? p.tarif.at(-1)[1]; f.admin.value = ribu(a); }); }
   f.addEventListener('input', cek); cek(); $('input', f).focus();
 }
 
@@ -317,9 +323,10 @@ function formProduk(p) {
   <div class="dua">${isian('Kategori', 'kategori', { pilihan: Object.entries(KAT), nilai: p.kategori })}${isian('Operator / merek', 'operator', { nilai: p.operator, attr: 'list="ops"' })}</div><datalist id="ops">${[...new Set([...Object.keys(WARNA), ...S.produk.map(x => x.operator)])].filter(Boolean).map(o => `<option>${esc(o)}`).join('')}</datalist>
   ${isian('Tipe', 'tipe', { pilihan: Object.entries(TIPE), nilai: p.tipe })}<div class="dua">${isian('Modal', 'modal', { uang: 1, nilai: p.modal ?? '' })}${isian('Harga jual', 'harga', { uang: 1, nilai: p.harga ?? '' })}</div><p class="kecil redup" id="kp2" hidden>Untuk tipe ini, isi Modal dengan biaya yang dipotong bank/server dan Harga jual dengan biaya admin dari pelanggan.</p>
   <div data-t="fisik" class="kisi"><div class="dua">${baru ? isian('Stok awal', 'stok', { uang: 1 }) : ''}${isian('Ingatkan bila stok tinggal', 'stok_min', { uang: 1, nilai: p.stok_min ?? 3 })}</div>${isian('Barcode', 'barcode', { nilai: p.barcode, ket: 'Klik kolom ini lalu scan barangnya.' })}</div>
+  <label class="isian" data-t="tarif">Tarif admin bertingkat (opsional)<textarea name="tarif" rows="6" placeholder="100.000 = 2.000&#10;200.000 = 3.000&#10;seterusnya = 5.000">${esc((p.tarif || []).map(([b, a]) => `${b === null ? 'seterusnya' : ribu(b)} = ${ribu(a)}`).join('\n'))}</textarea><small>Satu baris: nominal paling tinggi = biaya admin. Admin terisi otomatis di kasir.</small></label>
   <div data-t="lain">${isian('Pakai saldo dari', 'akun_id', { pilihan: S.akun.map(a => [a.id, a.nama]), nilai: p.akun_id, ket: 'Saldo ini otomatis berubah setiap ada penjualan.' })}</div>`,
   async d => { await api(baru ? 'POST' : 'PUT', '/produk' + (baru ? '' : '/' + p.id), d); toast('Produk tersimpan'); segar(); }, { ekstra: baru ? '' : `<button class="btn bahaya" data-aksi="produkHapus" data-id="${p.id}">Hapus produk</button>` });
-  const g = () => { const t = f.tipe.value; $('[data-t=fisik]', f).hidden = t !== 'fisik'; $('[data-t=lain]', f).hidden = t === 'fisik'; $('#kp2', f).hidden = t !== 'jasa' && t !== 'tarik'; }; f.tipe.onchange = g; g();
+  const g = () => { const t = f.tipe.value; $('[data-t=fisik]', f).hidden = t !== 'fisik'; $('[data-t=lain]', f).hidden = t === 'fisik'; $('#kp2', f).hidden = $('[data-t=tarif]', f).hidden = t !== 'jasa' && t !== 'tarik'; }; f.tipe.onchange = g; g();
   f.barcode.onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
 }
 function formStok(p) {
@@ -402,10 +409,12 @@ HAL.laporan = async el => {
 const daftarRek = () => S.toko.rekening.split('\n').map(b => b.split('|').map(x => x.trim())).filter(b => b[1]).map(([bank, no, an]) => `<div class="brg"><div><span class="kecil redup">${esc(bank)}${an ? ', a.n. ' + esc(an) : ''}</span><div class="tuj">${esc(no)}</div></div><button type="button" class="btn mini" data-aksi="salin" data-t="${esc(no)}">Salin</button></div>`).join('');
 HAL.info = async el => {
   S.toko = (await api('GET', '/awal')).toko;
-  const t = S.toko, r = (a, b) => `<div><span>${esc(a)}</span><b>${b}</b></div>`, jasa = S.produk.filter(p => p.tipe !== 'fisik' && p.tipe !== 'digital'), telp = S.produk.filter(p => /nelp|telp/i.test(p.nama));
+  const t = S.toko, r = (a, b) => `<div><span>${esc(a)}</span><b>${b}</b></div>`, jasa = S.produk.filter(p => p.tipe !== 'fisik' && p.tipe !== 'digital'), telp = S.produk.filter(p => /nelp|telp/i.test(p.nama)), datar = jasa.filter(p => !p.tarif.length), grup = new Map();
+  for (const p of jasa) if (p.tarif.length) { const k = JSON.stringify(p.tarif); grup.set(k, [...(grup.get(k) || []), p.nama]); }
   const kotak = (j, isi, kosong) => `<section class="kotak"><h2>${j}</h2>${isi || `<p class="redup">${kosong}</p>`}</section>`;
   el.innerHTML = hal('Info toko', bos() ? '<a class="btn" href="#setelan">Ubah di Pengaturan</a>' : '', `<div class="kisi k2" style="align-items:start">
-  ${kotak('Biaya admin', jasa.length && `<div class="rinci">${jasa.map(p => r(p.nama, rp(p.harga))).join('')}</div>`, 'Belum ada layanan admin.')}
+  ${kotak('Biaya admin', datar.length && `<div class="rinci">${datar.map(p => r(p.nama, rp(p.harga))).join('')}</div>`, 'Belum ada layanan admin.')}
+  ${[...grup].map(([k, n]) => kotak(esc(n.join(', ')), `<div class="rinci">${barisTarif(JSON.parse(k)).map(([a, b]) => r(a, rp(b))).join('')}</div>`)).join('')}
   ${kotak('Paket nelpon', telp.length && `<div class="rinci">${telp.map(p => r(p.nama, rp(p.harga))).join('')}</div>`, 'Belum ada paket nelpon.')}
   ${kotak('Cara cek voucher', t.info && `<div class="rinci">${t.info.split('\n').filter(x => x.trim()).map(x => { const [a, ...b] = x.split(':'); return b.length ? `<div style="display:block"><b>${esc(a)}</b><br><span>${esc(b.join(':').trim())}</span></div>` : `<div>${esc(x)}</div>`; }).join('')}</div>`, 'Belum diisi.')}
   ${kotak('Rekening toko', t.rekening && daftarRek(), 'Belum diisi.')}</div>`);
