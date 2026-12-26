@@ -1,0 +1,17 @@
+{
+  "name": "kasir-nd-pulsa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplikasi kasir Konter ND PULSA",
+  "type": "module",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "compression": "1.8.2",
+    "express": "4.22.3"
+  }
+}

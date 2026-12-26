@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'kasir-'));
+process.env.PORT = '0'; process.env.KODE_SETUP = 'abc';
+const { server } = await import('../server.js');
+if (!server.listening) await new Promise(r => server.once('listening', r));
+const URL_ = `http://127.0.0.1:${server.address().port}/api`;
+const klien = () => {
+  let kue = '';
+  return async (m, p, b) => {
+    const r = await fetch(URL_ + p, { method: m, headers: { 'Content-Type': 'application/json', 'X-Kasir': '1', cookie: kue }, body: b && JSON.stringify(b) });
+    const s = r.headers.get('set-cookie'); if (s) kue = s.split(';')[0];
+    return { kode: r.status, d: await r.json() };
+  };
+};
+const a = klien(), k = klien();
+let produk, akun; const P = n => produk.find(p => p.nama === n).id;
+const saldo = async () => Object.fromEntries((await a('GET', '/akun')).d.map(x => [x.jenis, x.saldo]));
+let n = 0; const jual = (c, o) => c('POST', '/trx', { kunci: 'k' + ++n, metode: 'tunai', bayar: 1e7, ...o });
+test.after(() => { server.close(); server.closeAllConnections(); fs.rmSync(process.env.DATA_DIR, { recursive: true }); });
+
+test('pemasangan butuh kode dan hanya sekali', async () => {
+  const o = { nama: 'Bos', username: 'bos', sandi: 'rahasia1', contoh: true };
+  assert.equal((await a('POST', '/setup', o)).kode, 400);
+  assert.equal((await a('POST', '/setup', { ...o, kode: 'abc' })).kode, 200);
+  assert.equal((await klien()('POST', '/setup', { ...o, kode: 'abc' })).kode, 409);
+  produk = (await a('GET', '/produk')).d; akun = (await a('GET', '/akun')).d;
+  for (const x of akun) await a('POST', `/akun/${x.id}/sesuaikan`, { saldo: 1000000 });
+});
+test('kasir tidak melihat modal dan laba, tidak bisa membuka menu pemilik', async () => {
+  await a('POST', '/pengguna', { nama: 'Ani', username: 'ani', sandi: 'rahasia2', peran: 'kasir' });
+  assert.equal((await k('GET', '/produk')).kode, 401);
+  assert.equal((await k('POST', '/masuk', { username: 'ani', sandi: 'salah12' })).kode, 401);
+  assert.equal((await k('POST', '/masuk', { username: 'ani', sandi: 'rahasia2' })).kode, 200);
+  assert.equal((await k('GET', '/produk')).d[0].modal, undefined);
+  for (const u of ['/laporan?dari=2026-01-01&sampai=2026-01-01', '/beranda', '/pengguna', '/backup', '/akun/1/mutasi']) assert.equal((await k('GET', u)).kode, 403, u);
+});
+test('pulsa: kas bertambah, saldo server berkurang, kirim ulang tidak dobel', async () => {
+  const s0 = await saldo(), b = { kunci: 'sama', metode: 'tunai', bayar: 20000, item: [{ id: P('Telkomsel 10.000'), tujuan: '081234567890', harga: 1 }] };
+  const t = await k('POST', '/trx', b); await k('POST', '/trx', b);
+  assert.equal(t.d.total, 12000); assert.equal(t.d.kembali, 8000); assert.equal(t.d.laba, undefined);
+  const s1 = await saldo(); assert.equal(s1.kas - s0.kas, 12000); assert.equal(s1.server - s0.server, -10350);
+  assert.equal((await k('POST', `/trx/${t.d.id}/batal`, { alasan: 'x' })).kode, 403);
+  assert.equal((await a('POST', `/trx/${t.d.id}/batal`, { alasan: 'gagal' })).kode, 200);
+  assert.deepEqual(await saldo(), s0);
+  assert.equal((await a('POST', `/trx/${t.d.id}/batal`, { alasan: 'lagi' })).kode, 400);
+});
+test('transfer dan tarik tunai', async () => {
+  let s0 = await saldo();
+  let t = await jual(a, { item: [{ id: P('Transfer Bank'), nominal: 200000, admin: 5000, tujuan: 'BCA 123' }] });
+  let s1 = await saldo(); assert.equal(s1.kas - s0.kas, 205000); assert.equal(s1.bank - s0.bank, -200000); assert.equal(t.d.laba, 5000);
+  s0 = s1; t = await jual(a, { item: [{ id: P('Tarik Tunai'), nominal: 300000, admin: 5000 }] });
+  s1 = await saldo(); assert.equal(s1.kas - s0.kas, -295000); assert.equal(s1.bank - s0.bank, 300000); assert.equal(t.d.laba, 5000);
+});
+test('stok tidak bisa minus dan modal dihitung rata-rata', async () => {
+  const id = P('Headset');
+  assert.equal((await jual(a, { item: [{ id, qty: 1 }] })).kode, 400);
+  await a('POST', `/produk/${id}/stok`, { jenis: 'masuk', qty: 2, modal: 10000, akun_id: akun[0].id });
+  await a('POST', `/produk/${id}/stok`, { jenis: 'masuk', qty: 2, modal: 14000 });
+  assert.equal((await jual(a, { item: [{ id, qty: 3 }, { id, qty: 2 }] })).kode, 400);
+  const t = await jual(a, { item: [{ id, qty: 3 }], diskon: 5000 });
+  assert.equal(t.d.total, 70000); assert.equal(t.d.laba, 34000);
+  assert.equal((await a('GET', '/produk')).d.find(p => p.id === id).stok, 1);
+});
+test('utang: uang muka, cicilan, pelunasan', async () => {
+  const s0 = await saldo(), item = [{ id: P('Token PLN 50.000'), tujuan: '12345678901' }];
+  assert.equal((await jual(a, { metode: 'utang', bayar: 0, item })).kode, 400);
+  const t = await jual(a, { metode: 'utang', bayar: 10000, item, pelanggan: { nama: 'Budi', hp: '0812-1111' } });
+  assert.equal(t.d.utang, 42500);
+  const p = (await a('GET', '/pelanggan')).d[0];
+  assert.equal(p.utang, 42500);
+  assert.equal((await a('POST', `/pelanggan/${p.id}/bayar`, { jumlah: 50000, akun_id: akun[0].id })).kode, 400);
+  assert.equal((await k('POST', `/pelanggan/${p.id}/bayar`, { jumlah: 42500, akun_id: akun[0].id })).d.sisa, 0);
+  assert.equal((await a('POST', `/trx/${t.d.id}/batal`, { alasan: 'x' })).kode, 400);
+  assert.equal((await saldo()).kas - s0.kas, 52500);
+});
+test('masukan tidak wajar ditolak', async () => {
+  const item = [{ id: P('Telkomsel 5.000'), tujuan: '0812345678' }];
+  for (const o of [{ diskon: -1, item }, { diskon: 1e6, item }, { bayar: 10, item }, { bayar: 1.5, item }, { item: [] }, { item: [{ ...item[0], tujuan: '' }] }, { item: [{ id: P('Tarik Tunai'), nominal: -5, admin: 0 }] }, { metode: 'qris', akun_id: akun[0].id, item }]) assert.equal((await jual(a, o)).kode, 400, JSON.stringify(o));
+  assert.equal((await fetch(URL_ + '/keluar', { method: 'POST' })).status, 403);
+});
+test('tutup kasir dan laporan cocok dengan buku saldo', async () => {
+  await a('POST', '/pengeluaran', { kategori: 'Listrik', jumlah: 20000, akun_id: akun[0].id });
+  const { kini } = (await a('GET', '/tutup')).d;
+  assert.equal((await a('POST', '/tutup', { fisik: 1, sistem: 0 })).kode, 409);
+  assert.equal((await a('POST', '/tutup', { fisik: kini.sistem - 1000, sistem: kini.sistem })).kode, 200);
+  assert.equal((await saldo()).kas, kini.sistem - 1000);
+  const t = (await a('GET', '/tutup')).d; assert.equal(t.kini.kas.length, 0); assert.equal(t.riwayat[0].selisih, -1000);
+  const { tgl } = (await a('GET', '/beranda')).d, l = (await a('GET', `/laporan?dari=${tgl}&sampai=${tgl}`)).d;
+  assert.equal(l.ringkas.laba, 5000 + 5000 + 34000 + 2400);
+  assert.equal(l.ringkas.bersih, l.ringkas.laba - 21000);
+  assert.equal(l.kategori.reduce((x, y) => x + y.laba, 0) - l.ringkas.diskon, l.ringkas.laba);
+});
