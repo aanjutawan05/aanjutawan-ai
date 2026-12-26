@@ -1,0 +1,6 @@
+{
+  "name": "laga-nusantara",
+  "private": true,
+  "type": "commonjs",
+  "scripts": { "test": "node --test" }
+}

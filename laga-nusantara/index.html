@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Laga Nusantara</title>
+<meta name="claude:search" content="A 3D browser MOBA game in Indonesian, similar to Mobile Legends. The player picks one of six historical Indonesian heroes, fights 3v3 with bots, destroys temple-shaped turrets, buys items and brings down the enemy core. Low-poly tropical island arena with touch joystick and keyboard controls.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="menu">
+<div id="app">
+  <canvas id="c3"></canvas><canvas id="c2"></canvas>
+
+  <section id="menu">
+    <header><h1>Laga Nusantara</h1><p>Arena 3 lawan 3 para pahlawan Nusantara</p></header>
+    <div id="info"></div>
+    <div id="cards" role="radiogroup" aria-label="Pilih pahlawan"></div>
+    <div id="go">
+      <div id="levels" role="radiogroup" aria-label="Kekuatan lawan"></div>
+      <button id="start" class="main" disabled>Memuat arena…</button>
+    </div>
+    <small>Jurus dalam permainan ini fiksi. Info singkat tokoh mengikuti sejarah.</small>
+  </section>
+
+  <section id="hud">
+    <div id="tl"><canvas id="mini" width="300" height="118" aria-label="Peta kecil"></canvas><div id="buyrow"><button id="shopB" aria-label="Buka toko"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 9.5h4.5a1.8 1.8 0 010 3.5h-3a1.8 1.8 0 000 3.5H15" class="ln"/></svg><b id="gold">0</b></button><button id="quick" hidden></button></div></div>
+    <div id="score"><b class="t0" id="k0">0</b><span id="clock">0:00</span><b class="t1" id="k1">0</b></div>
+    <div id="tr"><span id="kda">0/0/0</span><button id="fullB" aria-label="Layar penuh"><svg viewBox="0 0 24 24"><path class="ln" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="pauseB" aria-label="Jeda"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button></div>
+    <div id="say" aria-live="polite"></div>
+    <div id="tip"></div>
+    <div id="dead" hidden><b>Kamu tumbang</b><span id="deadT"></span></div>
+    <div id="recall" hidden><span>Kembali ke markas</span><i></i></div>
+    <div id="stick"><i></i></div>
+    <div id="pad">
+      <button id="atk" aria-label="Serang"></button><button class="sk" id="s0"></button><button class="sk" id="s1"></button><button class="sk" id="s2"></button>
+      <button class="sm" id="healB" aria-label="Pulihkan darah"></button><button class="sm" id="homeB" aria-label="Kembali ke markas"></button>
+      <div id="cancel">Batal</div>
+    </div>
+  </section>
+
+  <section id="shop" class="sheet" hidden><div><header><h2>Toko pusaka</h2><b id="gold2"></b><button class="x" id="shopX" aria-label="Tutup toko">Tutup</button></header><div id="own"></div><div id="items"></div></div></section>
+  <section id="pause" class="sheet" hidden><div class="slim"><h2>Permainan dijeda</h2><button class="main" id="resume">Lanjutkan</button><button class="alt" id="soundB"></button><button class="alt" id="quit">Keluar ke menu</button><p id="keys"></p></div></section>
+  <section id="end" class="sheet" hidden><div><h2 id="endT"></h2><p id="endP"></p><div id="table"></div><div class="row"><button class="main" id="again">Main lagi</button><button class="alt" id="toMenu">Ganti pahlawan</button></div></div></section>
+  <p id="fail" hidden></p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+<script src="sim.js"></script><script src="view.js"></script><script src="ui.js"></script>
+</body>
+</html>
