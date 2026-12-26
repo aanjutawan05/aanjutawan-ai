@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS tutup (
 
 // kolom tambahan untuk database yang dibuat sebelum versi ini. tarif: [[batas nominal, admin], ...], batas null = seterusnya
 try { db.exec("ALTER TABLE produk ADD COLUMN tarif TEXT NOT NULL DEFAULT '[]'"); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
+try { db.exec("ALTER TABLE pengguna ADD COLUMN hp TEXT NOT NULL DEFAULT ''"); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
 
 const siap = new Map();
 const st = sql => { let s = siap.get(sql); if (!s) siap.set(sql, s = db.prepare(sql)); return s; };

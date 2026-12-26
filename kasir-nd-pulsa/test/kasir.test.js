@@ -8,15 +8,15 @@ process.env.PORT = '0'; process.env.KODE_SETUP = 'abc';
 const { server } = await import('../server.js');
 if (!server.listening) await new Promise(r => server.once('listening', r));
 const URL_ = `http://127.0.0.1:${server.address().port}/api`;
-const klien = () => {
-  let kue = '';
+const klien = (hal = 'kasir') => {
+  let kue = {};
   return async (m, p, b) => {
-    const r = await fetch(URL_ + p, { method: m, headers: { 'Content-Type': 'application/json', 'X-Kasir': '1', cookie: kue }, body: b && JSON.stringify(b) });
-    const s = r.headers.get('set-cookie'); if (s) kue = s.split(';')[0];
+    const r = await fetch(URL_ + p, { method: m, headers: { 'Content-Type': 'application/json', 'X-Kasir': '1', 'X-Halaman': hal, cookie: Object.entries(kue).map(x => x.join('=')).join('; ') }, body: b && JSON.stringify(b) });
+    for (const s of r.headers.getSetCookie()) { const [n, v] = s.split(';')[0].split('='); kue[n] = v; }
     return { kode: r.status, d: await r.json() };
   };
 };
-const a = klien(), k = klien();
+const a = klien('owner'), k = klien();
 let produk, akun; const P = n => produk.find(p => p.nama === n).id;
 const saldo = async () => Object.fromEntries((await a('GET', '/akun')).d.map(x => [x.jenis, x.saldo]));
 let n = 0; const jual = (c, o) => c('POST', '/trx', { kunci: 'k' + ++n, metode: 'tunai', bayar: 1e7, ...o });
@@ -31,10 +31,10 @@ test('pemasangan butuh kode dan hanya sekali', async () => {
   for (const x of akun) await a('POST', `/akun/${x.id}/sesuaikan`, { saldo: 1000000 });
 });
 test('kasir tidak melihat modal dan laba, tidak bisa membuka menu pemilik', async () => {
-  await a('POST', '/pengguna', { nama: 'Ani', username: 'ani', sandi: 'rahasia2', peran: 'kasir' });
+  await a('POST', '/pengguna', { nama: 'Ani Wati', hp: '+62 812-3456-7890', sandi: 'rahasia2', peran: 'kasir' });
   assert.equal((await k('GET', '/produk')).kode, 401);
-  assert.equal((await k('POST', '/masuk', { username: 'ani', sandi: 'salah12' })).kode, 401);
-  assert.equal((await k('POST', '/masuk', { username: 'ani', sandi: 'rahasia2' })).kode, 200);
+  assert.equal((await k('POST', '/masuk', { nama: 'Ani Wati', hp: '081234567890', sandi: 'salah12' })).kode, 401);
+  assert.equal((await k('POST', '/masuk', { nama: ' ani  WATI ', hp: '0812 3456 7890', sandi: 'rahasia2' })).kode, 200);
   assert.equal((await k('GET', '/produk')).d[0].modal, undefined);
   for (const u of ['/laporan?dari=2026-01-01&sampai=2026-01-01', '/beranda', '/pengguna', '/backup', '/akun/1/mutasi']) assert.equal((await k('GET', u)).kode, 403, u);
 });
@@ -118,4 +118,22 @@ test('bayar tagihan pelanggan: saldo server berkurang sebesar tagihan, admin jad
   const t = await jual(a, { item: [{ id: d.id, tujuan: '1234567890 a.n. Budi', nominal: 850000, admin: 7000 }] });
   assert.equal(t.d.total, 857000); assert.equal(t.d.laba, 7000); const s1 = await saldo();
   assert.equal(s1.server, s0.server - 850000); assert.equal(s1.kas, s0.kas + 857000);
+});
+test('halaman owner dan kasir terpisah', async () => {
+  const kasir = { nama: 'Ani Wati', hp: '081234567890', sandi: 'rahasia2' }, bos = { username: 'bos', sandi: 'rahasia1' };
+  assert.equal((await klien()('POST', '/masuk', { ...kasir, nama: 'Budi' })).kode, 401); assert.equal((await klien()('POST', '/masuk', { ...kasir, hp: '081234567891' })).kode, 401);
+  assert.equal((await klien()('POST', '/masuk', bos)).kode, 400, 'username owner tidak berlaku di halaman kasir');
+  assert.equal((await klien('owner')('POST', '/masuk', { ...kasir, username: 'Ani Wati' })).kode, 401);
+  assert.equal((await a('POST', '/pengguna', { nama: 'Lain', hp: '6281234567890', sandi: 'rahasia3', peran: 'kasir' })).kode, 400, 'nomor HP dobel');
+  assert.equal((await a('POST', '/pengguna', { nama: 'Lain', sandi: 'rahasia3', peran: 'kasir' })).kode, 400, 'nomor HP wajib');
+  // owner membuka kasir: sesi kasir terpisah dan hanya punya hak kasir
+  const url = URL_ + '/masuk', r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Kasir': '1', 'X-Halaman': 'owner' }, body: JSON.stringify(bos) }), owner = r.headers.getSetCookie()[0].split(';')[0];
+  const b = await fetch(URL_ + '/buka-kasir', { method: 'POST', headers: { 'X-Kasir': '1', 'X-Halaman': 'owner', cookie: owner } }), sesi = b.headers.getSetCookie()[0].split(';')[0];
+  assert.match(owner, /^nd_owner=/); assert.match(sesi, /^nd_sesi=/);
+  const buka = async (hal, cookie, p) => (await fetch(URL_ + p, { headers: { 'X-Halaman': hal, cookie } })).status;
+  assert.equal(await buka('kasir', sesi, '/produk'), 200); assert.equal(await buka('kasir', sesi, '/beranda'), 403);
+  assert.equal(await buka('owner', sesi, '/beranda'), 401); assert.equal(await buka('owner', sesi.replace('nd_sesi', 'nd_owner'), '/beranda'), 401, 'sesi kasir tidak bisa dipakai di halaman owner');
+  assert.equal((await fetch(URL_ + '/laporan.csv?h=owner&dari=2026-01-01&sampai=2026-01-01', { headers: { cookie: owner } })).status, 200);
+  assert.equal((await k('POST', '/buka-kasir')).kode, 403);
+  for (const [p, j] of [['/kasir', 'Kasir ND PULSA'], ['/owner', 'Owner ND PULSA']]) assert.ok((await (await fetch(URL_.replace('/api', p))).text()).includes(`<title>${j}`));
 });

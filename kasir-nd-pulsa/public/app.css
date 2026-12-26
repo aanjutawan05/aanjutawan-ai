@@ -18,10 +18,9 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 /* kerangka */
 .rangka{display:grid;grid-template-columns:226px minmax(0,1fr);height:100dvh}
 .sisi{background:#fff;border-right:1px solid var(--garis);display:flex;flex-direction:column;padding:18px 14px;gap:3px;overflow:auto}
-.merek{display:flex;gap:10px;align-items:center;padding:0 6px 18px}
-.merek img{width:40px;height:40px}
-.merek b{font-size:17px;font-weight:800;font-stretch:112%;line-height:1.1;display:block}
-.merek span{font-size:12px;color:var(--redup)}
+.merek{padding:2px 6px 18px}
+.merek img{display:block;width:150px;height:auto}.merek span{display:block;margin-top:6px;font-size:13px;color:var(--redup)}
+.pindah{text-align:center;font-weight:600;color:var(--utama);padding:6px}
 .sisi a,.klr{display:flex;gap:11px;align-items:center;min-height:42px;padding:0 13px;border-radius:21px;text-decoration:none;color:var(--tinta);font-weight:570;flex:none}
 .sisi a svg,.klr svg{color:var(--utama)}
 .sisi a:hover,.klr:hover{background:var(--mint2)}
@@ -171,8 +170,8 @@ dialog::backdrop{background:#0F1F1699}
 
 /* masuk */
 .gerbang{min-height:100dvh;display:grid;grid-template-columns:1fr 1fr;background:#fff}
-.papan{background:var(--utama);color:#fff;padding:44px;display:flex;flex-direction:column;justify-content:space-between;clip-path:polygon(0 0,calc(100% - 90px) 0,100% 90px,100% 100%,0 100%)}
-.papan strong{font-size:clamp(54px,8.5vw,128px);font-weight:900;font-stretch:125%;line-height:.86;letter-spacing:-.035em;display:block}
+.papan{background:var(--mint);padding:44px;display:flex;flex-direction:column;justify-content:space-between;clip-path:polygon(0 0,calc(100% - 90px) 0,100% 90px,100% 100%,0 100%)}
+.papan img{width:min(100%,460px);height:auto;margin:auto 0}
 .papan p{font-size:18px;font-weight:600;max-width:24ch}
 .gerbang form{align-self:center;justify-self:center;width:min(380px,100%);padding:28px 20px}
 
@@ -197,7 +196,7 @@ dialog::backdrop{background:#0F1F1699}
   .nota{display:none}
   .nota.buka{display:flex;position:fixed;inset:0;z-index:30;border:0}
   .bar-hp{display:flex;position:fixed;left:10px;right:10px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:15;height:56px;border:0;border-radius:14px;background:var(--utama);color:#fff;font-weight:700;align-items:center;justify-content:space-between;padding:0 18px;font-size:17px;box-shadow:0 6px 20px #0003}
-  .gerbang{display:block;background:#fff}.papan{padding:26px 22px 30px;gap:22px;clip-path:polygon(0 0,calc(100% - 44px) 0,100% 44px,100% 100%,0 100%)}.papan strong{font-size:58px}.papan p{font-size:15px}
+  .gerbang{display:block;background:#fff}.papan{padding:26px 22px 30px;gap:22px;clip-path:polygon(0 0,calc(100% - 44px) 0,100% 44px,100% 100%,0 100%)}.papan img{width:210px;margin:0}.papan p{font-size:15px}
   .gerbang form{margin:auto}
   .atas>.baris:not(:empty){width:100%}.atas .baris .baris{flex:1 1 100%}.atas .baris input[aria-label],.atas .baris select[aria-label]{flex:1 1 0;min-width:0}.atas .baris input[type=search]{flex:1 1 100%}.tumpuk td.pc{display:none}.tumpuk td.kiri{text-align:left}
   table.tumpuk thead{display:none}table.tumpuk tr{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:11px 2px;border-bottom:1px solid #E9EFEB;gap:2px 12px}table.tumpuk td{border:0;padding:0}table.tumpuk td.penuh{grid-column:1/-1}table.tumpuk td.penuh:not(:empty){padding-top:6px}

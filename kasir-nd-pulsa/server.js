@@ -48,12 +48,18 @@ const cekSandi = (p, h) => { const [g, k] = h.split(':'); return crypto.timingSa
 const PALSU = buatSandi('tidak-dipakai');
 const sandiOk = v => { const s = String(v ?? ''); return s.length >= 6 && s.length <= 100 ? s : tolak('Kata sandi minimal 6 karakter.'); };
 const usernameOk = v => { const s = String(v ?? '').trim().toLowerCase(); return /^[a-z0-9._-]{3,30}$/.test(s) ? s : tolak('Username 3-30 karakter: huruf, angka, titik, garis.'); };
-const ambilToken = req => /(?:^|;\s*)nd_sesi=([a-f0-9]{64})/.exec(req.headers.cookie || '')?.[1];
-function mulaiSesi(req, res, id) {
+const hpOk = v => { const s = String(v ?? '').replace(/[^\d]/g, '').replace(/^62/, '0'); return /^0\d{8,14}$/.test(s) ? s : tolak('Nomor HP tidak valid. Contoh: 081234567890'); };
+// Halaman owner (/owner) dan kasir (/kasir) memakai sesi masing-masing. Pemilik yang membuka halaman kasir hanya mendapat hak kasir,
+// jadi komputer konter tidak bisa dipakai membuka halaman owner tanpa kata sandi.
+const KUE = { owner: 'nd_owner', kasir: 'nd_sesi' };
+const halaman = req => (req.headers['x-halaman'] || req.query.h) === 'owner' ? 'owner' : 'kasir';
+const ambilToken = req => new RegExp(`(?:^|;\\s*)${KUE[halaman(req)]}=([a-f0-9]{64})`).exec(req.headers.cookie || '')?.[1];
+const kunciSesi = (hal, t) => acak((hal === 'owner' ? 'owner:' : '') + t);
+function mulaiSesi(req, res, id, hal = halaman(req)) {
   const t = crypto.randomBytes(32).toString('hex');
   jalan('DELETE FROM sesi WHERE habis < ?', Date.now());
-  sisip('sesi', { token: acak(t), user_id: id, habis: Date.now() + UMUR });
-  res.cookie('nd_sesi', t, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: UMUR, path: '/' });
+  sisip('sesi', { token: kunciSesi(hal, t), user_id: id, habis: Date.now() + UMUR });
+  res.cookie(KUE[hal], t, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: UMUR, path: '/' });
 }
 const gagal = new Map(); // pembatas percobaan masuk
 function batasi(kunci, maks) {
@@ -73,7 +79,8 @@ api.use((req, res, next) => {
   // penolak permintaan lintas situs
   if (req.method !== 'GET' && req.headers['x-kasir'] !== '1') return res.status(403).json({ pesan: 'Permintaan ditolak.' });
   const t = ambilToken(req);
-  req.u = t ? satu('SELECT p.id,p.nama,p.username,p.peran FROM sesi s JOIN pengguna p ON p.id=s.user_id WHERE s.token=? AND s.habis>? AND p.aktif=1', acak(t), Date.now()) : null;
+  req.u = t ? satu('SELECT p.id,p.nama,p.username,p.peran FROM sesi s JOIN pengguna p ON p.id=s.user_id WHERE s.token=? AND s.habis>? AND p.aktif=1', kunciSesi(halaman(req), t), Date.now()) : null;
+  if (req.u) { req.u.pemilik = req.u.peran === 'pemilik'; if (halaman(req) === 'kasir') req.u.peran = 'kasir'; else if (!req.u.pemilik) req.u = null; }
   next();
 });
 const h = fn => (req, res, next) => { try { const r = fn(req, res); if (!res.headersSent) res.json(r ?? { ok: true }); } catch (e) { next(e); } };
@@ -94,23 +101,27 @@ api.post('/setup', h((req, res) => {
     if (req.body.contoh) for (const { akun: i, ...p } of PRODUK) sisip('produk', { ...p, akun_id: i === undefined ? null : akun[i] });
     return id;
   });
-  mulaiSesi(req, res, id);
+  mulaiSesi(req, res, id, 'owner');
 }));
 api.post('/masuk', h((req, res) => {
-  const u = String(req.body.username || '').trim().toLowerCase().slice(0, 30), kip = 'ip:' + req.ip, ku = 'u:' + u;
+  // owner: username + kata sandi. kasir: nama + nomor HP + kata sandi
+  const owner = halaman(req) === 'owner', rapi = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const u = owner ? rapi(req.body.username).slice(0, 30) : hpOk(req.body.hp), kip = 'ip:' + req.ip, ku = 'u:' + u;
   batasi(kip, 20); batasi(ku, 8);
-  const p = satu('SELECT id,sandi FROM pengguna WHERE username=? AND aktif=1', u);
+  let p = owner ? satu("SELECT id,sandi FROM pengguna WHERE username=? AND aktif=1 AND peran='pemilik'", u) : satu('SELECT id,sandi,nama FROM pengguna WHERE hp=? AND aktif=1', u);
+  if (!owner && p && rapi(p.nama) !== rapi(req.body.nama)) p = null;
   const cocok = cekSandi(String(req.body.sandi || '').slice(0, 100), p?.sandi || PALSU);
-  if (!p || !cocok) { catatGagal(kip); catatGagal(ku); tolak('Username atau kata sandi salah.', 401); }
+  if (!p || !cocok) { catatGagal(kip); catatGagal(ku); tolak(owner ? 'Username atau kata sandi salah.' : 'Nama, nomor HP, atau kata sandi salah.', 401); }
   gagal.delete(ku);
   mulaiSesi(req, res, p.id);
 }));
-api.post('/keluar', h((req, res) => { const t = ambilToken(req); if (t) jalan('DELETE FROM sesi WHERE token=?', acak(t)); res.clearCookie('nd_sesi', { path: '/' }); }));
+api.post('/keluar', h((req, res) => { const t = ambilToken(req); if (t) jalan('DELETE FROM sesi WHERE token=?', kunciSesi(halaman(req), t)); res.clearCookie(KUE[halaman(req)], { path: '/' }); }));
+api.post('/buka-kasir', (req, res, next) => pemilik(req, res, next), h((req, res) => mulaiSesi(req, res, req.u.id, 'kasir')));
 api.post('/sandi', masuk, h(req => {
   const p = satu('SELECT sandi FROM pengguna WHERE id=?', req.u.id);
   if (!cekSandi(String(req.body.lama || '').slice(0, 100), p.sandi)) tolak('Kata sandi lama salah.');
   jalan('UPDATE pengguna SET sandi=? WHERE id=?', buatSandi(sandiOk(req.body.baru)), req.u.id);
-  jalan('DELETE FROM sesi WHERE user_id=? AND token<>?', req.u.id, acak(ambilToken(req)));
+  jalan('DELETE FROM sesi WHERE user_id=? AND token<>?', req.u.id, kunciSesi(halaman(req), ambilToken(req)));
 }));
 
 // ---------- buku besar: setiap perubahan saldo lewat sini ----------
@@ -380,17 +391,19 @@ api.put('/setelan', pemilik, h(req => atomik(() => {
   for (const [k, v] of Object.entries(o)) jalan('INSERT INTO setelan (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, v);
   return setelan();
 })));
-api.get('/pengguna', pemilik, h(() => semua('SELECT id,nama,username,peran,aktif FROM pengguna ORDER BY id')));
+const hpBebas = (hp, id = 0) => { if (hp && satu('SELECT 1 x FROM pengguna WHERE hp=? AND id<>?', hp, id)) tolak('Nomor HP sudah dipakai akun lain.'); return hp; };
+api.get('/pengguna', pemilik, h(() => semua('SELECT id,nama,username,hp,peran,aktif FROM pengguna ORDER BY id')));
 api.post('/pengguna', pemilik, h(req => {
-  const o = { nama: teks(req.body.nama, 'Nama', { wajib: true, maks: 60 }), username: usernameOk(req.body.username), sandi: buatSandi(sandiOk(req.body.sandi)), peran: pilih(req.body.peran, ['pemilik', 'kasir'], 'Peran') };
+  const peran = pilih(req.body.peran, ['pemilik', 'kasir'], 'Peran'), kasir = peran === 'kasir', hp = hpBebas(kasir || req.body.hp ? hpOk(req.body.hp) : '');
+  const o = { nama: teks(req.body.nama, 'Nama', { wajib: true, maks: 60 }), username: kasir ? 'kasir-' + crypto.randomBytes(6).toString('hex') : usernameOk(req.body.username), hp, sandi: buatSandi(sandiOk(req.body.sandi)), peran };
   if (satu('SELECT 1 x FROM pengguna WHERE username=?', o.username)) tolak('Username sudah dipakai.');
   return { id: sisip('pengguna', o) };
 }));
 api.put('/pengguna/:id', pemilik, h(req => atomik(() => {
   const p = satu('SELECT * FROM pengguna WHERE id=?', Number(req.params.id)) || tolak('Pengguna tidak ditemukan.', 404);
-  const aktif = req.body.aktif ? 1 : 0, peran = pilih(req.body.peran, ['pemilik', 'kasir'], 'Peran');
-  if (p.id === req.u.id && (!aktif || peran !== 'pemilik')) tolak('Kamu tidak bisa menonaktifkan atau menurunkan akunmu sendiri.');
-  jalan('UPDATE pengguna SET nama=?,peran=?,aktif=? WHERE id=?', teks(req.body.nama, 'Nama', { wajib: true, maks: 60 }), peran, aktif, p.id);
+  const aktif = req.body.aktif ? 1 : 0, peran = p.peran, hp = hpBebas(peran === 'kasir' || req.body.hp ? hpOk(req.body.hp) : '', p.id);
+  if (p.id === req.u.id && !aktif) tolak('Kamu tidak bisa menonaktifkan akunmu sendiri.');
+  jalan('UPDATE pengguna SET nama=?,hp=?,aktif=? WHERE id=?', teks(req.body.nama, 'Nama', { wajib: true, maks: 60 }), hp, aktif, p.id);
   if (req.body.sandi) jalan('UPDATE pengguna SET sandi=? WHERE id=?', buatSandi(sandiOk(req.body.sandi)), p.id);
   if ((req.body.sandi && p.id !== req.u.id) || !aktif) jalan('DELETE FROM sesi WHERE user_id=?', p.id);
 })));
@@ -405,7 +418,9 @@ api.use((req, res) => res.status(404).json({ pesan: 'Alamat tidak ditemukan.' })
 // supaya browser langsung mengambil versi baru setiap kali aplikasi diperbarui.
 const PUBLIK = path.join(ROOT, 'public');
 const HALAMAN = fs.readFileSync(path.join(PUBLIK, 'index.html'), 'utf8').replace(/\/(app\.(?:js|css))"/g, (_, f) => `/${f}?v=${crypto.createHash('sha256').update(fs.readFileSync(path.join(PUBLIK, f))).digest('hex').slice(0, 12)}"`);
-app.get(['/', '/index.html'], (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(HALAMAN));
+const OWNER = HALAMAN.replace('<title>Kasir ND PULSA', '<title>Owner ND PULSA').replace('/manifest.webmanifest', '/owner.webmanifest');
+const kirim = isi => (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(isi);
+app.get(['/', '/index.html', '/kasir'], kirim(HALAMAN)); app.get('/owner', kirim(OWNER));
 app.use('/assets', express.static(path.join(ROOT, 'public/assets'), { maxAge: '30d' }));
 app.use(express.static(path.join(ROOT, 'public'), { setHeaders: r => r.setHeader('Cache-Control', 'no-cache') }));
 app.use((req, res) => res.redirect('/'));
