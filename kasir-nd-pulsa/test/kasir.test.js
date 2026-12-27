@@ -189,7 +189,7 @@ test('nomor dari transaksi tersimpan otomatis ke data pelanggan', async () => {
   t = await baru('081299990007', pulsa); await baru('081299990007', pulsa); await a('POST', `/trx/${t.id}/batal`, { alasan: 'Pulsa gagal' }); assert.equal((await cari('081299990007')).length, 1, 'masih dipakai nota lain');
 });
 test('top up QRIS: admin bertingkat, nama toko tidak masuk data pelanggan', async () => {
-  const ew = akun.find(x => x.jenis === 'ewallet').id, id = (await a('POST', '/produk', { nama: 'Top Up QRIS', kategori: 'ewallet', tipe: 'jasa', modal: 0, harga: 0, akun_id: ew, tarif: '99.999 = 3.000\n500.000 = 5.000\n800.000 = 7.000\n1.000.000 = 10.000' })).d.id;
+  const ew = akun.find(x => x.jenis === 'ewallet').id, id = (await a('POST', '/produk', { nama: 'Top Up QRIS', kategori: 'qris', tipe: 'jasa', modal: 0, harga: 0, akun_id: ew, tarif: '99.999 = 3.000\n500.000 = 5.000\n800.000 = 7.000\n1.000.000 = 10.000' })).d.id;
   assert.deepEqual((await k('GET', '/produk')).d.find(x => x.id === id).tarif, [[99999, 3000], [500000, 5000], [800000, 7000], [1000000, 10000]]);
   const s0 = await saldo(), n = (await a('GET', '/pelanggan')).d.length, x = { id, nominal: 100000, admin: 5000 };
   let t = (await jual(k, { bayar: 105000, item: [{ ...x, tujuan: 'Warung 1234' }] })).d; assert.deepEqual([t.total, t.pelanggan_baru, t.item[0].tujuan], [105000, 0, 'Warung 1234']);
