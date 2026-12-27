@@ -1,5 +1,5 @@
 // Bertemu pemain sungguhan. Tanpa server (misalnya dibuka sebagai berkas lepas) game tetap jalan sendirian.
-import { orang, kendaraan } from './orang.js';
+import { orang, kendaraan } from './orang.js'; import { HEMAT } from './bahan.js';
 export const UCAPAN = ['Halo!', 'Selamat pagi!', 'Apa kabar?', 'Ikut aku, yuk!', 'Tunggu sebentar', 'Main bola, yuk!', 'Mancing bareng, yuk!', 'Mendaki, yuk!', 'Bajumu bagus!', 'Terima kasih!', 'Sama-sama', 'Iya', 'Tidak', 'Hati-hati di jalan', 'Hahaha!', 'Maaf, ya', 'Mampir ke rumahku', 'Sampai jumpa!'];
 const KUNCI = 'kampung-indonesia-id'; let id; try { id = localStorage.getItem(KUNCI); } catch { } if (!/^[0-9a-f]{32}$/.test(id || '')) { id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(KUNCI, id); } catch { } }
 /* kode ini ikut tersimpan bersama kemajuan, jadi teman dan kios tetap sama di perangkat lain */
@@ -23,9 +23,9 @@ export function pamit() { if (daring.status === 'nyambung') try { navigator.send
 export async function ramai() { const r = await fetch('/api/kampung/ramai', { cache: 'no-store' }); if (!r.ok) throw 0; return r.json(); }
 async function sinkron() {
   const d = K.keadaan(), v = versi, h = hadiah; jalan = true; const batal = new AbortController(), tm = setTimeout(() => batal.abort(), 7000);
-  try { const r = await fetch('/api/kampung/sinkron', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: batal.signal, body: JSON.stringify({ id, ...d, u: ucap, c: ketikan.length ? ketikan : undefined, m: titipan.length ? titipan : undefined, s: surat ?? undefined, h: h ? { ke: h.ke, b: h.b, no: h.no } : undefined }) }); if (r.status === 429) { jeda = 1; return; } if (r.status === 403) { const q = await r.json().catch(() => ({})); if (daring.status !== 'dilarang') K.dilarang(q.larang); daring.status = 'dilarang'; daring.larang = q.larang; for (const [i, q] of pemain) buang(i, q); jeda = 60; return; } if (!r.ok) throw r.status; const j = await r.json(); if (!Array.isArray(j.l)) throw 0;
+  try { const r = await fetch('/api/kampung/sinkron', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: batal.signal, body: JSON.stringify({ id, ...d, mx: HEMAT ? 12 : undefined, u: ucap, c: ketikan.length ? ketikan : undefined, m: titipan.length ? titipan : undefined, s: surat ?? undefined, h: h ? { ke: h.ke, b: h.b, no: h.no } : undefined }) }); if (r.status === 429) { jeda = 1; return; } if (r.status === 403) { const q = await r.json().catch(() => ({})); if (daring.status !== 'dilarang') K.dilarang(q.larang); daring.status = 'dilarang'; daring.larang = q.larang; for (const [i, q] of pemain) buang(i, q); jeda = 60; return; } if (!r.ok) throw r.status; const j = await r.json(); if (!Array.isArray(j.l)) throw 0;
     gagal = 0; daring.status = K.aktif() ? 'nyambung' : 'mati'; daring.on = j.on; daring.i = j.i; for (const s of j.s || []) if (s.no > (surat ?? 0)) { surat = s.no; (s.t ? K.pesan : K.terima)(s); } surat ??= 0; if (j.c) { while (ketikan[0]?.[0] <= j.c.no) ketikan.shift(); if (j.c.tolak) K.ditolak(j.c.tolak); } while (j.m && titipan[0]?.[0] <= j.m) titipan.shift(); if (h && j.h?.no === h.no) { hadiah = null; h.selesai(j.h.ok); }
-    if (v === versi && K.aktif()) terapkan(j.l); jeda = pemain.size ? .35 : 2;
+    if (v === versi && K.aktif()) terapkan(j.l); jeda = pemain.size ? j.j || .35 : 2;
   } catch (e) { gagal++; daring.status = 'putus'; if (gagal > 2) for (const [i, q] of pemain) buang(i, q); jeda = Math.min(60, 2 * 2 ** gagal); if (h && Date.now() > h.habis) { hadiah = null; h.selesai(false); } } finally { clearTimeout(tm); jalan = false; }
 }
 function terapkan(l) {
