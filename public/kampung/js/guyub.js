@@ -79,7 +79,7 @@ export function buatGuyub(K) {
     if (!data || !nyala()) return siap(); const B = BANGUNAN[data.g.n], t = K.acara.lahan(K.D()).desa.bangun[data.g.n]; if (!B || !t) return lihat(); if (data.g.sisa <= 0) return kabar('Tenagamu sudah cukup untuk hari ini. Besok kita lanjutkan!');
     const gaya = B.kerja[ke % B.kerja.length]; K.acara.main(`Gotong royong: ${B.n}…`, gaya, 7.6, async () => {
       const j = await kirim({ aksi: 'kerja' }); if (!j) return; K.ubah({ uang: UPAH, energi: -3, senang: 3 }); K.catat('gotong'); K.simpan(); bunyi.uang(); pasang(); if (j.jadi) return resmi(j.g.n - 1);
-      kabar(`${B.n} sekarang ${j.g.j} dari ${j.g.dari}. Uang makan ${rp(UPAH)}.`, 'baik'); if (ke < 2 && j.g.sisa > 0 && S().energi > 8 && !K.gerak()) setTimeout(() => { if (!K.gerak() && !K.sibuk() && Math.hypot(t.x - pos.x, t.z - pos.z) < 7) gotong(ke + 1); }, 500);
+      kabar(`${B.n} sekarang ${j.g.j} dari ${j.g.dari}. Uang makan ${rp(UPAH)}.`, 'baik'); if (ke < 2 && j.g.sisa > 0 && S().energi > 8 && !K.gerak()) { let n = 0; const lagi = () => { if (K.gerak() || Math.hypot(t.x - pos.x, t.z - pos.z) > 7) return; if (K.sibuk()) { if (++n < 24) setTimeout(lagi, 250); return; } gotong(ke + 1); }; setTimeout(lagi, 500); }
     }); K.arah(Math.atan2(t.x - pos.x, t.z - pos.z));
   }
   async function lihat() {
