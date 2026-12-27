@@ -4,15 +4,16 @@ import * as D from './simpan.js';
 import { MASTERING, EQ0, masterkan } from './master.js';
 import { mp3 } from './mp3.js';
 import { suruh } from './tukang.js';
+import { tiru } from './telinga.js';
 
 let K, $, $$, ik, esc; export const mulai = k => { K = k; ({ $, $$, ik, esc } = k); };
 const SR = 44100, O = () => window.OfflineAudioContext || window.webkitOfflineAudioContext, persen = v => Math.round(v * 100) + '%';
-const buka44 = async f => new (O())(2, 1, SR).decodeAudioData(await f.arrayBuffer()), tanpaAkhiran = n => n.replace(/\.\w+$/, '').slice(0, 40);
-async function ke44(buf, dari = 0, lama = buf.duration) { const c = new (O())(2, Math.max(1, Math.round(lama * SR)), SR), s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); s.start(0, dari, lama); return c.startRendering(); }
-function pilihFile(cb) { const i = $('#pilih-alat'); i.onchange = () => { const f = i.files[0]; i.value = ''; if (f) cb(f); }; i.click(); }
+export const buka44 = async f => new (O())(2, 1, SR).decodeAudioData(await f.arrayBuffer()), tanpaAkhiran = n => n.replace(/\.\w+$/, '').slice(0, 40);
+export async function ke44(buf, dari = 0, lama = buf.duration) { const c = new (O())(2, Math.max(1, Math.round(lama * SR)), SR), s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); s.start(0, dari, lama); return c.startRendering(); }
+export function pilihFile(cb, jenis = 'audio/*') { const i = $('#pilih-alat'); i.accept = jenis; i.onchange = () => { const f = i.files[0]; i.value = ''; if (f) cb(f); }; i.click(); }
 
 // Pemutar beberapa lapis yang selalu sejajar, untuk membandingkan atau mencampur
-function pemutar(lapis, saatUsai) {
+export function pemutar(lapis, saatUsai) {
   const ctx = X.siap(), g = {}, vol = {}; let src = [], mulai = 0, pos = 0, main = false; const dur = () => Math.max(...Object.values(lapis).map(b => b.duration));
   for (const k in lapis) { g[k] = ctx.createGain(); g[k].connect(ctx.destination); vol[k] = 1; }
   const posisi = () => main ? Math.min(dur(), pos + Math.max(0, ctx.currentTime - mulai)) : pos;
@@ -24,16 +25,16 @@ function pemutar(lapis, saatUsai) {
   };
   return { putar, berhenti, posisi, dur, get main() { return main; }, ke(d) { const m = main; berhenti(); pos = d; if (m) putar(); }, vol(k, v) { vol[k] = v; g[k].gain.setTargetAtTime(v, ctx.currentTime, .012); }, ganti(k, b) { const m = main; berhenti(); lapis[k] = b; if (m) putar(); }, tutup() { berhenti(); for (const k in g) g[k].disconnect(); } };
 }
-const panelPutar = '<div class="putar"><button class="ib" id="al-main" aria-label="Putar"></button><input type="range" id="al-pos" min="0" max="1000" value="0" aria-label="Posisi lagu"><span class="kecil" id="al-waktu"></span></div>';
-function pasangPutar(p) {
+export const panelPutar = '<div class="putar"><button class="ib" id="al-main" aria-label="Putar"></button><input type="range" id="al-pos" min="0" max="1000" value="0" aria-label="Posisi lagu"><span class="kecil" id="al-waktu"></span></div>';
+export function pasangPutar(p) {
   let geser = false; const pos = $('#al-pos'), tb = $('#al-main'); let ikon;
   tb.onclick = () => p.main ? p.berhenti() : p.putar(); pos.oninput = () => geser = true; pos.onchange = () => { p.ke(pos.value / 1000 * p.dur()); geser = false; };
   (function gerak() { if (!pos.isConnected || !K.lembar.open) return; if (ikon !== p.main) { ikon = p.main; tb.innerHTML = ik(ikon ? 'jeda' : 'main'); tb.setAttribute('aria-label', ikon ? 'Jeda' : 'Putar'); } if (!geser) pos.value = p.posisi() / p.dur() * 1000; $('#al-waktu').textContent = `${K.lama(p.posisi())} / ${K.lama(p.dur())}`; requestAnimationFrame(gerak); })();
 }
 // Jalankan sekali saat lembar ditutup atau isinya diganti
-let bersih; function saatTutup(f) { bersih?.(); bersih = () => { bersih = null; f(); }; }
+let bersih; export function saatTutup(f) { bersih?.(); bersih = () => { bersih = null; f(); }; }
 export const pasangTutup = () => K.lembar.addEventListener('close', () => bersih?.());
-const kemajuan = (judul, ket) => { K.bukaLembar(judul, `<p id="al-ket" role="status">${ket}</p><progress id="al-maju" max="1" aria-label="Kemajuan"></progress><div class="kaki"><button class="tb" data-tutup>Batal</button></div>`); return (t, v) => { if ($('#al-ket')) { $('#al-ket').textContent = t; if (v == null) $('#al-maju').removeAttribute('value'); else $('#al-maju').value = v; } }; };
+export const kemajuan = (judul, ket) => { K.bukaLembar(judul, `<p id="al-ket" role="status">${ket}</p><progress id="al-maju" max="1" aria-label="Kemajuan"></progress><div class="kaki"><button class="tb" data-tutup>Batal</button></div>`); return (t, v) => { if ($('#al-ket')) { $('#al-ket').textContent = t; if (v == null) $('#al-maju').removeAttribute('value'); else $('#al-maju').value = v; } }; };
 async function unduhBuf(buf, nama, jenis, tb) {
   const isi = tb.innerHTML; tb.disabled = true;
   try { await K.unduh(jenis === 'wav' ? X.wav(buf) : await mp3(buf, 256, v => tb.textContent = persen(v)), `${nama.replace(/[^\p{L}\p{N} _()-]/gu, '').trim() || 'lagu'}.${jenis}`); } catch { K.kabar('Gagal membuat file. Tutup aplikasi lain lalu coba lagi.'); }
@@ -57,14 +58,14 @@ async function layarMaster(asal, o, file) { // o: objek yang diatur (proyek, ata
   const GESER = [['mkuat', 'Kekuatan', 0, 1, .05], ['low', 'Bas', -6, 6, .5], ['mid', 'Tengah', -6, 6, .5], ['high', 'Treble', -6, 6, .5]];
   const nilai = k => k === 'mkuat' ? o.mkuat ?? 1 : o.meq?.[k] || 0, tulis = (k, v) => k === 'mkuat' ? persen(v) : `${v > 0 ? '+' : ''}${v} dB`;
   K.bukaLembar('Mastering', `${panelPutar}<div class="banding" role="group" aria-label="Bandingkan"><button data-ab="asli" aria-pressed="false">Asli</button><button data-ab="hasil" aria-pressed="true">Hasil mastering</button></div><p class="kecil" id="ms-ukur" role="status"></p>
-    <div class="pilihan rapat">${Object.entries(MASTERING).filter(([k]) => !file || k !== 'mati').map(([k, m]) => `<button data-ms="${k}"><span>${m.nama}<br><span class="kecil">${m.ket}</span></span></button>`).join('')}</div>
+    <div class="pilihan rapat">${Object.entries(MASTERING).filter(([k]) => k !== 'acuan' && (!file || k !== 'mati')).map(([k, m]) => `<button data-ms="${k}"><span>${m.nama}<br><span class="kecil">${m.ket}</span></span></button>`).join('')}<button data-acuan><span>${MASTERING.acuan.nama}<br><span class="kecil">${MASTERING.acuan.ket}</span></span></button></div>
     <div class="efek">${GESER.map(([k, n, a, b, s]) => `<label>${n} <output>${tulis(k, nilai(k))}</output><input type="range" id="ms-${k}" data-gs="${k}" min="${a}" max="${b}" step="${s}" value="${nilai(k)}"></label>`).join('')}</div>
     <div class="kaki">${file ? `<button class="tb" id="ms-studio">Buka di studio</button><button class="tb" id="ms-wav">${ik('unduh')}WAV</button><button class="tb utama" id="ms-mp3">${ik('unduh')}MP3</button>` : '<button class="tb utama" data-tutup>Selesai</button>'}</div>`);
   const p = pemutar({ asli: asal, hasil: asal }); let sisi = 'hasil', no = 0, tunda, hasil = null; pasangPutar(p);
   const dengar = s => { sisi = s; p.vol('asli', s === 'asli' ? 1 : 0); p.vol('hasil', s === 'hasil' ? 1 : 0); $$('[data-ab]', K.lembar).forEach(b => b.setAttribute('aria-pressed', b.dataset.ab === s)); }; dengar(sisi);
   const kunci = () => $$('#ms-mp3,#ms-wav,#ms-studio', K.lembar).forEach(b => b.disabled = !hasil);
   const olah = async () => {
-    const n = ++no, uk = $('#ms-ukur'); hasil = null; kunci(); $$('[data-ms]', K.lembar).forEach(b => b.setAttribute('aria-pressed', b.dataset.ms === (o.master || 'mati'))); $$('[data-gs]', K.lembar).forEach(i => i.disabled = !MASTERING[o.master]?.target); uk.textContent = 'Memproses…';
+    const n = ++no, uk = $('#ms-ukur'); hasil = null; kunci(); $$('[data-ms]', K.lembar).forEach(b => b.setAttribute('aria-pressed', b.dataset.ms === (o.master || 'mati'))); $('[data-acuan]').setAttribute('aria-pressed', o.master === 'acuan'); $$('[data-gs]', K.lembar).forEach(i => i.disabled = !MASTERING[o.master]?.target); uk.textContent = 'Memproses…';
     try {
       const h = await masterkan(asal, o); if (n !== no || !uk.isConnected) return; hasil = h; p.ganti('hasil', h.buf); kunci(); const s = v => v.toFixed(1).replace('.', ',').replace('-', '−');
       uk.textContent = h.lufs == null ? 'Tanpa mastering, sama dengan aslinya.' : `Kerasnya ${s(h.lufs)} LUFS, puncak ${s(h.puncak)} dB. YouTube dan Spotify memutar di sekitar −14.`;
@@ -72,6 +73,13 @@ async function layarMaster(asal, o, file) { // o: objek yang diatur (proyek, ata
   };
   saatTutup(() => { no++; clearTimeout(tunda); p.tutup(); }); const ubah = () => { if (!file) K.catatUbah({ papan: false, panel: false }); };
   $$('[data-ab]', K.lembar).forEach(b => b.onclick = () => dengar(b.dataset.ab)); $$('[data-ms]', K.lembar).forEach(b => b.onclick = () => { o.master = b.dataset.ms; ubah(); dengar('hasil'); olah(); });
+  $('[data-acuan]').onclick = () => pilihFile(async f => {
+    p.berhenti(); const uk = $('#ms-ukur'); uk.textContent = 'Mendengarkan lagu acuan…'; const n = ++no;
+    try {
+      const b = await buka44(f), dua = b => [b.getChannelData(0).slice(), b.getChannelData(Math.min(1, b.numberOfChannels - 1)).slice(), b.sampleRate], x = tiru(await suruh('warna', ...dua(asal)), await suruh('warna', ...dua(b))); if (n !== no || !uk.isConnected) return;
+      Object.assign(o, { master: 'acuan', mkuat: 1, meq: x.meq, mtarget: x.mtarget }); $$('[data-gs]', K.lembar).forEach(i => { i.value = nilai(i.dataset.gs); $('output', i.parentNode).textContent = tulis(i.dataset.gs, +i.value); }); ubah(); dengar('hasil'); olah();
+    } catch { if (n === no && uk.isConnected) uk.textContent = 'Lagu acuan itu tidak bisa dibuka. Coba MP3 atau WAV.'; }
+  });
   $$('[data-gs]', K.lembar).forEach(i => { const k = i.dataset.gs; i.oninput = () => { if (k === 'mkuat') o.mkuat = +i.value; else o.meq = { ...EQ0, ...o.meq, [k]: +i.value }; $('output', i.parentNode).textContent = tulis(k, +i.value); clearTimeout(tunda); tunda = setTimeout(olah, 350); }; i.onchange = ubah; });
   if (file) {
     $('#ms-mp3').onclick = e => hasil && unduhBuf(hasil.buf, file + ' (master)', 'mp3', e.currentTarget); $('#ms-wav').onclick = e => hasil && unduhBuf(hasil.buf, file + ' (master)', 'wav', e.currentTarget);

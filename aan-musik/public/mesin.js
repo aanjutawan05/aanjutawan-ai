@@ -1,4 +1,5 @@
 // Mesin audio: kanal per track, penjadwalan, perekaman, dan ekspor.
+import { bufBalik, fade, kerasKlip } from './klip.js';
 import { bunyiDrum, bunyiNada, bunyiSampel } from './suara.js';
 import { FX_TAMBAHAN, TAMBAHAN } from './efek.js';
 import { MASTERING, aturan, masterkan, rantai } from './master.js';
@@ -28,12 +29,13 @@ export function jadwal(ctx, kanal, p, b0, b1, t0, lompat, batas, catat) {
       if (c.buf) {
         const buf = audioBuf.get(c.buf); if (!buf) continue;
         if (!(s >= b0 - E && s < b1 - E) && !(lompat && s < b0 && e > b0 + E)) continue;
-        const dari = Math.max(s, b0), t = kapan(dari), off = c.off + (dari - s) * spb, dur = (Math.min(e, batas) - dari) * spb;
+        const dari = Math.max(s, b0), t = kapan(dari), off = (c.balik ? Math.max(0, buf.duration - c.off - c.dur) : c.off) + (dari - s) * spb, dur = (Math.min(e, batas) - dari) * spb;
         if (dur < .005) continue;
-        const src = ctx.createBufferSource(), g = ctx.createGain();
-        src.buffer = buf; src.connect(g).connect(keluar);
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(c.gain ?? 1, t + .004);
-        g.gain.setValueAtTime(c.gain ?? 1, Math.max(t + .004, t + dur - .006)); g.gain.linearRampToValueAtTime(0, t + dur);
+        const src = ctx.createBufferSource(), g = ctx.createGain(), awal = (dari - s) * spb, [fi, fo] = fade(c), G = x => kerasKlip(c, x);
+        src.buffer = c.balik ? bufBalik(ctx, buf) : buf; src.connect(g).connect(keluar);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(G(awal + .004), t + .004);
+        for (const x of [fi, c.dur - fo]) if ((fi || fo) && x > awal + .004 && x < awal + dur - .006) g.gain.linearRampToValueAtTime(G(x), t + x - awal);
+        const ujung = Math.max(.004, dur - .006); if (fi || fo) g.gain.linearRampToValueAtTime(G(awal + ujung), t + ujung); else g.gain.setValueAtTime(G(awal + ujung), t + ujung); g.gain.linearRampToValueAtTime(0, t + dur);
         src.start(t, off, dur);
         catat?.({ g, sumber: [src], habis: t + dur });
         continue;
@@ -234,6 +236,9 @@ export function cobaLoop(track) {
   const v = new Set(), len = track.clips[0].len;
   jadwal(M.ctx, () => k.in, { bpm: M.proyek.bpm, tracks: [track] }, 0, len, M.ctx.currentTime + .05, true, len, x => v.add(x));
   coba = { k, v }; return len * detikPerKetuk(M.proyek);
+}
+export function cobaBuf(buf) {
+  hentikanCoba(); siap(); const s = M.ctx.createBufferSource(), g = M.ctx.createGain(); s.buffer = buf; g.gain.value = .8; s.connect(g).connect(M.master.masuk); s.start(); coba = { k: { putus() { g.disconnect(); } }, v: new Set([{ sumber: [s] }]) };
 }
 export function hentikanCoba() {
   if (!coba) return;

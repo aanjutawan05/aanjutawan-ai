@@ -49,11 +49,11 @@ export function gayakan(x, sr, o) { // o: { gaya, kunci, tangga, geser, kuat?, c
 
 // Tebak nada dasar dari nada-nada yang dinyanyikan (pola Krumhansl-Kessler)
 const POLA = { mayor: [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], minor: [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17] };
-export function kunciDariHitungan(h) {
+export function kunciDariHitungan(h, tambah) { // tambah(kunci, tangga): nilai ekstra dari petunjuk lain
   const rata = a => a.reduce((s, v) => s + v, 0) / 12, mh = rata(h); let baik = null; if (!mh) return null;
   for (const t in POLA) {
     const p = POLA[t], mp = rata(p);
-    for (let k = 0; k < 12; k++) { let a = 0, b = 0, c = 0; for (let i = 0; i < 12; i++) { const u = h[(i + k) % 12] - mh, v = p[i] - mp; a += u * v; b += u * u; c += v * v; } const r = a / Math.sqrt(b * c || 1); if (!baik || r > baik.yakin) baik = { kunci: k, tangga: t, yakin: r }; }
+    for (let k = 0; k < 12; k++) { let a = 0, b = 0, c = 0; for (let i = 0; i < 12; i++) { const u = h[(i + k) % 12] - mh, v = p[i] - mp; a += u * v; b += u * u; c += v * v; } const r = a / Math.sqrt(b * c || 1) + (tambah?.(k, t) || 0); if (!baik || r > baik.yakin) baik = { kunci: k, tangga: t, yakin: r }; }
   }
   return baik;
 }

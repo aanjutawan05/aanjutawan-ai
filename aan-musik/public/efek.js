@@ -1,3 +1,4 @@
+import { PRESET_BARU } from './aset.js';
 // Efek tambahan per track. Hanya dipasang kalau dipakai, supaya HP tidak terbebani.
 const kurva = f => { const n = 2049, c = new Float32Array(n); for (let i = 0; i < n; i++) c[i] = f(i / 1024 - 1); return c; };
 const simpul = (ctx, jenis, o = {}) => { const n = ctx['create' + jenis](); for (const k in o) n[k] instanceof AudioParam ? n[k].value = o[k] : n[k] = o[k]; return n; };
@@ -74,3 +75,4 @@ export const PRESET = [
     ['Mimpi', { high: 3, chorus: .5, lebar: .7, delay: .5, reverb: .75 }], ['Angkasa', { low: -5, phaser: .8, delay: .7, reverb: .8 }], ['Megafon', { telp: 1, mid: 6, drive: .55 }],
   ]],
 ];
+for (const [k, isi] of PRESET) isi.push(...PRESET_BARU[k]);

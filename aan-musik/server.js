@@ -11,7 +11,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { buatAdmin, buatSandi } from './admin.js';
 import { MAKS_ISI, buatBersama } from './bersama.js';
-import { Gagal, dbBaru, kenali, proses, tambahUser } from './public/logika.js';
+import { Gagal, dbBaru, kenali, lengkapi, proses, tambahUser } from './public/logika.js';
 
 const scrypt = promisify(scryptCb);
 const AKAR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
@@ -26,7 +26,7 @@ const sql = new DatabaseSync(FILE);
 sql.exec('PRAGMA busy_timeout = 8000; PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS isi (id INTEGER PRIMARY KEY, json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS batas (kunci TEXT PRIMARY KEY, n INTEGER NOT NULL, sampai INTEGER NOT NULL)');
 const qVersi = sql.prepare('PRAGMA data_version'), qBaca = sql.prepare('SELECT json FROM isi WHERE id = 1'), qTulis = sql.prepare('INSERT INTO isi VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json');
 let db, versi;
-function muat() { const v = qVersi.get().data_version; if (db && v === versi) return; const b = qBaca.get(); db = b ? { ...dbBaru(), ...JSON.parse(b.json) } : dbBaru(); versi = v; }
+function muat() { const v = qVersi.get().data_version; if (db && v === versi) return; const b = qBaca.get(); db = b ? lengkapi({ ...dbBaru(), bawaan: undefined, ...JSON.parse(b.json) }) : dbBaru(); versi = v; }
 // fn harus sinkron: selama fn berjalan database terkunci
 function ubah(fn) {
   sql.exec('BEGIN IMMEDIATE');

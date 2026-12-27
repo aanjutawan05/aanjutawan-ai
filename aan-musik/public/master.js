@@ -8,12 +8,13 @@ export const MASTERING = {
   hangat: { nama: 'Hangat', ket: 'Bas tebal, treble lembut', low: 3, high: -1.5, comp: .35, jenuh: .25, target: -13 }, terang: { nama: 'Terang', ket: 'Vokal dan gitar lebih jelas', low: -1, mid: .5, high: 4, comp: .3, target: -13 },
   vokal: { nama: 'Vokal di depan', ket: 'Suara penyanyi menonjol', low: -1.5, mid: 2.5, high: 2, comp: .35, target: -13 }, bas: { nama: 'Bas besar', ket: 'EDM, hip-hop, DJ', low: 5, mid: -1, high: 1.5, comp: .45, target: -11 },
   luas: { nama: 'Luas', ket: 'Stereo lebar di headphone', low: 1, high: 2.5, comp: .25, lebar: .5, target: -13 }, film: { nama: 'Sinematik', ket: 'Megah, dinamika terjaga', low: 2.5, mid: -1, high: 2, comp: .15, lebar: .35, target: -15 },
+  acuan: { nama: 'Seperti lagu acuan', ket: 'Meniru warna dan keras lagu pilihanmu', comp: .35, target: -13 },
   punch: { nama: 'Menghentak', ket: 'Pukulan drum lebih terasa', low: 2.5, mid: -.5, high: 2, comp: .55, serang: .03, target: -11 }, lantang: { nama: 'Lantang', ket: 'Keras dan padat', low: 2, high: 2, comp: .7, jenuh: .2, target: -9 },
 };
 export const EQ0 = { low: 0, mid: 0, high: 0 };
 export function aturan(o) { // o: { master, mkuat, meq }
   const x = MASTERING[o?.master]; if (!x?.target) return null; const k = o.mkuat ?? 1, e = { ...EQ0, ...o.meq };
-  return { low: (x.low || 0) * k + e.low, mid: (x.mid || 0) * k + e.mid, high: (x.high || 0) * k + e.high, comp: x.comp * k, jenuh: (x.jenuh || 0) * k, lebar: (x.lebar || 0) * k, serang: x.serang || .008, target: -16 + (x.target + 16) * k };
+  return { low: (x.low || 0) * k + e.low, mid: (x.mid || 0) * k + e.mid, high: (x.high || 0) * k + e.high, comp: x.comp * k, jenuh: (x.jenuh || 0) * k, lebar: (x.lebar || 0) * k, serang: x.serang || .008, target: -16 + ((o.master === 'acuan' && o.mtarget || x.target) + 16) * k };
 }
 
 const kurvaJenuh = v => { const n = 1025, c = new Float32Array(n), a = 1 + v * 2; for (let i = 0; i < n; i++) c[i] = Math.tanh((i / 512 - 1) * a) / Math.tanh(a); return c; };

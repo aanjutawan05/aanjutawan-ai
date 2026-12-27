@@ -1,4 +1,5 @@
 // Bentuk data lagu, loop siap pakai, dan template.
+import { DRUM_BARU, LAGU_BARU, PAKET_BARU, nadaBaru } from './aset.js';
 import { KIT, ALAT, BARIS } from './suara.js';
 import { TANGGA, TANGGA_NADA, GAYA } from './nada.js';
 import { FX0, MASTERING, OTO } from './mesin.js';
@@ -26,7 +27,7 @@ export function rapikan(p, jaga) { // jaga: pertahankan id track dan klip (kolab
   const apBersih = a => ({ gaya: a.gaya, geser: Math.round(num(a.geser, -12, 12, 0)), ...(a.kuat != null && { kuat: num(a.kuat, 0, 1, 1) }), ...(a.cepat != null && { cepat: num(a.cepat, 0, 1, 1) }), ...(a.kunci != null && { kunci: Math.round(num(a.kunci, 0, 11, 0)) }), ...(Object.hasOwn(TANGGA_NADA, a.tangga) && { tangga: a.tangga }) });
   const kode = v => typeof v === 'string' && /^a[a-z0-9]{5,30}$/.test(v) ? v : undefined;
   return {
-    master: Object.hasOwn(MASTERING, p.master) ? p.master : 'mati', mkuat: num(p.mkuat, 0, 1, 1), meq: Object.fromEntries(['low', 'mid', 'high'].map(k => [k, num(p.meq?.[k], -12, 12, 0)])), lirik: String(p.lirik ?? '').slice(0, 5000),
+    master: Object.hasOwn(MASTERING, p.master) ? p.master : 'mati', mkuat: num(p.mkuat, 0, 1, 1), ...(p.mtarget && { mtarget: num(p.mtarget, -20, -6, -13) }), meq: Object.fromEntries(['low', 'mid', 'high'].map(k => [k, num(p.meq?.[k], -12, 12, 0)])), lirik: String(p.lirik ?? '').slice(0, 5000),
     id: id(), name: teks(p.name, 'Lagu impor'), bpm: num(p.bpm, 40, 240, 100), key: Math.round(num(p.key, 0, 11, 0)), scale: TANGGA[p.scale] ? p.scale : 'mayor', dibuat: Date.now(), ubah: Date.now(),
     tracks: (p.tracks || []).slice(0, 32).map((t, i) => {
       const type = ['audio', 'drum', 'synth'].includes(t.type) ? t.type : 'audio', kamus = type === 'drum' ? KIT : ALAT;
@@ -39,7 +40,7 @@ export function rapikan(p, jaga) { // jaga: pertahankan id track dan klip (kolab
         fx: Object.fromEntries(Object.keys(FX0).map(k => [k, num(t.fx?.[k], ['low', 'mid', 'high'].includes(k) ? -15 : 0, ['low', 'mid', 'high'].includes(k) ? 15 : 1, 0)])),
         clips: (t.clips || []).map(c => {
           const d = { id: idSah(c.id), start: num(c.start, 0, 1e4, 0) };
-          if (type === 'audio') return kode(c.buf) && { ...d, buf: c.buf, asli: kode(c.asli), ...(kode(c.awal) && { awal: c.awal, laju: num(c.laju, .25, 4, 1), semi: Math.round(num(c.semi, -12, 12, 0)) }), name: teks(c.name, 'Audio'), off: num(c.off, 0, 1e4, 0), dur: num(c.dur, .01, 1e4, 1), gain: num(c.gain, 0, 4, 1) };
+          if (type === 'audio') return kode(c.buf) && { ...d, buf: c.buf, asli: kode(c.asli), ...(kode(c.awal) && { awal: c.awal, laju: num(c.laju, .25, 4, 1), semi: Math.round(num(c.semi, -12, 12, 0)) }), name: teks(c.name, 'Audio'), off: num(c.off, 0, 1e4, 0), dur: num(c.dur, .01, 1e4, 1), gain: num(c.gain, 0, 4, 1), ...(c.fi > 0 && { fi: num(c.fi, 0, 60, 0) }), ...(c.fo > 0 && { fo: num(c.fo, 0, 60, 0) }), ...(c.balik && { balik: true }) };
           Object.assign(d, { len: num(c.len, .25, 1e4, 4), off: num(c.off, 0, 1e4, 0), pl: num(c.pl, 1, 64, 4) });
           if (type === 'drum') d.hits = Object.fromEntries(BARIS.map(b => [b, (Array.isArray(c.hits?.[b]) ? c.hits[b] : []).filter(x => Number.isInteger(x) && x >= 0 && x < 256)]));
           else d.notes = (Array.isArray(c.notes) ? c.notes : []).slice(0, 4000).map(n => ({ t: num(n.t, 0, 256, 0), d: num(n.d, .05, 256, .5), n: Math.round(num(n.n, 12, 120, 60)), v: num(n.v, 0, 1, .8) }));
@@ -91,8 +92,8 @@ const NADA = [
 const dalam = n => n > 43 ? n - 12 : n;
 
 export const LOOP = [
-  ...DRUM.map(([nama, inst, pola]) => ({ nama, inst, type: 'drum', bar: Math.ceil(Object.values(pola)[0].replace(/ /g, '').length / 16), buat(p, s) { return klipDrum(s, this.bar, ur(pola)); } })),
-  ...NADA.map(([nama, inst, prog, f]) => ({
+  ...[...DRUM, ...DRUM_BARU].map(([nama, inst, pola]) => ({ nama, inst, type: 'drum', bar: Math.ceil(Object.values(pola)[0].replace(/ /g, '').length / 16), buat(p, s) { return klipDrum(s, this.bar, ur(pola)); } })),
+  ...[...NADA, ...nadaBaru(akor, derajat, dalam)].map(([nama, inst, prog, f]) => ({
     nama, inst, type: 'synth', bar: 4,
     buat(p, s, pr = prog) { return klipNada(s, 4, AKOR[pr].flatMap((d, i) => f(p, d, i * 4, i)).map(n => ({ ...n, t: rnd(n.t) }))); },
   })),
@@ -121,6 +122,7 @@ export const BAWAAN = {
   house: () => susun('Lampu kota', { bpm: 122, key: 0, scale: 'minor' }, [[null, [['House', 0, 16]]], ['bass', [['Bas nada dasar', 4, 12, 'i VI III VII']]], ['epiano', [['Akor piano', 0, 16, 'i VI III VII']]], [null, [['Arpeggio', 8, 8]], { fx: { delay: .35 } }]]),
   gamelan: () => susun('Pagi di pendopo', { bpm: 84, key: 2 }, [[null, [['Jaipong', 4, 12]]], [null, [['Bonang gamelan', 0, 16]], { fx: { reverb: .45 } }], [null, [['Melodi suling', 4, 4], ['Melodi suling', 12, 4]], { fx: { reverb: .5 } }]]),
 };
+for (const [k, judul, , , o, isian] of LAGU_BARU) BAWAAN[k] = () => susun(judul, o, isian);
 // Looper: satu progresi untuk semua loop dalam satu paket supaya selalu cocok
 export const PAKET = [
   { nama: 'Lo-fi malam', bpm: 82, key: 9, scale: 'minor', prog: 'i VI III VII', isi: ['Lo-fi santai', 'Boom bap', 'Bas nada dasar', 'Akor sedih', 'Pad lembut', 'Petikan gitar', 'Melodi suling', 'Arpeggio'] },
@@ -128,6 +130,7 @@ export const PAKET = [
   { nama: 'Trap gelap', bpm: 140, key: 5, scale: 'minor', prog: 'i VI III VII', isi: ['Trap', 'Drill', 'Bas 808', 'Pad lembut', 'Akor sedih', 'Arpeggio', 'String megah', 'Bonang gamelan'] },
   { nama: 'Pop ceria', bpm: 108, key: 7, scale: 'mayor', prog: 'I V vi IV', isi: ['Pop lurus', 'House', 'Bas nada dasar', 'Bas berjalan', 'Akor piano', 'Genjrengan gitar', 'String megah', 'Melodi suling'] },
 ];
+PAKET.push(...PAKET_BARU);
 export const TEMPLATE = [
   { nama: 'Rekam vokal', ket: 'Satu track mikrofon, langsung rekam', warna: WARNA[0], ikon: 'mik', buat() { const p = buatProyek('Vokal baru'); p.tracks.push(buatTrack('audio', '', { fx: { comp: .4, reverb: .2, low: -3, high: 2 } })); return p; } },
   { nama: 'Dangdut koplo', ket: 'Kendang, bas, organ, dan vokal', warna: WARNA[1], ikon: 'drum', buat() { const p = buatProyek('Koplo baru', { bpm: 132, key: 9, scale: 'minor' }); isi(p, null, [['Koplo', 0, 8]]); isi(p, 'bass', [['Bas 808', 0, 8]]); isi(p, null, [['Organ dangdut', 0, 8]]); p.tracks.push(buatTrack('audio', '', { color: WARNA[3], fx: { comp: .5, delay: .25, reverb: .3 } })); return p; } },

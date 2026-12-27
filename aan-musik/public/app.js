@@ -8,6 +8,9 @@ import { KUNCI, WARNA, LOOP, PAKET, BAWAAN, PRESET, buatProyek, id, buatTrack, k
 import { TANGGA, TANGGA_NADA, GAYA, deteksi } from './nada.js';
 import { KELOMPOK } from './efek.js';
 import { suruh } from './tukang.js';
+import { kerasKlip, ruasKlip } from './klip.js';
+import * as Olah from './olah.js';
+import { EFEK_SUARA, KELOMPOK_ALAT } from './aset.js';
 import * as Alat from './alat.js';
 import * as Kolab from './kolab.js';
 import { gabung, tuang } from './gabung.js';
@@ -15,6 +18,7 @@ import { GENRE_IDE, SUASANA, buatIde } from './ide.js';
 import { catatan, periksa, sampulBesar, zip } from './rilis.js';
 import { adaMidi, padMidi, sambungMidi, sudahIzin } from './midi.js';
 import * as D from './simpan.js';
+import { barisLirik, pasangWaktu, tanpaWaktu } from './lirik.js';
 const { M } = X;
 
 const $ = (s, a = document) => a.querySelector(s), $$ = (s, a = document) => [...a.querySelectorAll(s)];
@@ -25,6 +29,7 @@ const GAMBAR = {
   metro: 'M9 3h6l4 18H5zM12 15l6-9M7 15h10', putaran: 'M4 12V9a3 3 0 013-3h12M16 3l3 3-3 3M20 12v3a3 3 0 01-3 3H5M8 21l-3-3 3-3', tambah: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', mik: 'M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3',
   drum: 'M4 9c0 3 16 3 16 0S4 6 4 9v8c0 3 16 3 16 0V9M3 3l7 5M21 3l-7 5', synth: 'M3 5h18v14H3zM9 5v14M15 5v14M7.500 5v7h3V5M13.500 5v7h3V5', pad: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', loop: 'M12 3v11M12 3l7 2v4l-7-2M12 17a3.500 3 0 11-7 0 3.500 3 0 017 0', impor: 'M12 15V4M8 8l4-4 4 4M4 15v5h16v-5', unduh: 'M12 4v11M8 11l4 4 4-4M4 15v5h16v-5',
   bagi: 'M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4', salin: 'M9 9h11v11H9zM15 9V4H4v11h5', hapus: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', nada: 'M3 15c3 0 3-8 6-8s3 10 6 10 3-6 6-6', titik: 'M12 5h.01M12 12h.01M12 19h.01', besar: 'M11 5a6 6 0 100 12 6 6 0 000-12zM16 16l4 4M8.500 11h5M11 8.500v5', kecil: 'M11 5a6 6 0 100 12 6 6 0 000-12zM16 16l4 4M8.500 11h5', turun: 'M6 9l6 6 6-6', naik: 'M6 15l6-6 6 6', gitar: 'M20 4l-6 6M18 3l3 3M14 9c-2-2-5-1-6 1s-4 1-5 4 1 7 4 7 3-2 4-4 4-1 4-4c0-2 0-3-1-4zM10 14h.01', sampler: 'M4 4h16v16H4zM8 14v-3M11 16V8M14 15v-5M17 13v-2', looper: 'M12 4a8 8 0 108 8M12 4l3-2M12 4l3 3M12 12h.01', tuner: 'M4 17a9 9 0 0116 0M12 17l4-7M12 17h.01', lirik: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5', jam: 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2', master: 'M5 4v16M12 4v16M19 4v16M3 9h4M10 15h4M17 7h4', kirim: 'M12 19V5M6 11l6-6 6 6',
+  bersih: 'M4 20l9-9M13 11l3-3 4 4-3 3zM6 4v4M4 6h4M18 3v3M16.500 4.500h3', video: 'M3 6h12v12H3zM15 10l6-3v10l-6-3', film: 'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4', geser: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', timbang: 'M12 4v16M5 20h14M4 8h16M4 8l-2 6h5zM20 8l-3 6h5z',
   tempo: 'M12 5a8 8 0 108 8M12 13l4-5M10 2h4M12 2v3', kabel: 'M8 3v5M16 3v5M6 8h12v4a6 6 0 01-12 0zM12 18v3', otomatis: 'M3 18l6-9 5 5 7-9M9 9h.01M14 14h.01',
   surat: 'M3 6h18v13H3zM3 7l9 7 9-7', grup: 'M9 5a3.500 3.500 0 100 7 3.500 3.500 0 000-7zM2 20c0-8 14-8 14 0M16 5.500a3.500 3.500 0 010 6.500M18 14.500c3 .8 4 3 4 5.500', bohlam: 'M9 18h6M10 21h4M8 15c-6-5-2-12 4-12s10 7 4 12v0H8z', roket: 'M12 3c5 3 6 9 4 14H8C6 12 7 6 12 3zM12 9v2M8 13l-4 4v3l4-3M16 13l4 4v3l-4-3',
   pisah: 'M12 3v18M3 10v4M6 7v10M9 9v6M15 8v8M18 5v14M21 10v4',
@@ -103,16 +108,16 @@ function pasangSumber(siapkan) {
   });
 }
 function lembarBaru() {
-  bukaLembar('Buat lagu baru', `<p class="kecil">Mau mulai dari apa?</p>${petakSumber()}<h3>Alat bantu</h3><div class="pilihan"><button id="b-pisah">${ik('pisah')}<span>Pisah lagu<br><span class="kecil">Vokal, drum, bas, gitar, piano</span></span></button><button id="b-ide">${ik('bohlam')}<span>Buat ide lagu<br><span class="kecil">Pilih genre, dapat 3 ide siap pakai</span></span></button><button id="b-master">${ik('master')}<span>Mastering<br><span class="kecil">Lagu jadi lebih padat dan jernih</span></span></button></div><div class="kaki"><button class="tb" id="b-kosong">Proyek kosong</button></div>`);
+  bukaLembar('Buat lagu baru', `<p class="kecil">Mau mulai dari apa?</p>${petakSumber()}<h3>Alat bantu</h3><div class="pilihan"><button id="b-pisah">${ik('pisah')}<span>Pisah lagu<br><span class="kecil">Vokal, drum, bas, gitar, piano</span></span></button><button id="b-akor">${ik('gitar')}<span>Cari akor lagu<br><span class="kecil">Dari file MP3, dapat akor dan temponya</span></span></button><button id="b-ide">${ik('bohlam')}<span>Buat ide lagu<br><span class="kecil">Pilih genre, dapat 3 ide siap pakai</span></span></button><button id="b-master">${ik('master')}<span>Mastering<br><span class="kecil">Lagu jadi lebih padat dan jernih</span></span></button></div><div class="kaki"><button class="tb" id="b-kosong">Proyek kosong</button></div>`);
   const buat = async () => { const p = buatProyek('Lagu baru'); await D.simpanProyek(p); await studio(p); };
-  pasangSumber(buat); $('#b-pisah').onclick = Alat.pisahFile; $('#b-ide').onclick = lembarIde; $('#b-master').onclick = Alat.masteringFile; $('#b-kosong').onclick = async () => { lembar.close(); await buat(); };
+  pasangSumber(buat); $('#b-pisah').onclick = Alat.pisahFile; $('#b-akor').onclick = Olah.akorFile; $('#b-ide').onclick = lembarIde; $('#b-master').onclick = Alat.masteringFile; $('#b-kosong').onclick = async () => { lembar.close(); await buat(); };
 }
 // Hasil mastering atau pemisah vokal → track audio. klip: potongan asal di studio, dibisukan supaya tidak dobel
 async function taruhLagu(nama, isi, klip) {
   try {
     if (!P) { const p = buatProyek(nama); await D.simpanProyek(p); await studio(p); }
     const p = P, asal = klip && p.tracks.find(t => t.clips.some(c => c.id === klip.id)), start = klip ? klip.start : 0, baru = [];
-    for (const [n, b] of isi) { const buf = await D.simpanAudio(b); baru.push([n, { id: id(), start, buf, name: `${nama} ${n.toLowerCase()}`.slice(0, 40), off: 0, dur: b.duration, gain: klip?.gain ?? 1 }]); }
+    for (const [n, b] of isi) { const buf = await D.simpanAudio(b); baru.push([n, { id: id(), start, buf, name: `${nama} ${n.toLowerCase()}`.slice(0, 40), off: 0, dur: b.duration, gain: klip?.gain ?? 1, ...(klip && { fi: klip.fi, fo: klip.fo, balik: klip.balik }) }]); }
     if (P !== p) return;
     for (const [n, c] of baru) { const t = buatTrack('audio', '', { name: n, color: warnaBaru(), clips: [c] }); if (asal) Object.assign(t, { vol: asal.vol, pan: asal.pan, fx: { ...asal.fx } }); p.tracks.splice(asal ? p.tracks.indexOf(asal) + 1 + baru.findIndex(x => x[1] === c) : p.tracks.length, 0, t); if (!pilKlip || c === baru[0][1]) { pilTrack = t.id; pilKlip = c.id; } }
     if (asal) { if (asal.clips.length === 1) asal.mute = true; else asal.clips.find(c => c.id === klip.id).gain = 0; }
@@ -210,7 +215,7 @@ function gambarKlip(cv, t, c) {
   if (c.buf) {
     const b = X.audioBuf.get(c.buf); if (!b) return;
     const d = b.getChannelData(0), a = c.off * b.sampleRate, n = c.dur * b.sampleRate / w, lgk = Math.max(1, Math.floor(n / 60));
-    for (let x = 0; x < w; x++) { let m = 0; for (let i = Math.floor(a + x * n), e = Math.min(d.length, a + (x + 1) * n); i < e; i += lgk) m = Math.max(m, Math.abs(d[i])); m = Math.min(1, m ** .7 * (c.gain ?? 1)); g.fillRect(x, h / 2 - m * h / 2, 1, Math.max(1, m * h)); }
+    for (let x = 0; x < w; x++) { let m = 0; const y = c.balik ? w - 1 - x : x; for (let i = Math.floor(a + y * n), e = Math.min(d.length, a + (y + 1) * n); i < e; i += lgk) m = Math.max(m, Math.abs(d[i])); m = Math.min(1, m ** .7 * kerasKlip(c, (x + .5) / w * c.dur)); g.fillRect(x, h / 2 - m * h / 2, 1, Math.max(1, m * h)); }
     return;
   }
   const px = w / pj, asal = -(c.off || 0);
@@ -235,13 +240,14 @@ function togelLoop() {
 // ---------- aksi klip ----------
 function gambarAksi() {
   const a = $('#aksi'), [t, c] = cariKlip(pilKlip); a.hidden = !c; if (!c) return;
-  a.innerHTML = `${c.buf ? `<button data-a="nada" aria-label="Nada otomatis">${ik('nada')}Nada</button><button data-a="tempo">${ik('tempo')}Tempo</button><button data-a="pisah">${ik('pisah')}Pisah</button>` : `<button data-a="edit">${ik('edit')}Edit</button>`}<button data-a="bagi">${ik('bagi')}Bagi</button><button data-a="salin">${ik('salin')}Duplikat</button><button data-a="hapus">${ik('hapus')}Hapus</button><button data-a="x" aria-label="Batal pilih">${ik('x')}</button>`;
+  a.innerHTML = `${c.buf ? `<button data-a="nada" aria-label="Nada otomatis">${ik('nada')}Nada</button><button data-a="tempo">${ik('tempo')}Tempo</button><button data-a="pisah">${ik('pisah')}Pisah</button>` : `<button data-a="edit">${ik('edit')}Edit</button>`}<button data-a="atur">${ik('geser')}Atur</button><button data-a="bagi">${ik('bagi')}Bagi</button><button data-a="salin">${ik('salin')}Duplikat</button><button data-a="hapus">${ik('hapus')}Hapus</button><button data-a="x" aria-label="Batal pilih">${ik('x')}</button>`;
   $$('button', a).forEach(b => b.onclick = () => AKSI[b.dataset.a](t, c));
 }
 const AKSI = {
   nada() { tab = 'nada'; panelTutup = false; gambarPanel(); },
   tempo(t, c) { if (!M.rekam) Alat.tempoKlip(c, (l, s) => ubahLaju([[t, c, l, s]])); },
   pisah(t, c) { if (!M.rekam) Alat.pisahKlip(c); },
+  atur(t, c) { if (!M.rekam) Olah.aturKlip(t, c); },
   x() { pilKlip = null; gambarPapan(); gambarPanel(); },
   edit() { tab = 'edit'; panelTutup = false; gambarPanel(); },
   hapus(t, c) { if (M.rekam) return; t.clips = t.clips.filter(k => k !== c); pilKlip = null; catatUbah(); },
@@ -250,7 +256,7 @@ const AKSI = {
     const pos = M.main ? X.posisiKini() : M.posisi, d = (c.buf ? pos : Math.round(pos * 4) / 4) - c.start;
     if (d < .05 || d > X.panjangKlip(P, c) - .05) return kabar('Geser garis putar ke dalam klip dulu, lalu ketuk Bagi.');
     const b = { ...structuredClone(c), id: id(), start: c.start + d }, s = d * X.detikPerKetuk(P);
-    if (c.buf) { b.off += s; b.dur -= s; c.dur = s; } else { b.off = ((c.off || 0) + d) % c.pl; b.len -= d; c.len = d; }
+    if (c.buf) { const L = X.audioBuf.get(c.buf)?.duration ?? c.off + c.dur; ruasKlip(b, s, 0, L); ruasKlip(c, 0, s - c.dur, L); b.fi = c.fo = undefined; } else { b.off = ((c.off || 0) + d) % c.pl; b.len -= d; c.len = d; }
     t.clips.push(b); pilKlip = b.id; catatUbah();
   },
 };
@@ -349,9 +355,9 @@ addEventListener('pointermove', e => {
     const tj = document.elementFromPoint(e.clientX, e.clientY)?.closest('.track'), t2 = tj && P.tracks.find(t => t.id === tj.dataset.t);
     if (t2 && t2 !== k.t && t2.type === k.t.type) { k.t.clips = k.t.clips.filter(x => x !== c); t2.clips.push(c); k.t = t2; pilTrack = t2.id; $('.lajur', tj).append(el); }
   } else if (k.jenis === 'ka') {
-    if (c.buf) c.dur = jepit(asal.dur + snap(dx) * spb, .05, (X.audioBuf.get(c.buf)?.duration ?? asal.off + asal.dur) - c.off); else c.len = Math.max(.5, asal.len + snap(dx));
+    if (c.buf) { Object.assign(c, { off: asal.off, dur: asal.dur }); ruasKlip(c, 0, Math.max(.05 - asal.dur, snap(dx) * spb), X.audioBuf.get(c.buf)?.duration ?? asal.off + asal.dur); } else c.len = Math.max(.5, asal.len + snap(dx));
   } else {
-    if (c.buf) { const d = jepit(snap(dx) * spb, -Math.min(asal.off, asal.start * spb), asal.dur - .05); c.off = asal.off + d; c.dur = asal.dur - d; c.start = asal.start + d / spb; }
+    if (c.buf) { Object.assign(c, { off: asal.off, dur: asal.dur }); const [d] = ruasKlip(c, jepit(snap(dx) * spb, -asal.start * spb, asal.dur - .05), 0, X.audioBuf.get(c.buf)?.duration ?? asal.off + asal.dur); c.start = asal.start + d / spb; }
     else { const d = jepit(snap(dx), -asal.start, asal.len - .5); c.start = asal.start + d; c.len = asal.len - d; c.off = (((asal.off || 0) + d) % c.pl + c.pl) % c.pl; }
   }
   el.style.left = c.start * zoom + 'px'; el.style.width = X.panjangKlip(P, c) * zoom - 1 + 'px'; if (k.jenis !== 'geser') gambarKlip($('canvas', el), k.t, c);
@@ -370,7 +376,8 @@ function lembarTrack() {
 }
 function lembarInstrumen(t) {
   const k = t.type === 'drum' ? KIT : ALAT;
-  bukaLembar('Pilih instrumen', `<div class="pilihan">${Object.entries(k).filter(([x]) => x !== 'sampler').map(([x, v]) => `<button data-i="${x}" aria-pressed="${x === t.inst}">${ik(x === 'gitar' ? 'gitar' : t.type)}${v.nama}</button>`).join('')}</div>`);
+  const tombol = x => `<button data-i="${x}" aria-pressed="${x === t.inst}">${ik(t.type)}${k[x].nama}</button>`;
+  bukaLembar('Pilih instrumen', t.type === 'drum' ? `<div class="pilihan">${Object.keys(k).filter(x => x !== 'sampler').map(tombol).join('')}</div>` : Object.entries(KELOMPOK_ALAT).map(([n, isi]) => `<h3>${n}</h3><div class="pilihan">${isi.map(tombol).join('')}</div>`).join(''));
   $$('[data-i]', lembar).forEach(b => b.onclick = () => { const kini = track(); if (kini.name === k[kini.inst].nama) kini.name = k[b.dataset.i].nama; kini.inst = b.dataset.i; lembar.close(); catatUbah(); });
 }
 let imporKe = null;
@@ -387,10 +394,12 @@ $('#pilih-audio').onchange = async e => {
 };
 function lembarLoop() {
   let saring = 'drum', coba = null, tm;
-  bukaLembar('Loop siap pakai', `<p class="kecil">Mengikuti tempo dan nada dasar lagumu, dan bisa diedit setelah dimasukkan.</p><div class="pil" style="margin:12px 0">${[['drum', 'Drum'], ['akor', 'Akor dan melodi'], ['bas', 'Bas']].map(([k, n]) => `<button data-s="${k}">${n}</button>`).join('')}</div><div id="l-isi"></div>`);
+  bukaLembar('Loop siap pakai', `<p class="kecil">Mengikuti tempo dan nada dasar lagumu, dan bisa diedit setelah dimasukkan.</p><div class="pil" style="margin:12px 0">${[['drum', 'Drum'], ['akor', 'Akor dan melodi'], ['bas', 'Bas'], ['efek', 'Efek suara']].map(([k, n]) => `<button data-s="${k}">${n}</button>`).join('')}</div><input type="text" id="l-cari" placeholder="Cari, misalnya koplo atau gitar" aria-label="Cari loop"><div id="l-isi"></div>`);
+  let cari = ''; $('#l-cari').oninput = e => { cari = e.target.value.trim().toLowerCase(); isi(); };
   const isi = () => {
     $$('[data-s]', lembar).forEach(b => b.setAttribute('aria-pressed', b.dataset.s === saring));
-    $('#l-isi').innerHTML = LOOP.map((l, i) => ({ l, i })).filter(({ l }) => saring === (l.type === 'drum' ? 'drum' : l.inst.startsWith('bass') ? 'bas' : 'akor')).map(({ l, i }) => `<div class="loop"><button class="ib" data-coba="${i}" aria-label="${coba === i ? 'Hentikan' : 'Dengar'} ${l.nama}">${ik(coba === i ? 'jeda' : 'main')}</button><div><b>${l.nama}</b><span class="kecil">${(l.type === 'drum' ? KIT : ALAT)[l.inst].nama} · ${l.bar} bar</span></div><button class="tb" data-pakai="${i}">Pakai</button></div>`).join('');
+    if (saring === 'efek') return isiEfek(); const kena = l => !cari || `${l.nama} ${(l.type === 'drum' ? KIT : ALAT)[l.inst].nama}`.toLowerCase().includes(cari);
+    $('#l-isi').innerHTML = LOOP.map((l, i) => ({ l, i })).filter(({ l }) => saring === (l.type === 'drum' ? 'drum' : l.inst.startsWith('bass') ? 'bas' : 'akor') && kena(l)).map(({ l, i }) => `<div class="loop"><button class="ib" data-coba="${i}" aria-label="${coba === i ? 'Hentikan' : 'Dengar'} ${l.nama}">${ik(coba === i ? 'jeda' : 'main')}</button><div><b>${l.nama}</b><span class="kecil">${(l.type === 'drum' ? KIT : ALAT)[l.inst].nama} · ${l.bar} bar</span></div><button class="tb" data-pakai="${i}">Pakai</button></div>`).join('') || '<p class="kecil" style="padding:16px 0">Tidak ada yang cocok. Coba kata lain, atau pilih kelompok lain di atas.</p>';
     $$('[data-coba]', lembar).forEach(b => b.onclick = () => {
       const i = +b.dataset.coba; clearTimeout(tm); X.hentikanCoba();
       if (coba === i) coba = null; else { if (M.main) X.berhenti(); coba = i; const l = LOOP[i], d = X.cobaLoop(buatTrack(l.type, l.inst, { clips: [l.buat(P, 0)] })); tm = setTimeout(() => { coba = null; if (lembar.open && $('#l-isi')) isi(); }, d * 1000 + 300); }
@@ -404,7 +413,16 @@ function lembarLoop() {
       c.start = s; t.clips.push(c); pilTrack = t.id; pilKlip = c.id; tab = 'edit'; catatUbah(); tampakkan(); kabar(`${l.nama} masuk di bar ${s / 4 + 1}. Tarik tepi kanannya untuk memanjangkan.`);
     });
   };
-  $$('[data-s]', lembar).forEach(b => b.onclick = () => { saring = b.dataset.s; isi(); }); isi();
+  function isiEfek() {
+    let k0 = ''; $('#l-isi').innerHTML = Object.entries(EFEK_SUARA).filter(([, [n, k]]) => !cari || `${n} ${k}`.toLowerCase().includes(cari)).map(([k, [n, kel, d]]) => `${kel === k0 ? '' : `<h3>${k0 = kel}</h3>`}<div class="loop"><button class="ib" data-ce="${k}" aria-label="Dengar ${n}">${ik('main')}</button><div><b>${n}</b><span class="kecil">${String(d).replace('.', ',')} detik</span></div><button class="tb" data-pe="${k}">Pakai</button></div>`).join('') || '<p class="kecil" style="padding:16px 0">Tidak ada yang cocok.</p>';
+    $$('[data-ce]', lembar).forEach(b => b.onclick = async () => { X.hentikanCoba(); if (M.main) X.berhenti(); const x = await Olah.bufEfek(b.dataset.ce); if (!b.isConnected) return; X.cobaBuf(x); });
+    $$('[data-pe]', lembar).forEach(b => b.onclick = async () => {
+      b.disabled = true; const k = b.dataset.pe, [n] = EFEK_SUARA[k], p = P, x = await Olah.bufEfek(k), ada = P.tracks.flatMap(t => t.clips).find(c => c.name === n && c.buf && X.audioBuf.get(c.buf)?.length === x.length), buf = ada?.buf || await D.simpanAudio(x); if (P !== p) return; lembar.close();
+      const start = M.posisi, len = x.duration / X.detikPerKetuk(P); let t = P.tracks.find(t => t.type === 'audio' && t.name.startsWith('Efek suara') && !t.clips.some(c => c.start < start + len && c.start + X.panjangKlip(P, c) > start)); if (!t) { t = buatTrack('audio', '', { name: 'Efek suara', color: warnaBaru() }); P.tracks.push(t); }
+      const c = { id: id(), start, buf, name: n, off: 0, dur: x.duration, gain: 1 }; t.clips.push(c); pilTrack = t.id; pilKlip = c.id; tab = 'main'; catatUbah(); tampakkan(); kabar(`${n} masuk di garis putar.`);
+    });
+  }
+  $$('[data-s]', lembar).forEach(b => b.onclick = () => { clearTimeout(tm); X.hentikanCoba(); coba = null; saring = b.dataset.s; isi(); }); isi();
 }
 function lembarTempo() {
   if (M.rekam) return;
@@ -521,14 +539,14 @@ function lembarRilis() {
     const b = e.currentTarget, p = P; b.disabled = true;
     try {
       b.textContent = 'Merender…'; const w = X.wav(await X.render(p)); b.textContent = 'Membuat sampul…'; const g = sampul || await sampulBesar(new Blob([Sos.sampulPolos(p.id).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="3000" ')], { type: 'image/svg+xml' })), nama = r.judul.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'lagu', u8 = async x => new Uint8Array(await x.arrayBuffer());
-      await unduh(zip([[nama + '.wav', await u8(w)], ['sampul 3000x3000.jpg', await u8(g)], ['data rilis.txt', new TextEncoder().encode(catatan(r, { bpm: p.bpm, kunci: KUNCI[p.key] + (p.scale === 'minor' ? 'm' : ''), dur, lirik: p.lirik }))]]), `${nama} (siap rilis).zip`);
+      await unduh(zip([[nama + '.wav', await u8(w)], ['sampul 3000x3000.jpg', await u8(g)], ['data rilis.txt', new TextEncoder().encode(catatan(r, { bpm: p.bpm, kunci: KUNCI[p.key] + (p.scale === 'minor' ? 'm' : ''), dur, lirik: tanpaWaktu(p.lirik) }))]]), `${nama} (siap rilis).zip`);
     } catch (x) { console.error(x); kabar('Paketnya gagal dibuat. Tutup aplikasi lain lalu coba lagi.'); } if (b.isConnected) { b.innerHTML = `${ik('unduh')}Unduh paket rilis`; cek(); }
   };
 }
 function menuStudio() {
   if (M.rekam) return;
-  bukaLembar('Alat', `<div class="pilihan">${[['unduh', 'unduh', 'Unduh lagu'], ['master', 'master', 'Mastering'], ['pisah', 'pisah', 'Pisah lagu'], ['lirik', 'lirik', 'Lirik'], ['tuner', 'tuner', 'Tuner'], ['looper', 'looper', 'Looper'], ['kolab', 'grup', 'Kolaborasi'], ['rilis', 'roket', 'Rilis ke Spotify'], ['ide', 'bohlam', 'Ide lagu'], ['revisi', 'jam', 'Riwayat versi']].map(([k, i, n]) => `<button data-m="${k}">${ik(i)}${n}</button>`).join('')}</div>`);
-  const f = { unduh: lembarEkspor, master: Alat.masteringLagu, pisah: Alat.pisahFile, lirik: lembarLirik, tuner: lembarTuner, looper: lembarLooper, revisi: lembarRevisi, kolab: lembarKolab, rilis: lembarRilis, ide: lembarIde };
+  bukaLembar('Alat', `<div class="pilihan">${[['unduh', 'unduh', 'Unduh lagu'], ['master', 'master', 'Mastering'], ['mix', 'timbang', 'Mix otomatis'], ['akor', 'gitar', 'Cari akor'], ['pisah', 'pisah', 'Pisah lagu'], ['video', 'video', 'Video lagu'], ['musikv', 'film', 'Musik untuk video'], ['lirik', 'lirik', 'Lirik'], ['tuner', 'tuner', 'Tuner'], ['looper', 'looper', 'Looper'], ['kolab', 'grup', 'Kolaborasi'], ['rilis', 'roket', 'Rilis ke Spotify'], ['ide', 'bohlam', 'Ide lagu'], ['revisi', 'jam', 'Riwayat versi']].map(([k, i, n]) => `<button data-m="${k}">${ik(i)}${n}</button>`).join('')}</div>`);
+  const f = { unduh: lembarEkspor, master: Alat.masteringLagu, pisah: Alat.pisahFile, mix: Olah.mixOtomatis, akor: Olah.akorLagu, video: Olah.videoLagu, musikv: Olah.musikVideo, lirik: lembarLirik, tuner: lembarTuner, looper: lembarLooper, revisi: lembarRevisi, kolab: lembarKolab, rilis: lembarRilis, ide: lembarIde };
   $$('[data-m]', lembar).forEach(b => b.onclick = () => f[b.dataset.m]());
 }
 function lembarEkspor() {
@@ -542,8 +560,17 @@ function lembarEkspor() {
 const pilihanMaster = () => `<div class="pil bungkus">${Object.entries(X.MASTERING).map(([k, m]) => `<button data-ms="${k}" aria-pressed="${k === (P.master || 'mati')}">${m.nama}</button>`).join('')}</div>`;
 const pasangMaster = () => $$('[data-ms]', lembar).forEach(b => b.onclick = () => { P.master = b.dataset.ms; $$('[data-ms]', lembar).forEach(x => x.setAttribute('aria-pressed', x === b)); catatUbah({ papan: false, panel: false }); });
 function lembarLirik() {
-  bukaLembar('Lirik', `<textarea id="lirik" rows="14" maxlength="5000" placeholder="Tulis lirikmu di sini…" aria-label="Lirik"></textarea><div class="kaki"><button class="tb utama" id="l-ok">Simpan lirik</button></div>`);
-  $('#lirik').value = P.lirik || ''; $('#lirik').oninput = e => { P.lirik = e.target.value; simpanNanti(); }; $('#l-ok').onclick = () => { catatUbah({ papan: false, panel: false }); lembar.close(); };
+  bukaLembar('Lirik', `<textarea id="lirik" rows="14" maxlength="5000" placeholder="Tulis lirikmu di sini…" aria-label="Lirik"></textarea><p class="kecil">Angka seperti [0:12.5] di depan baris adalah waktunya di lagu. Dipakai untuk video dan tidak ikut diterbitkan.</p><div class="kaki"><button class="tb" id="l-waktu">Pasang ke lagu</button><button class="tb utama" id="l-ok">Simpan lirik</button></div>`);
+  $('#lirik').value = P.lirik || ''; $('#lirik').oninput = e => { P.lirik = e.target.value; simpanNanti(); }; $('#l-ok').onclick = () => { catatUbah({ papan: false, panel: false }); lembar.close(); }; $('#l-waktu').onclick = () => { if (!P.lirik?.trim()) return kabar('Tulis liriknya dulu.'); if (!X.akhirLagu(P)) return kabar('Lagu ini masih kosong. Rekam atau tambah loop dulu.'); lembarWaktu(); };
+}
+// Ketuk sekali tiap baris mulai dinyanyikan
+function lembarWaktu() {
+  const baris = barisLirik(tanpaWaktu(P.lirik), 1).map(b => b.isi), w = []; X.berhenti(); M.posisi = 0; const loop = M.loop; M.loop = null;
+  bukaLembar('Pasang lirik ke lagu', `<p>Ketuk tombol besar tepat saat tiap baris mulai dinyanyikan.</p><ol class="waktu-lirik" id="lw-isi">${baris.map(b => `<li>${esc(b)}</li>`).join('')}</ol><button class="tb utama besar" id="lw-ketuk">Mulai lagunya</button><div class="kaki"><button class="tb" id="lw-ulang">Ulang</button><button class="tb utama" id="lw-ok" disabled>Simpan</button></div>`);
+  const L = $$('#lw-isi li'), tb = $('#lw-ketuk'), segar = () => { L.forEach((l, i) => l.className = i < w.length ? 'sudah' : i === w.length ? 'kini' : ''); L[Math.min(w.length, L.length - 1)].scrollIntoView({ block: 'center' }); $('#lw-ok').disabled = !w.length; tb.disabled = w.length >= L.length; tb.textContent = !M.main ? 'Mulai lagunya' : w.length < L.length ? 'Baris ini mulai' : 'Semua sudah terpasang'; }; segar();
+  tb.onclick = () => { if (!M.main) { w.length = 0; M.posisi = 0; X.putar(); } else w.push(Math.max(0, X.posisiKini() * X.detikPerKetuk(P) - X.latensiKeluar() - .1)); segar(); };
+  $('#lw-ulang').onclick = () => { X.berhenti(); w.length = 0; segar(); }; $('#lw-ok').onclick = () => { X.berhenti(); P.lirik = pasangWaktu(P.lirik, w); catatUbah({ papan: false, panel: false }); lembarLirik(); kabar('Lirik sudah mengikuti lagu.'); };
+  lembar.addEventListener('close', () => { X.berhenti(); M.loop = loop; }, { once: true });
 }
 async function lembarRevisi() {
   await D.tambahRevisi(P, potret()); const r = await D.ambilRevisi(P.id);
@@ -617,7 +644,7 @@ function lembarTerbit() {
   let gambar = null; const sampul = $('#t-sampul'); sampul.innerHTML = Sos.sampulPolos(P.id) + '<span>Ganti</span>'; $('#t-judul').value = P.name; pasangMaster();
   sampul.onclick = () => Sos.pilihGambar(500, b => { gambar = b; if (sampul.isConnected) sampul.innerHTML = `<img src="${URL.createObjectURL(b)}" alt=""><span>Ganti</span>`; });
   $('#t-ok').onclick = async e => {
-    const b = e.currentTarget, p = P, tulis = t => b.textContent = t, isi = { judul: $('#t-judul').value.trim(), genre: $('#t-genre').value, ket: $('#t-ket').value, fork: $('#t-fork').checked, lirik: $('#t-lirik')?.checked ? p.lirik : '', bpm: p.bpm, kunci: KUNCI[p.key] + (p.scale === 'minor' ? 'm' : ''), dari: p.dari };
+    const b = e.currentTarget, p = P, tulis = t => b.textContent = t, isi = { judul: $('#t-judul').value.trim(), genre: $('#t-genre').value, ket: $('#t-ket').value, fork: $('#t-fork').checked, lirik: $('#t-lirik')?.checked ? tanpaWaktu(p.lirik) : '', bpm: p.bpm, kunci: KUNCI[p.key] + (p.scale === 'minor' ? 'm' : ''), dari: p.dari };
     if (!isi.judul) return kabar('Judulnya belum diisi.'); b.disabled = true;
     try {
       tulis('Merender…'); const r = await X.render(p); isi.puncak = kePuncak(r); isi.dur = r.duration;
@@ -721,7 +748,7 @@ function gambarPanel() {
   if (tab === 'mixer') panelMixer(isi); else if (tab === 'efek') panelEfek(isi, t); else if (tab === 'oto') panelOto(isi, t); else if (tab === 'nada') panelNada(isi, t); else if (t.type === 'audio') panelMik(isi); else if (tab === 'main') t.type === 'drum' ? panelPad(isi, t) : panelTuts(isi, t); else t.type === 'drum' ? panelPola(isi, t) : panelNot(isi, t);
   const g2 = $('.pianoroll,.langkah,.isi', el); if (sk === kini && isiLama && gulir) g2.scrollTo(...gulir);
 }
-const pilihAlat = t => `<select id="alat" aria-label="Bunyi">${Object.entries(t.type === 'drum' ? KIT : ALAT).map(([k, v]) => `<option value="${k}" ${k === t.inst ? 'selected' : ''}>${v.nama}</option>`).join('')}</select>`;
+const pilihAlat = t => `<select id="alat" aria-label="Bunyi">${(t.type === 'drum' ? [[null, Object.keys(KIT)]] : Object.entries(KELOMPOK_ALAT)).map(([n, isi]) => { const o = isi.map(k => `<option value="${k}" ${k === t.inst ? 'selected' : ''}>${(t.type === 'drum' ? KIT : ALAT)[k].nama}</option>`).join(''); return n ? `<optgroup label="${n}">${o}</optgroup>` : o; }).join('')}</select>`;
 function pasangAlat(t) { $('#alat').onchange = e => { const k = t.type === 'drum' ? KIT : ALAT; if (t.name === k[t.inst].nama) t.name = k[e.target.value].nama; t.inst = e.target.value; catatUbah(); }; }
 
 function panelMik(isi) {
@@ -899,6 +926,8 @@ addEventListener('blur', () => { for (const n of [...bunyi.keys()]) lepasNada(n)
 if (!await D.buka()) setTimeout(() => kabar('Penyimpanan browser tidak aktif. Lagu akan hilang saat halaman ditutup.'), 500);
 await Api.mulai();
 Alat.mulai({ $, $$, esc, ik, lembar, bukaLembar, kabar, unduh, lama, catatUbah, taruhLagu, proyek: () => P }); Alat.pasangTutup();
+Olah.mulai({ $, $$, esc, ik, lembar, bukaLembar, kabar, unduh, lama, catatUbah, taruhLagu, warnaBaru, namaFile, proyek: () => P, sampulPolos: Sos.sampulPolos, artis: () => Api.A.aku?.tampil || '',
+  pilih(t, c, ke) { pilTrack = t.id; pilKlip = c?.id || null; tab = ke; panelTutup = false; catatUbah(); tampakkan(); }, async studioBaru({ nama, bpm, key, scale }) { const p = buatProyek(nama, { bpm, key, scale }); await D.simpanProyek(p); await studio(p); } });
 Sos.mulai({ $, $$, esc, ik, app, lembar, bukaLembar, kabar, pustaka, lembarBaru, bukaKolab, forkLagu, studio, diStudio: () => !!P, keluarStudio, proyekTerakhir: async () => { const p = ingat('buka') && await D.ambilProyek(ingat('buka')); if (p) await studio(p); return !!p; } });
 await Sos.awal();
 requestAnimationFrame(frame);
