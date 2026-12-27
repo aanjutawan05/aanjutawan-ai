@@ -1,6 +1,6 @@
 // Utamakan jaringan supaya update langsung terasa; salinan terakhir dipakai saat offline.
-const NAMA = 'aan-musik-3';
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NAMA).then(c => c.addAll(['./', 'app.css', 'app.js', 'mesin.js', 'suara.js', 'pola.js', 'nada.js', 'simpan.js', 'sosial.js', 'api.js', 'logika.js', 'mp3.js', 'vendor/lamejs.js', 'rekam.js', 'efek.js', 'alat.js', 'master.js', 'kerja.js', 'tukang.js', 'pisah-kerja.js', 'vendor/ort.js', 'vendor/ort-wasm-simd-threaded.js', 'manifest.webmanifest', 'assets/archivo.woff2', 'assets/ikon.svg', 'assets/ikon-192.png']))); });
+const NAMA = 'aan-musik-4';
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NAMA).then(c => c.addAll(['./', 'app.css', 'app.js', 'mesin.js', 'suara.js', 'pola.js', 'nada.js', 'simpan.js', 'sosial.js', 'api.js', 'logika.js', 'mp3.js', 'vendor/lamejs.js', 'rekam.js', 'efek.js', 'alat.js', 'master.js', 'kerja.js', 'tukang.js', 'regang.js', 'gabung.js', 'kolab.js', 'ide.js', 'rilis.js', 'midi.js', 'pisah-kerja.js', 'vendor/ort.js', 'vendor/ort-wasm-simd-threaded.js', 'manifest.webmanifest', 'assets/archivo.woff2', 'assets/ikon.svg', 'assets/ikon-192.png']))); });
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {
   const j = new URL(e.request.url).pathname;

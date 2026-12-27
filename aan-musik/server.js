@@ -10,6 +10,7 @@ import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'no
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { buatAdmin, buatSandi } from './admin.js';
+import { MAKS_ISI, buatBersama } from './bersama.js';
 import { Gagal, dbBaru, kenali, proses, tambahUser } from './public/logika.js';
 
 const scrypt = promisify(scryptCb);
@@ -49,7 +50,8 @@ function batasi(kunci, maks, ms) { const n = Date.now(); if (qBatas.get(kunci, n
 const ip = req => (req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() || req.socket.remoteAddress;
 
 const buang = daftar => { for (const id of daftar) unlink(path.join(BERKAS, id)).catch(() => {}); };
-const admin = buatAdmin({ sql, data: DATA, ubah, isi: () => db, batasi, buang });
+const bersama = buatBersama({ data: DATA, batasi, isi: () => db });
+const admin = buatAdmin({ bersama, sql, data: DATA, ubah, isi: () => db, batasi, buang });
 
 async function badan(req, maks) {
   const isi = []; let n = 0;
@@ -72,8 +74,9 @@ async function api(req, res, url) {
     const id = randomBytes(12).toString('hex'); await writeFile(path.join(BERKAS, id), isi, { mode: 0o600 });
     ubah(() => { db.berkas[id] = { u: aku.id, jenis, n: isi.length, t: Date.now() }; }); return json(res, 200, { id });
   }
+  if (/^kolab\/[a-f0-9]+\/suara\//.test(jalur)) { const d = await bersama.suara(req, res, aku, jalur, badan); return d === true ? undefined : json(res, 200, d); }
   let b = {};
-  if (req.method !== 'GET') { const t = await badan(req, 1e5); if (t.length) try { b = JSON.parse(t); } catch { throw new Gagal(400, 'Data tidak terbaca.'); } if (!b || typeof b !== 'object') b = {}; }
+  if (req.method !== 'GET') { const t = await badan(req, aku && jalur.startsWith('kolab') ? MAKS_ISI : 1e5); if (t.length) try { b = JSON.parse(t); } catch { throw new Gagal(400, 'Data tidak terbaca.'); } if (!b || typeof b !== 'object') b = {}; }
   muat();
   if (jalur.startsWith('admin/')) return json(res, 200, await admin(req, res, jalur.slice(6), Object.fromEntries(url.searchParams), b));
   if (req.method === 'POST' && jalur === 'daftar') {
@@ -90,9 +93,11 @@ async function api(req, res, url) {
     return json(res, 200, ubah(() => { const o = db.users.find(o => o.id === u.id && !o.blokir); if (!o) throw new Gagal(403, 'Akun ini tidak bisa dipakai.'); mulaiSesi(req, res, o); return proses(db, o, 'GET', 'aku'); }));
   }
   if (req.method === 'POST' && jalur === 'keluar') { const k = kue(req); if (k) ubah(() => { delete db.sesi[sidik(k)]; }); pasangKue(req, res, '', 0); return json(res, 200, {}); }
+  const saya = siapa(req), dB = bersama.proses(saya, req.method, jalur, Object.fromEntries(url.searchParams), b); if (dB) return json(res, 200, dB);
   if (req.method === 'POST') batasi('p:' + (aku?.id || ip(req)), 300, 6e5);
   const kerja = () => { const d = proses(db, siapa(req), req.method, jalur, Object.fromEntries(url.searchParams), b); for (const id of d.hapus || []) delete db.berkas[id]; return d; };
   muat(); const d = req.method !== 'GET' || jalur === 'notif' ? ubah(kerja) : kerja();
+  if (jalur === 'aku' && d.aku) Object.assign(d.aku, bersama.jumlah(saya));
   if (d.hapus) { buang(d.hapus); delete d.hapus; }
   json(res, 200, d);
 }
@@ -111,15 +116,21 @@ async function berkas(req, res, id) {
 }
 
 // ---------- model pemisah vokal: diunduh sekali ke folder data, lalu disajikan dari situs ini ----------
+const HF = process.env.ASAL_MODEL || 'https://huggingface.co/', S2 = 'csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/', S4 = 'Best-Practice/spleeter-4stems-onnx/resolve/main/';
 const MODEL = {
-  'vokal.onnx': ['vocals.fp16.onnx', 19681017, '24cef84aedcd1fe87c0b743ef3370ad34dc1fabf6c9014d6128a75a538c7b668'],
-  'musik.onnx': ['accompaniment.fp16.onnx', 19681024, 'd14cea55793cc531a5875f5f4da08207d1c5ab9292e8e0099a104eecb014fcc0'],
+  'vokal.onnx': [S2 + 'vocals.fp16.onnx', 19681017, '24cef84aedcd1fe87c0b743ef3370ad34dc1fabf6c9014d6128a75a538c7b668'],
+  'musik.onnx': [S2 + 'accompaniment.fp16.onnx', 19681024, 'd14cea55793cc531a5875f5f4da08207d1c5ab9292e8e0099a104eecb014fcc0'],
+  '4-vokal.onnx': [S4 + 'vocals.fp16.onnx', 19714141, 'db47148ab1c52709ce694893f532c91abfe3edc4d46238939570e036a22878ca'],
+  '4-drum.onnx': [S4 + 'drums.fp16.onnx', 19714140, '7ae4002e5633634674f74dc3356d5875b0da894d59ce0f60e844bb8f9cb8aa92'],
+  '4-bas.onnx': [S4 + 'bass.fp16.onnx', 19714139, 'ba4c4949a27222492cca49859901a873b4b71461dc48c7c5a51f93d31eb11f55'],
+  '4-lain.onnx': [S4 + 'other.fp16.onnx', 19714140, '3cc59116cb7195946ab9596d8ca25984d09c0f8a70db8cf85d063132f97bc61d'],
+  '6-semua.onnx': ['Kani95/htdemucs-6s-ort/resolve/main/htdemucs_6s.onnx', 114562080, '35cb61d4d35173ff1d16df7393f41f05651ffdfe13d3c10e06abc26708bd6933'],
 };
-const ASAL_MODEL = process.env.ASAL_MODEL || 'https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/', unduhan = new Map();
+const unduhan = new Map();
 async function siapkanModel(nama) {
   const [asal, besar, sidik] = MODEL[nama], ke = path.join(DATA, 'model', nama), ada = await stat(ke).catch(() => null); if (ada?.size === besar) return ke;
   if (!unduhan.has(nama)) unduhan.set(nama, (async () => {
-    const r = await fetch(ASAL_MODEL + asal, { signal: AbortSignal.timeout(9e4) }); if (!r.ok) throw new Error('model ' + r.status);
+    const r = await fetch(HF + asal, { signal: AbortSignal.timeout(18e4) }); if (!r.ok) throw new Error('model ' + r.status);
     const isi = Buffer.from(await r.arrayBuffer()); if (createHash('sha256').update(isi).digest('hex') !== sidik) throw new Error('model ' + nama + ' tidak cocok');
     await mkdir(path.dirname(ke), { recursive: true }); const smt = ke + '.' + process.pid; await writeFile(smt, isi); await rename(smt, ke); return ke; // tiap proses menulis filenya sendiri
   })().finally(() => unduhan.delete(nama)));
@@ -134,7 +145,7 @@ async function model(req, res, nama) {
 }
 
 export const server = http.createServer(async (req, res) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); res.setHeader('Permissions-Policy', 'microphone=(self)');
+  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); res.setHeader('Permissions-Policy', 'microphone=(self), midi=(self)');
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   // Halaman terisolasi supaya pemisah vokal boleh memakai beberapa inti prosesor sekaligus
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin'); res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp'); res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
@@ -159,7 +170,7 @@ export const server = http.createServer(async (req, res) => {
 
 // Unggahan yang tidak jadi diterbitkan dibuang setelah sehari
 setInterval(() => {
-  sql.prepare('DELETE FROM batas WHERE sampai < ?').run(Date.now()); muat(); const usang = [];
+  sql.prepare('DELETE FROM batas WHERE sampai < ?').run(Date.now()); bersama.bersihkan(); muat(); const usang = [];
   const cari = () => { const pakai = new Set([...db.posts.flatMap(p => [p.audio, p.proyek, p.sampul]), ...db.users.map(u => u.foto)]); return Object.entries(db.berkas).filter(([id, f]) => !pakai.has(id) && Date.now() - f.t > HARI).map(([id]) => id); };
   if (cari().length) ubah(() => { for (const id of cari()) { delete db.berkas[id]; usang.push(id); } });
   buang(usang);

@@ -3,6 +3,7 @@ import * as X from './mesin.js';
 import * as D from './simpan.js';
 import { MASTERING, EQ0, masterkan } from './master.js';
 import { mp3 } from './mp3.js';
+import { suruh } from './tukang.js';
 
 let K, $, $$, ik, esc; export const mulai = k => { K = k; ({ $, $$, ik, esc } = k); };
 const SR = 44100, O = () => window.OfflineAudioContext || window.webkitOfflineAudioContext, persen = v => Math.round(v * 100) + '%';
@@ -80,36 +81,52 @@ async function layarMaster(asal, o, file) { // o: objek yang diatur (proyek, ata
 }
 
 // ---------- pisah vokal ----------
-const MAKS = 600, PESAN = { model: 'Modelnya belum bisa diunduh. Periksa internetmu lalu coba lagi.', proses: 'Lagu ini gagal dipisah. Biasanya karena memori HP penuh: tutup aplikasi lain, atau potong lagunya dulu.' };
-export function pisahFile() {
-  X.berhenti(); saatTutup(() => {});
-  K.bukaLembar('Pisah vokal', `<p>Pisahkan suara penyanyi dari musiknya. Cocok untuk karaoke, cover, atau remix.</p><p class="kecil">Lagunya diproses di perangkatmu dan tidak dikirim ke mana pun. Pertama kali, aplikasi mengunduh modelnya sekitar 43 MB. Maksimal ${MAKS / 60} menit. Pakai lagu milikmu atau yang sudah diizinkan pemiliknya.</p><div class="kaki"><button class="tb utama" id="al-file">${ik('impor')}Pilih lagu</button></div>`);
-  $('#al-file').onclick = () => pilihFile(f => kerjakan(() => buka44(f), tanpaAkhiran(f.name)));
+const PESAN = { model: 'Modelnya belum bisa diunduh. Periksa internetmu lalu coba lagi.', proses: 'Lagu ini gagal dipisah. Biasanya karena memori perangkat penuh: tutup aplikasi lain, pilih bagian yang lebih sedikit, atau potong lagunya dulu.' };
+const BAGIAN = { vokal: ['Vokal', 'mik'], musik: ['Musik', 'loop'], drum: ['Drum', 'drum'], bas: ['Bas', 'gitar'], gitar: ['Gitar', 'gitar'], piano: ['Piano', 'synth'], lain: ['Lainnya', 'loop'] }, URUT = Object.keys(BAGIAN);
+const PILIH = [[2, '2 bagian', 'Vokal dan musik', '43 MB', 'Paling cepat', 10], [4, '4 bagian', 'Vokal, drum, bas, lainnya', '83 MB', 'Cepat', 8], [6, '6 bagian', 'Vokal, drum, bas, gitar, piano, lainnya', '118 MB', 'Paling teliti. Lama, sebaiknya di laptop', 6]];
+let jumlah = 2;
+function layarPisah(mulai, tombol) {
+  X.berhenti(); saatTutup(() => {}); const ket = () => { const p = PILIH.find(p => p[0] === jumlah); $('#ps-ket').textContent = `Pertama kali, aplikasi mengunduh modelnya ${p[3]}. Maksimal ${p[5]} menit.`; $$('[data-j]', K.lembar).forEach(b => b.setAttribute('aria-pressed', +b.dataset.j === jumlah)); };
+  K.bukaLembar('Pisah lagu', `<p>Pecah lagu jadi beberapa track. Cocok untuk karaoke, cover, atau remix.</p><div class="pilihan satu">${PILIH.map(([n, a, b, , c]) => `<button data-j="${n}">${ik('pisah')}<span>${a}: ${b}<br><span class="kecil">${c}</span></span></button>`).join('')}</div><p class="kecil" id="ps-ket"></p><p class="kecil">Lagunya diproses di perangkatmu dan tidak dikirim ke mana pun. Pakai lagu milikmu atau yang sudah diizinkan pemiliknya.</p><div class="kaki"><button class="tb utama" id="al-file">${tombol}</button></div>`);
+  $$('[data-j]', K.lembar).forEach(b => b.onclick = () => { jumlah = +b.dataset.j; ket(); }); ket(); $('#al-file').onclick = mulai;
 }
-export const pisahKlip = c => { X.berhenti(); const b = X.audioBuf.get(c.buf); if (!b) return K.kabar('Rekaman ini tidak ditemukan.'); return kerjakan(() => ke44(b, c.off, c.dur), c.name || 'Audio', c); };
+export const pisahFile = () => layarPisah(() => pilihFile(f => kerjakan(() => buka44(f), tanpaAkhiran(f.name))), `${ik('impor')}Pilih lagu`);
+export function pisahKlip(c) { const b = X.audioBuf.get(c.buf); if (!b) return K.kabar('Rekaman ini tidak ditemukan.'); layarPisah(() => kerjakan(() => ke44(b, c.off, c.dur), c.name || 'Audio', c), 'Pisahkan klip ini'); }
 async function kerjakan(ambil, nama, klip) {
-  const lapor = kemajuan('Pisah vokal', 'Membuka lagu…'); let w, layar, batal = false; saatTutup(() => { batal = true; w?.terminate(); layar?.release?.().catch(() => {}); });
+  const maks = PILIH.find(p => p[0] === jumlah)[5], lapor = kemajuan('Pisah lagu', 'Membuka lagu…'); let w, layar, batal = false; const lepas = () => { w?.terminate(); layar?.release?.().catch(() => {}); }; saatTutup(() => { batal = true; lepas(); });
   const gagal = t => { if (batal) return; K.lembar.close(); K.kabar(t); };
   let b; try { b = await ambil(); } catch { return gagal('Format audio ini tidak bisa dibuka browser. Coba MP3 atau WAV.'); }
-  if (batal) return; if (b.duration > MAKS) return gagal(`Lagu ini lebih dari ${MAKS / 60} menit. Potong dulu, lalu coba lagi.`);
+  if (batal) return; if (b.duration > maks * 60) return gagal(`Untuk ${jumlah} bagian, lagunya maksimal ${maks} menit. Potong dulu, atau pilih bagian yang lebih sedikit.`);
   navigator.wakeLock?.request('screen').then(l => batal ? l.release() : layar = l).catch(() => {});
   const L = b.getChannelData(0).slice(), R = b.getChannelData(Math.min(1, b.numberOfChannels - 1)).slice(); lapor('Menyiapkan…'); let t0;
-  try { w = new Worker(new URL('./pisah-kerja.js', import.meta.url), { type: 'module' }); } catch { return gagal('Browser ini belum mendukung pemisah vokal. Coba Chrome atau Safari terbaru.'); }
+  try { w = new Worker(new URL('./pisah-kerja.js', import.meta.url), { type: 'module' }); } catch { return gagal('Browser ini belum mendukung pemisah lagu. Coba Chrome atau Safari terbaru.'); }
   w.onerror = () => gagal(PESAN.proses);
   w.onmessage = ({ data: d }) => {
-    if (batal) return; if (d.unduh != null) return lapor(`Mengunduh model, hanya sekali: ${persen(d.unduh)}`, d.unduh); if (d.gagal) { console.error('Pisah vokal:', d.ket); return gagal(PESAN[d.gagal]); }
-    if (d.maju != null) { t0 ??= performance.now(); const s = d.maju > .05 ? Math.round((performance.now() - t0) / 1000 / d.maju * (1 - d.maju)) : 0; return lapor(`Memisahkan vokal: ${persen(d.maju)}${s > 3 ? `, kira-kira ${s} detik lagi` : ''}`, d.maju); }
-    const buf = k => { const h = X.siap().createBuffer(2, k[0].length, SR); k.forEach((x, i) => h.copyToChannel(x, i)); return h; }; const v = buf(d.vokal), m = buf(d.musik); saatTutup(() => {}); w.terminate(); layar?.release?.().catch(() => {}); hasilPisah(v, m, nama, klip);
+    if (batal) return; if (d.unduh != null) return lapor(d.unduh < 1 ? `Mengunduh model, hanya sekali: ${persen(d.unduh)}` : 'Menyiapkan model…', d.unduh < 1 ? d.unduh : null); if (d.gagal) { console.error('Pisah lagu:', d.ket); return gagal(PESAN[d.gagal]); }
+    if (d.maju != null) { t0 ??= performance.now(); const s = d.maju > .03 ? Math.round((performance.now() - t0) / 1000 / d.maju * (1 - d.maju)) : 0; return lapor(`Memisahkan: ${persen(d.maju)}${s > 90 ? `, kira-kira ${Math.round(s / 60)} menit lagi` : s > 3 ? `, kira-kira ${s} detik lagi` : ''}`, d.maju); }
+    const isi = d.bagian.sort((a, b) => URUT.indexOf(a[0]) - URUT.indexOf(b[0])).map(([k, x]) => { const h = X.siap().createBuffer(2, x[0].length, SR); x.forEach((y, i) => h.copyToChannel(y, i)); return [k, h]; }); saatTutup(() => {}); lepas(); hasilPisah(isi, nama, klip);
   };
-  w.postMessage({ L, R }, [L.buffer, R.buffer]);
+  w.postMessage({ L, R, jumlah }, [L.buffer, R.buffer]);
 }
-function hasilPisah(v, m, nama, klip) {
-  const S = [['vokal', 'Vokal', v, 'mik'], ['musik', 'Musik', m, 'loop']], studio = K.proyek();
-  K.bukaLembar('Vokal sudah terpisah', `${panelPutar}<div class="lapis">${S.map(([k, n, , i]) => `<div><b>${ik(i)}${n}</b><input type="range" id="lp-${k}" data-v="${k}" min="0" max="1.5" step=".01" value="1" aria-label="Volume ${n}"><div><button class="tb" data-solo="${k}" aria-pressed="false">Solo</button><button class="tb" data-dl="${k}" data-j="mp3">${ik('unduh')}MP3</button><button class="tb" data-dl="${k}" data-j="wav">${ik('unduh')}WAV</button></div></div>`).join('')}</div>
+function hasilPisah(S, nama, klip) {
+  const studio = K.proyek();
+  K.bukaLembar('Lagu sudah terpisah', `${panelPutar}<div class="lapis">${S.map(([k]) => `<div><b>${ik(BAGIAN[k][1])}${BAGIAN[k][0]}</b><input type="range" id="lp-${k}" data-v="${k}" min="0" max="1.5" step=".01" value="1" aria-label="Volume ${BAGIAN[k][0]}"><div><button class="tb" data-solo="${k}" aria-pressed="false">Solo</button><button class="tb" data-dl="${k}" data-f="mp3">${ik('unduh')}MP3</button><button class="tb" data-dl="${k}" data-f="wav">${ik('unduh')}WAV</button></div></div>`).join('')}</div>
     <div class="kaki"><button class="tb utama" id="ps-studio">${studio ? 'Masukkan ke lagu' : 'Buka di studio'}</button></div>`);
-  const p = pemutar({ vokal: v, musik: m }); let solo = null; pasangPutar(p); saatTutup(() => p.tutup());
+  const p = pemutar(Object.fromEntries(S)); let solo = null; pasangPutar(p); saatTutup(() => p.tutup());
   const terap = () => S.forEach(([k]) => { p.vol(k, solo && solo !== k ? 0 : +$('#lp-' + k).value); $(`[data-solo="${k}"]`).setAttribute('aria-pressed', solo === k); });
   $$('[data-v]', K.lembar).forEach(i => i.oninput = terap); $$('[data-solo]', K.lembar).forEach(b => b.onclick = () => { solo = solo === b.dataset.solo ? null : b.dataset.solo; terap(); });
-  $$('[data-dl]', K.lembar).forEach(b => b.onclick = () => { const s = S.find(x => x[0] === b.dataset.dl); unduhBuf(s[2], `${nama} (${s[1].toLowerCase()})`, b.dataset.j, b); });
-  $('#ps-studio').onclick = async e => { e.currentTarget.disabled = true; K.lembar.close(); await K.taruhLagu(nama, S.map(s => [s[1], s[2]]), klip); };
+  $$('[data-dl]', K.lembar).forEach(b => b.onclick = () => { const s = S.find(x => x[0] === b.dataset.dl); unduhBuf(s[1], `${nama} (${BAGIAN[s[0]][0].toLowerCase()})`, b.dataset.f, b); });
+  $('#ps-studio').onclick = async e => { e.currentTarget.disabled = true; K.lembar.close(); await K.taruhLagu(nama, S.map(([k, b]) => [BAGIAN[k][0], b]), klip); };
+}
+
+// ---------- tempo dan nada satu klip ----------
+export function tempoKlip(c, terap) {
+  X.berhenti(); saatTutup(() => {}); const P = K.proyek(), b = X.audioBuf.get(c.awal || c.asli || c.buf); if (!b) return K.kabar('Rekaman ini tidak ditemukan.'); const lajuLama = c.laju || 1;
+  K.bukaLembar('Tempo dan nada klip', `<div class="efek"><label>Kecepatan <output></output><input type="range" id="tk-laju" min="50" max="200" step="1" value="${Math.round(lajuLama * 100)}"></label><label>Geser nada <output></output><input type="range" id="tk-semi" min="-12" max="12" step="1" value="${c.semi || 0}"></label></div><p class="kecil" id="tk-ket"></p>
+    <h3>Samakan dengan tempo lagu (${P.bpm} BPM)</h3><div class="bid"><label>Tempo asli rekaman<input type="number" id="tk-bpm" min="40" max="240" step=".5" inputmode="decimal" placeholder="Contoh: 120"></label><button class="tb" id="tk-cari" style="align-self:end">${ik('cari')}Cari otomatis</button></div>
+    <div class="kaki"><button class="tb" id="tk-asli">Kembalikan ke asli</button><button class="tb utama" id="tk-ok">Terapkan</button></div>`);
+  const l = $('#tk-laju'), s = $('#tk-semi'), tulis = () => { $('output', l.parentNode).textContent = l.value + '%'; $('output', s.parentNode).textContent = (s.value > 0 ? '+' : '') + s.value; $('#tk-ket').textContent = `Panjang klip jadi ${K.lama(c.dur * lajuLama / (l.value / 100))}. Paling bagus antara 80% dan 125%.`; }; l.oninput = s.oninput = tulis; tulis();
+  const samakan = v => { if (v >= 40 && v <= 240) { l.value = Math.round(P.bpm / v * 100); tulis(); } }; $('#tk-bpm').oninput = e => samakan(+e.target.value);
+  $('#tk-cari').onclick = async e => { const t = e.currentTarget; t.disabled = true; const v = await suruh('tempo', b.getChannelData(0).slice(), b.sampleRate).catch(() => null); if (!t.isConnected) return; t.disabled = false; if (!v) return K.kabar('Temponya tidak terdeteksi. Rekaman tanpa ketukan yang jelas perlu diisi sendiri.'); $('#tk-bpm').value = v; samakan(v); K.kabar(`Kira-kira ${v} BPM. Kalau terasa dua kali lebih cepat atau lambat, ubah sendiri.`); };
+  const kirim = async (laju, semi) => { K.lembar.close(); await terap(laju, semi); }; $('#tk-ok').onclick = () => { const p = +$('#tk-bpm').value; kirim(p >= 40 && Math.round(P.bpm / p * 100) === +l.value ? P.bpm / p : l.value / 100, +s.value); }; $('#tk-asli').onclick = () => kirim(1, 0);
 }

@@ -88,10 +88,10 @@ export function buatKanal(ctx, m) {
   const f = (type, freq, Q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = freq; if (Q) b.Q.value = Q; return b; };
   const k = {
     in: ctx.createGain(), telpHp: f('highpass', 10, .7), telpLp: f('lowpass', 20000, .7), low: f('lowshelf', 180), mid: f('peaking', 1400, .8), high: f('highshelf', 5200),
-    ws: ctx.createWaveShaper(), comp: ctx.createDynamicsCompressor(), vol: ctx.createGain(), pan: ctx.createStereoPanner(), sd: ctx.createGain(), sr: ctx.createGain(), an: ctx.createAnalyser(),
+    ws: ctx.createWaveShaper(), comp: ctx.createDynamicsCompressor(), vol: ctx.createGain(), hidup: ctx.createGain(), pan: ctx.createStereoPanner(), sd: ctx.createGain(), sr: ctx.createGain(), an: ctx.createAnalyser(),
   };
   k.an.fftSize = 512;
-  k.in.connect(k.telpHp).connect(k.telpLp).connect(k.low).connect(k.mid).connect(k.high); k.ws.connect(k.comp); k.vol.connect(k.pan);
+  k.in.connect(k.telpHp).connect(k.telpLp).connect(k.low).connect(k.mid).connect(k.high); k.ws.connect(k.comp); k.vol.connect(k.hidup).connect(k.pan);
   // Efek tambahan disisipkan di tiga celah hanya ketika dipakai
   const pasang = new Map(), celah = [[k.telpLp, k.low, ['gate']], [k.high, k.ws, ['deess', 'lofi', 'wah']], [k.comp, k.vol, ['chorus', 'phaser', 'trem', 'lebar']]]; let susun = '';
   k.high.connect(k.ws); k.comp.connect(k.vol);
@@ -105,20 +105,36 @@ export function buatKanal(ctx, m) {
     }
   };
   k.pan.connect(m.masuk); k.pan.connect(k.an); k.pan.connect(k.sd).connect(m.del); k.pan.connect(k.sr).connect(m.rev);
-  let drive = -1;
+  let drive = -1, dulu = new Set();
+  const J = { vol: [k.vol.gain, v => v ** 2 * 1.5], pan: [k.pan.pan, v => v], reverb: [k.sr.gain, v => v * .9], delay: [k.sd.gain, v => v * .7], filter: [k.telpLp.frequency, v => 200 * 100 ** v], low: [k.low.gain, v => v], high: [k.high.gain, v => v] };
+  // Jadwalkan perubahan otomatis untuk ketukan [b0,b1), mulai waktu t0
+  k.jadwalOto = (tr, spb, b0, b1, t0, lompat) => {
+    for (const n in tr.auto) {
+      const T = tr.auto[n], [a, f] = J[n]; if (!T.length) continue; if (lompat) { a.cancelScheduledValues(t0); a.setValueAtTime(f(nilaiOto(T, b0)), t0); }
+      const q = Math.max(1, Math.ceil((b1 - b0) * spb / .1)); for (let i = 1; i <= q; i++) { const b = b0 + (b1 - b0) * i / q; a.linearRampToValueAtTime(f(nilaiOto(T, b)), t0 + (b - b0) * spb); }
+    }
+  };
   k.atur = (tr, dengar, langsung) => {
-    const x = { ...FX0, ...tr.fx }, t = ctx.currentTime, set = (a, v) => langsung ? a.setValueAtTime(v, 0) : a.setTargetAtTime(v, t, .015);
+    const x = { ...FX0, ...tr.fx }, t = ctx.currentTime, pasangNilai = (a, v) => langsung ? a.setValueAtTime(v, 0) : a.setTargetAtTime(v, t, .015), set = (a, v) => {
+      const n = Object.keys(J).find(n => J[n][0] === a), T = n && tr.auto?.[n]?.length && tr.auto[n]; if (T && M.main && !langsung) { dulu.add(n); return; }
+      if (n && dulu.has(n)) { a.cancelScheduledValues(t); if (!T) dulu.delete(n); } pasangNilai(a, T ? J[n][1](nilaiOto(T, langsung ? 0 : M.posisi)) : v);
+    };
     rangkai(x); for (const [n, e] of pasang) { e.atur(x[n], set); e.tempo?.(m.bpm); }
     set(k.telpHp.frequency, x.telp ? 200 + x.telp * 400 : 10); set(k.telpLp.frequency, x.telp ? 9000 - x.telp * 6200 : 20000);
     set(k.low.gain, x.low); set(k.mid.gain, x.mid); set(k.high.gain, x.high);
     set(k.comp.threshold, x.comp ? -8 - x.comp * 28 : 0); set(k.comp.ratio, x.comp ? 2 + x.comp * 4 : 1);
     if (drive !== x.drive) { drive = x.drive; k.ws.curve = drive ? kurvaDrive(drive) : null; }
-    set(k.vol.gain, dengar ? tr.vol ** 2 * 1.5 : 0); set(k.pan.pan, tr.pan || 0);
+    set(k.hidup.gain, dengar ? 1 : 0); set(k.vol.gain, tr.vol ** 2 * 1.5); set(k.pan.pan, tr.pan || 0);
     set(k.sd.gain, x.delay * .7); set(k.sr.gain, x.reverb * .9);
   };
   k.putus = () => { for (const e of pasang.values()) e.henti?.forEach(o => o.stop()); k.pan.disconnect(); k.sd.disconnect(); k.sr.disconnect(); };
   return k;
 }
+// Nilai garis otomatis di ketukan b. titik: [[ketukan, nilai], …] urut
+export function nilaiOto(T, b) {
+  if (b <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (b < T[i][0]) { const [a, u] = T[i - 1], [c, v] = T[i]; return u + (v - u) * (b - a) / (c - a || 1); } return T.at(-1)[1];
+}
+export const OTO = { vol: ['Volume', 0, 1], pan: ['Kiri kanan', -1, 1], reverb: ['Gema ruang', 0, 1], delay: ['Echo', 0, 1], filter: ['Filter', 0, 1], low: ['Bas', -15, 15], high: ['Treble', -15, 15] };
 export const terdengar = (p, tr) => !tr.mute && (!p.tracks.some(t => t.solo) || tr.solo);
 
 export function level(an) {
@@ -178,6 +194,7 @@ function detak() {
     const lp = !M.rekam && M.loop && kursor.b < M.loop[1] - E ? M.loop : null;
     const b1 = Math.min(kursor.b + .12 / spb, lp ? lp[1] : Infinity);
     jadwal(M.ctx, tr => M.rekam?.senyap === tr.id ? null : M.kanal.get(tr.id)?.in, p, kursor.b, b1, kursor.t, kursor.lompat, lp ? lp[1] : Infinity, catat);
+    for (const tr of p.tracks) if (tr.auto) M.kanal.get(tr.id)?.jadwalOto(tr, spb, kursor.b, b1, kursor.t, kursor.lompat);
     if (M.metro) for (let b = Math.ceil(kursor.b - E); b < b1 - E; b++) klik(kursor.t + (b - kursor.b) * spb, b % 4 === 0);
     kursor = { t: kursor.t + (b1 - kursor.b) * spb, b: b1, lompat: false };
     if (lp && b1 >= lp[1] - E) { kursor.b = lp[0]; kursor.lompat = true; ruas.push({ t: kursor.t, b: kursor.b }); }
@@ -203,7 +220,7 @@ export function putar(hitungan = 0) {
 }
 export function berhenti() {
   if (!M.main) return;
-  M.posisi = Math.max(0, posisiKini()); M.main = false; clearInterval(jam); bungkam();
+  M.posisi = Math.max(0, posisiKini()); M.main = false; clearInterval(jam); bungkam(); terapkan();
 }
 export function lompat(b) { M.posisi = Math.max(0, b); if (M.main && !M.rekam) { bungkam(); mulaiDari(M.posisi, M.ctx.currentTime + .03); } }
 // Dipanggil setelah klip diubah supaya suara mengikuti saat lagu sedang diputar
@@ -275,16 +292,17 @@ export const latensiKeluar = () => M.ctx?.outputLatency || 0;
 export const render = async p => (await masterkan(await renderMentah(p), p)).buf;
 // Campuran sebelum mastering. Tanpa mastering, penjaga puncak bawaan tetap dipakai.
 export async function renderMentah(p) {
-  const spb = detikPerKetuk(p), akhir = akhirLagu(p), ekor = p.tracks.some(t => t.fx?.reverb || t.fx?.delay) ? 2.5 : .6;
+  const spb = detikPerKetuk(p), akhir = akhirLagu(p), ekor = p.tracks.some(t => t.fx?.reverb || t.fx?.delay || t.auto?.reverb?.length || t.auto?.delay?.length) ? 2.5 : .6;
   const sr = 44100, O = window.OfflineAudioContext || window.webkitOfflineAudioContext, ctx = new O(2, Math.ceil((akhir * spb + ekor) * sr), sr);
-  const m = buatMaster(ctx, p.bpm), k = new Map(); p.master && p.master !== 'mati' ? m.mentah() : m.master(null);
-  for (const t of p.tracks) { const c = buatKanal(ctx, m); c.atur(t, true, true); if (terdengar(p, t)) k.set(t.id, c.in); }
+  const m = buatMaster(ctx, p.bpm), k = new Map(), oto = []; p.master && p.master !== 'mati' ? m.mentah() : m.master(null);
+  for (const t of p.tracks) { const c = buatKanal(ctx, m); c.atur(t, true, true); if (terdengar(p, t)) { k.set(t.id, c.in); if (t.auto) oto.push([c, t]); } }
   // Dijadwalkan per 2 detik lagu supaya hanya nada yang sedang berbunyi yang dihitung; jauh lebih cepat
   const hidup = new Set(), potong = 2 / spb, isi = b => {
     for (const v of hidup) if (v.habis < ctx.currentTime) { v.g.disconnect(); hidup.delete(v); }
+    if (b < akhir) for (const [c, t] of oto) c.jadwalOto(t, spb, b, Math.min(akhir, b + potong), b * spb, b === 0);
     if (b < akhir) jadwal(ctx, t => k.get(t.id), p, b, Math.min(akhir, b + potong), b * spb, b === 0, akhir, v => hidup.add(v));
   };
-  if (!ctx.suspend || /Firefox/.test(navigator.userAgent)) { jadwal(ctx, t => k.get(t.id), p, 0, akhir, 0, true, akhir); return ctx.startRendering(); }
+  if (!ctx.suspend || /Firefox/.test(navigator.userAgent)) { for (const [c, t] of oto) c.jadwalOto(t, spb, 0, akhir, 0, true); jadwal(ctx, t => k.get(t.id), p, 0, akhir, 0, true, akhir); return ctx.startRendering(); }
   isi(0);
   for (let i = 1; i * potong < akhir + potong && i * 2 - .1 < ctx.length / sr - .05; i++) ctx.suspend(i * 2 - .1).then(() => { isi(i * potong); ctx.resume(); });
   return ctx.startRendering();
