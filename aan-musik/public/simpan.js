@@ -37,11 +37,11 @@ export function dariInt16(ctx, sr, kanal) {
   const b = ctx.createBuffer(kanal.length, kanal[0].length, sr);
   kanal.forEach((k, i) => b.copyToChannel(Float32Array.from(k, x => x / 32767), i)); return b;
 }
-export async function simpanAudio(buf) {
-  const id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+export async function simpanAudio(buf, pakaiId) {
+  const id = pakaiId || 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   audioBuf.set(id, buf); await taruh('audio', { id, sr: buf.sampleRate, kanal: keInt16(buf) }); return id;
 }
-export const idAudio = p => new Set(p.tracks.flatMap(t => [...t.clips.flatMap(c => [c.buf, c.asli]), ...Object.values(t.pads || {}).map(x => x.buf)]).filter(Boolean));
+export const idAudio = p => new Set(p.tracks.flatMap(t => [...t.clips.flatMap(c => [c.buf, c.asli, c.awal]), ...Object.values(t.pads || {}).map(x => x.buf)]).filter(Boolean));
 // Versi lama lagu, disimpan otomatis tiap keluar dari studio
 export const ambilRevisi = async id => await ambilUmum('rev:' + id) || [];
 export async function tambahRevisi(p, isi) { const r = await ambilRevisi(p.id); if (r[0]?.isi === isi) return; r.unshift({ w: Date.now(), isi }); await simpanUmum('rev:' + p.id, r.slice(0, 15)); }
@@ -66,7 +66,7 @@ const b64 = a => { const u = new Uint8Array(a.buffer); let s = ''; for (let i = 
 export function bungkus(p) {
   const audio = {};
   for (const id of idAudio(p)) { const b = audioBuf.get(id); if (b) audio[id] = { sr: b.sampleRate, kanal: keInt16(b).map(b64) }; }
-  return new Blob([JSON.stringify({ jenis: 'aan-musik', versi: 1, proyek: p, audio })], { type: 'application/json' });
+  return new Blob([JSON.stringify({ jenis: 'aan-musik', versi: 1, proyek: { ...p, kolab: undefined }, audio })], { type: 'application/json' });
 }
 export async function bukaBungkus(teks, ctx, rapikan) {
   const d = JSON.parse(teks); if (d.jenis !== 'aan-musik') throw new Error('bukan file Aan Musik');
@@ -75,7 +75,7 @@ export async function bukaBungkus(teks, ctx, rapikan) {
     const kanal = a.kanal.map(s => new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer));
     peta[id] = await simpanAudio(dariInt16(ctx, a.sr, kanal));
   }
-  for (const t of d.proyek.tracks) for (const c of t.clips) { if (c.buf) c.buf = peta[c.buf]; if (c.asli) c.asli = peta[c.asli]; }
+  for (const t of d.proyek.tracks) for (const c of t.clips) { if (c.buf) c.buf = peta[c.buf]; if (c.asli) c.asli = peta[c.asli]; if (c.awal) c.awal = peta[c.awal]; }
   for (const t of d.proyek.tracks) for (const x of Object.values(t.pads || {})) x.buf = peta[x.buf];
   return rapikan(d.proyek);
 }

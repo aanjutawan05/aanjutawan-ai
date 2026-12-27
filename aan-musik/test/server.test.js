@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 process.env.NODE_ENV = 'test';
 const data = process.env.DATA_DIR = mkdtempSync(path.join(os.tmpdir(), 'aan-tes-'));
+process.env.ASAL_MODEL = 'http://localhost:9/';
 const { server } = await import('../server.js');
 let u;
 before(async () => { await new Promise(r => server.listen(0, r)); u = `http://localhost:${server.address().port}`; });
@@ -16,6 +17,10 @@ const MP3 = Uint8Array.from({ length: 1000 }, (_, i) => i ? (i === 1 ? 0xfb : i 
 test('hanya isi folder public yang disajikan', async () => {
   assert.match(await (await fetch(u + '/')).text(), /Aan Musik/);
   for (const p of ['/..%2fserver.js', '/%2e%2e%2fpackage.json', '/tidak-ada', '/%', '/berkas/..%2fdb.json', '/berkas/constructor']) assert.equal((await fetch(u + p)).status, 404, p);
+});
+test('model pemisah vokal: hanya nama yang dikenal, gagal unduh tidak merusak', async () => {
+  for (const p of ['x.onnx', '..%2faan-musik.db', 'constructor']) assert.equal((await fetch(u + '/model/' + p)).status, 404, p);
+  assert.equal((await fetch(u + '/model/vokal.onnx')).status, 502); const h = (await fetch(u + '/')).headers; assert.match(h.get('content-security-policy'), /wasm-unsafe-eval/); assert.equal(h.get('cross-origin-embedder-policy'), 'require-corp');
 });
 test('alur lengkap: daftar, terbit, suka, komentar, ikut, fork, hapus', async () => {
   const a = orang(), b = orang(), tamu = orang();

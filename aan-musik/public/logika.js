@@ -1,3 +1,4 @@
+import { LAGU_BARU } from './aset.js';
 // Aturan bagian sosial. Dipakai server.js, dan juga di browser saat tidak ada server (mode perangkat ini saja).
 export const GENRE = ['Pop', 'Dangdut', 'Hip-hop', 'R&B', 'Rock', 'Elektronik', 'Lo-fi', 'Akustik', 'Religi', 'Tradisional', 'Lainnya'];
 export const NAMA_SAH = /^[a-z0-9_]{3,20}$/;
@@ -7,10 +8,14 @@ const teks = (v, maks) => String(v ?? '').replace(/[\u0000-\u0009\u000b-\u001f]/
 
 // Lagu bawaan dibuat oleh aplikasi, bukan pengguna sungguhan; bunyinya dirender di perangkat saat diputar
 const BAWAAN = [['contoh', 'Senja di pantura', 'Lo-fi', 'Piano, gitar, dan suling. Fork lagu ini lalu tambahkan vokalmu.'], ['koplo', 'Goyang koplo', 'Dangdut', 'Kendang koplo dengan organ. Cocok untuk latihan nyanyi.'], ['trap', 'Malam di tol', 'Hip-hop', 'Beat trap 140 BPM, siap diisi rap.'], ['house', 'Lampu kota', 'Elektronik', 'House santai dengan arpeggio.'], ['gamelan', 'Pagi di pendopo', 'Tradisional', 'Kendang jaipong ketemu bonang.']];
+BAWAAN.push(...LAGU_BARU.map(x => x.slice(0, 4))); const LAMA = 5; // lagu bawaan versi pertama
+const posBawaan = ([k, judul, genre, ket], t) => ({ id: 'bawaan-' + k, u: 'resmi', judul, ket, genre, bawaan: k, dur: 0, puncak: [], putar: 0, fork: true, dibuat: t });
+// Data lama: tambahkan lagu bawaan yang baru, tanpa mengembalikan yang sudah dihapus pengelola
+export function lengkapi(db) { const ada = db.bawaan ?? LAMA; if (ada < BAWAAN.length) { db.posts.push(...BAWAAN.slice(ada).map((b, i) => posBawaan(b, Date.now() - i * 6e4)).filter(p => !db.posts.some(q => q.id === p.id))); db.bawaan = BAWAAN.length; } return db; }
 export function dbBaru() {
   const t = Date.now(), db = { users: [], posts: [], suka: {}, komentar: [], ikut: [], notif: [], sesi: {}, berkas: {} };
   db.users.push({ id: 'resmi', nama: 'aanmusik', tampil: 'Aan Musik', bio: 'Akun resmi. Lagu di sini bawaan aplikasi, silakan di-fork.', dibuat: t });
-  BAWAAN.forEach(([k, judul, genre, ket], i) => db.posts.push({ id: 'bawaan-' + k, u: 'resmi', judul, ket, genre, bawaan: k, dur: 0, puncak: [], putar: 0, fork: true, dibuat: t - i * 6e4 }));
+  BAWAAN.forEach((b, i) => db.posts.push(posBawaan(b, t - i * 6e4))); db.bawaan = BAWAAN.length;
   return db;
 }
 export function tambahUser(db, nama, lain = {}) {

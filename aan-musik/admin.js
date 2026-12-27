@@ -13,7 +13,7 @@ const umpan = randomBytes(16).toString('hex') + ':' + '0'.repeat(128);
 async function cocok(s, simpanan) { const [g, h] = (simpanan || umpan).split(':'); return timingSafeEqual(await scrypt(String(s ?? '').slice(0, 200), g, 64), Buffer.from(h, 'hex')) && !!simpanan; }
 const sandiSah = s => { s = String(s ?? ''); if (s.length < 10 || s.length > 200) throw new Gagal(400, 'Kata sandi admin minimal 10 karakter.'); return s; };
 
-export function buatAdmin({ sql, data, ubah, isi, batasi, buang }) {
+export function buatAdmin({ bersama, sql, data, ubah, isi, batasi, buang }) {
   sql.exec(`CREATE TABLE IF NOT EXISTS admin (id INTEGER PRIMARY KEY, nama TEXT NOT NULL UNIQUE, sandi TEXT NOT NULL, dibuat INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS admin_sesi (sidik TEXT PRIMARY KEY, admin INTEGER NOT NULL, habis INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS catatan (id INTEGER PRIMARY KEY AUTOINCREMENT, waktu INTEGER NOT NULL, admin TEXT NOT NULL, aksi TEXT NOT NULL, sasaran TEXT NOT NULL)`);
@@ -82,7 +82,7 @@ export function buatAdmin({ sql, data, ubah, isi, batasi, buang }) {
           keluarkan(db, u.id); db.users = db.users.filter(o => o !== u); db.komentar = db.komentar.filter(k => k.u !== u.id); db.ikut = db.ikut.filter(i => !i.includes(u.id)); db.notif = db.notif.filter(n => n.u !== u.id && n.dari !== u.id);
           for (const k in db.suka) db.suka[k] = db.suka[k].filter(i => i !== u.id);
           for (const [id, f] of Object.entries(db.berkas)) if (f.u === u.id) hapus.push(id); for (const id of hapus) delete db.berkas[id]; catat(aku.nama, 'Menghapus pengguna', '@' + u.nama);
-        }); buang(new Set(hapus)); return {};
+        }); buang(new Set(hapus)); bersama.hapusUser(x); return {};
       }
     }
     if (a === 'lagu') {

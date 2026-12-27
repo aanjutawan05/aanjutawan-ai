@@ -1,4 +1,5 @@
 // Bunyi drum dan alat musik. Semuanya disintesis, jadi tidak ada sampel berhak cipta.
+import { ALAT_BARU, KIT_BARU } from './aset.js';
 const SR = 44100;
 
 function acak(benih) {
@@ -51,6 +52,7 @@ export const KIT = {
 };
 
 // Sampler: bunyinya dari rekaman pengguna, disimpan di track.pads
+Object.assign(KIT, KIT_BARU);
 KIT.sampler = { nama: 'Sampler', baris: ['Pad 1', 'Pad 2', 'Pad 3', 'Pad 4', 'Pad 5', 'Pad 6', 'Pad 7', 'Pad 8'], isi: {} };
 export function bunyiSampel(ctx, keluar, buf, t, vel = 1) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; g.gain.value = vel; s.connect(g).connect(keluar); s.start(t);
@@ -83,16 +85,20 @@ export const ALAT = {
   bass: { nama: 'Bas', o: [['sawtooth', 1, .4], ['sine', 1, .6]], a: .004, d: .4, s: .5, r: .07, lp: 3, fe: 7, g: .85 },
   bass808: { nama: 'Bas 808', o: [['sine', 1, 1]], turun: 2, a: .003, d: 1.1, s: 0, r: .1, dist: 1, g: .95 },
 };
+Object.assign(ALAT, ALAT_BARU);
 export const hz = n => 440 * 2 ** ((n - 69) / 12);
 
-function petik(n) { // Karplus-Strong: senar dipetik
-  const N = SR / hz(n), L = Math.floor(N - .5), fr = N - .5 - L, len = Math.floor(SR * 2.6), y = new Float32Array(len), r = acak(n * 31), susut = Math.min(.9985, .9955 + (72 - n) * .00006);
+function petik(n, { terang = .55, susut: tambah = 0, sat = 0, ganda = 0 } = {}) {
+  if (ganda) { const a = petik(n, { terang, susut: tambah }), b = petik(n + ganda / 100, { terang, susut: tambah }), g = Math.round(SR * .011); return a.map((v, i) => (v + (i > g ? b[i - g] : 0)) * .7); }
+  // Karplus-Strong: senar dipetik
+  const N = SR / hz(n), L = Math.floor(N - .5), fr = N - .5 - L, len = Math.floor(SR * 2.6), y = new Float32Array(len), r = acak(n * 31), susut = Math.min(.9995, .9955 + (72 - n) * .00006 + tambah);
   let h = 0;
-  for (let i = 0; i <= L + 1; i++) { h += (r() - h) * .55; y[i] = h * .9; }
+  for (let i = 0; i <= L + 1; i++) { h += (r() - h) * terang; y[i] = h * .9; }
   for (let i = L + 2; i < len; i++) {
     const a = y[i - L] * (1 - fr) + y[i - L - 1] * fr, b = y[i - L - 1] * (1 - fr) + y[i - L - 2] * fr;
     y[i] = (a + b) * .5 * susut;
   }
+  if (sat) { let m = 0; for (const v of y) m = Math.max(m, Math.abs(v)); for (let i = 0, l = 0; i < len; i++) { l += (Math.tanh(y[i] / m * sat) - l) * .45; y[i] = l * .8; } }
   for (let i = 0; i < 2000; i++) y[len - 1 - i] *= i / 2000;
   return y;
 }
@@ -103,7 +109,7 @@ export function bunyiNada(ctx, keluar, alat, n, t, dur, vel = .8) {
   const A = ALAT[alat] || ALAT.piano, f = hz(n), g = ctx.createGain(), sumber = [];
   const puncak = vel * A.g * .5;
   if (A.petik) {
-    const s = ctx.createBufferSource(); s.buffer = lama('p:' + n, () => jadiBuffer(ctx, petik(n)));
+    const s = ctx.createBufferSource(); s.buffer = lama(`p:${A.petik === true ? '' : alat}${n}`, () => jadiBuffer(ctx, petik(n, A.petik === true ? {} : A.petik)));
     s.connect(g); g.gain.setValueAtTime(puncak * 1.6, t); s.start(t); sumber.push(s);
   } else {
     let masuk = g;
@@ -114,11 +120,14 @@ export function bunyiNada(ctx, keluar, alat, n, t, dur, vel = .8) {
     }
     if (A.lp) {
       const lp = ctx.createBiquadFilter(), dasar = Math.min(16000, f * A.lp + 200);
-      lp.type = 'lowpass'; lp.Q.value = .8;
+      lp.type = 'lowpass'; lp.Q.value = A.q || .8;
       lp.frequency.setValueAtTime(Math.min(18000, dasar + (A.fe ? f * A.fe * vel : 0)), t);
       lp.frequency.setTargetAtTime(dasar, t, .12);
+      if (A.goyang) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = A.goyang; lg.gain.value = 2200; l.connect(lg).connect(lp.detune); l.start(t); sumber.push(l); }
       lp.connect(masuk); masuk = lp;
     }
+    if (A.getar) { const l = ctx.createOscillator(), lg = ctx.createGain(), v = ctx.createGain(); l.frequency.value = A.getar[0]; lg.gain.value = A.getar[1] / 2; v.gain.value = 1 - A.getar[1] / 2; l.connect(lg).connect(v.gain); v.connect(masuk); masuk = v; l.start(t); sumber.push(l); }
+    if (A.napas) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), ng = ctx.createGain(); s.buffer = lama('desis', () => { const r = acak(99); return jadiBuffer(ctx, Float32Array.from({ length: SR }, r)); }); s.loop = true; b.type = 'bandpass'; b.frequency.value = Math.min(9000, f * 3); b.Q.value = 1; ng.gain.value = A.napas * 2; s.connect(b).connect(ng).connect(masuk); s.start(t); sumber.push(s); }
     let vib;
     if (A.vib) {
       const l = ctx.createOscillator(); vib = ctx.createGain();

@@ -1,5 +1,5 @@
 // Jembatan ke server. Tanpa server (hosting statis, pratinjau) data sosial disimpan di perangkat ini saja.
-import { dbBaru, kenali, proses, tambahUser, Gagal } from './logika.js';
+import { dbBaru, kenali, lengkapi, proses, tambahUser, Gagal } from './logika.js';
 import * as D from './simpan.js';
 export const A = { lokal: false, aku: null };
 let db; const url = new Map();
@@ -13,7 +13,7 @@ async function kirim(metode, jalur, isi, mentah) {
 }
 export async function mulai() {
   if (!window.claude) try { A.aku = (await kirim('GET', 'aku')).aku; ingat(true); return; } catch (e) { if (e.status !== -1 && punyaServer()) return; }
-  A.lokal = true; db = await D.ambilUmum('sosial') || dbBaru(); segarAku();
+  A.lokal = true; db = await D.ambilUmum('sosial'); db = db ? lengkapi(db) : dbBaru(); segarAku();
 }
 const punyaServer = () => { try { return localStorage.getItem('aan-musik:server') === '1'; } catch { return false; } };
 const ingat = v => { try { localStorage.setItem('aan-musik:server', v ? '1' : ''); } catch { /* tidak apa-apa */ } };

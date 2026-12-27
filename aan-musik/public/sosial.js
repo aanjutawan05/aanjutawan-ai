@@ -15,8 +15,8 @@ export function sampulPolos(s) {
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${w[0]}"/><circle cx="${h % 60 + 20}" cy="${(h >>> 5) % 40 + 24}" r="${(h >>> 9) % 14 + 22}" fill="${w[1]}"/>${b.map((t, i) => `<rect x="${i * 20}" y="${100 - t}" width="20" height="${t}" fill="${i % 2 ? w[2] : '#141416'}"/>`).join('')}</svg>`;
 }
 const gambarBerkas = v => `<img data-img="${esc(v)}" alt="">`;
-const isiGambar = el => $$('[data-img]', el).forEach(async i => { try { i.src = await alamat(i.dataset.img); } catch { i.remove(); } });
-const foto = u => `<span class="foto" style="background:${warna(u.nama)}">${u.foto ? gambarBerkas(u.foto) : esc(u.tampil[0].toUpperCase())}</span>`;
+export const isiGambar = el => $$('[data-img]', el).forEach(async i => { try { i.src = await alamat(i.dataset.img); } catch { i.remove(); } });
+export const foto = u => `<span class="foto" style="background:${warna(u.nama)}">${u.foto ? gambarBerkas(u.foto) : esc(u.tampil[0].toUpperCase())}</span>`;
 const sampul = p => p.sampul ? gambarBerkas(p.sampul) : sampulPolos(p.id);
 const waktu = t => { const d = (Date.now() - t) / 6e4; return d < 1 ? 'baru saja' : d < 60 ? Math.floor(d) + ' menit' : d < 1440 ? Math.floor(d / 60) + ' jam' : d < 10080 ? Math.floor(d / 1440) + ' hari' : new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const mnt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -82,8 +82,8 @@ async function daftarPost(el, q, bilaKosong, orang) {
 }
 const HAL = {
   async feed(el) {
-    const n = A.aku?.notif;
-    el.innerHTML = `<div class="tabs" role="tablist"><button role="tab" data-f="mengikuti" aria-selected="${jenisFeed === 'mengikuti'}">Mengikuti</button><button role="tab" data-f="untukmu" aria-selected="${jenisFeed === 'untukmu'}">Untukmu</button><button class="ib" data-ke="notif" aria-label="Notifikasi${n ? `, ${n} baru` : ''}">${ik('lonceng')}${n ? `<span class="titik-baru">${n}</span>` : ''}</button></div><div id="daftar"></div>`;
+    const n = A.aku?.notif, m = A.aku?.pesan;
+    el.innerHTML = `<div class="tabs" role="tablist"><button role="tab" data-f="mengikuti" aria-selected="${jenisFeed === 'mengikuti'}">Mengikuti</button><button role="tab" data-f="untukmu" aria-selected="${jenisFeed === 'untukmu'}">Untukmu</button><button class="ib" data-ke="pesan" aria-label="Pesan${m ? `, ${m} baru` : ''}">${ik('surat')}<span class="titik-baru" data-jml="pesan" ${m ? '' : 'hidden'}>${m}</span></button><button class="ib" data-ke="notif" aria-label="Notifikasi${n ? `, ${n} baru` : ''}">${ik('lonceng')}<span class="titik-baru" data-jml="notif" ${n ? '' : 'hidden'}>${n}</span></button></div><div id="daftar"></div>`;
     $$('[data-f]', el).forEach(b => b.onclick = () => { jenisFeed = b.dataset.f; gambar(); });
     if (jenisFeed === 'mengikuti' && !A.aku) { $('#daftar').innerHTML = kosong('Masuk untuk melihat lagu dari orang yang kamu ikuti.', '<button class="tb utama" data-masuk>Masuk atau daftar</button>'); return; }
     await daftarPost($('#daftar'), { jenis: jenisFeed === 'mengikuti' ? 'mengikuti' : 'populer' }, kosong('Belum ada lagu dari orang yang kamu ikuti.', '<button class="tb" data-ke="jelajah">Cari musisi</button>'));
@@ -101,6 +101,11 @@ const HAL = {
     const { notif } = await minta('GET', 'notif'), T = { suka: 'menyukai', komentar: 'mengomentari', fork: 'membuat fork', ikut: 'mulai mengikutimu' }; A.aku.notif = 0;
     el.innerHTML = `<header class="kepala-hal"><h1>Notifikasi</h1></header>${notif.filter(n => n.oleh).map(n => `<div class="siapa" style="padding:6px 0"><button data-ke="${n.post ? 'lagu-' + esc(n.post) : 'u-' + esc(n.oleh.nama)}">${foto(n.oleh)}<span><b>${esc(n.oleh.tampil)}</b> ${T[n.jenis]} ${n.judul ? esc(n.judul) : ''}<span class="kecil" style="display:block">${waktu(n.dibuat)}</span></span></button></div>`).join('') || kosong('Belum ada notifikasi.')}`;
   },
+  async pesan(el, nama) {
+    if (A.lokal) { el.innerHTML = kosong('Pesan butuh versi yang terpasang di server.'); return; }
+    if (!A.aku) { el.innerHTML = kosong('Masuk untuk mengirim pesan.', '<button class="tb utama" data-masuk>Masuk atau daftar</button>'); return; }
+    return nama ? obrolan(el, nama) : kotakPesan(el);
+  },
   async profil(el) {
     if (A.aku) return HAL.orang(el, A.aku.nama);
     el.innerHTML = kosong('Buat akun untuk menerbitkan lagu, mengikuti musisi, dan berkomentar.', '<button class="tb utama" data-masuk>Masuk atau daftar</button>');
@@ -108,7 +113,7 @@ const HAL = {
   async orang(el, nama) {
     const { profil: u, posts } = await minta('GET', 'profil/' + encodeURIComponent(nama));
     el.innerHTML = `<div class="profil">${foto(u)}<div><h1>${esc(u.tampil)}</h1><p class="kecil">@${esc(u.nama)}</p></div></div>${u.bio ? `<p style="padding-bottom:12px;overflow-wrap:anywhere">${esc(u.bio)}</p>` : ''}<div class="angka"><span><b>${u.lagu}</b> lagu</span><span><b>${u.pengikut}</b> pengikut</span><span><b>${u.mengikuti}</b> mengikuti</span></div>
-      <div style="display:flex;gap:8px">${u.saya ? `<button class="tb" id="p-edit">Edit profil</button>${A.lokal ? '' : '<button class="tb" id="p-keluar">Keluar</button>'}` : tombolIkut(u)}</div>${posts.map(kartuPost).join('') || kosong(u.saya ? 'Kamu belum menerbitkan lagu.' : 'Belum ada lagu.', u.saya ? '<button class="tb utama" data-baru>Buat lagu</button>' : '')}`;
+      <div style="display:flex;gap:8px">${u.saya ? `<button class="tb" id="p-edit">Edit profil</button>${A.lokal ? '' : '<button class="tb" id="p-keluar">Keluar</button>'}` : `${tombolIkut(u)}${u.resmi || A.lokal ? '' : `<button class="tb" data-ke="pesan-${esc(u.nama)}">${ik('surat')}Pesan</button>`}`}</div>${posts.map(kartuPost).join('') || kosong(u.saya ? 'Kamu belum menerbitkan lagu.' : 'Belum ada lagu.', u.saya ? '<button class="tb utama" data-baru>Buat lagu</button>' : '')}`;
     if (u.saya) { $('#p-edit').onclick = () => editProfil(u); if ($('#p-keluar')) $('#p-keluar').onclick = async () => { try { await keluar(); buka('feed'); K.kabar('Kamu sudah keluar.'); } catch (e) { gagal(e); } }; }
   },
   async lagu(el, pid) {
@@ -120,11 +125,35 @@ const HAL = {
     $$('[data-hk]', el).forEach(b => b.onclick = async () => { try { await minta('DELETE', 'komentar/' + b.dataset.hk); gambar(); } catch (x) { gagal(x); } });
   },
 };
-const gagal = e => { if (e.status === 401 && !A.lokal && A.aku) { A.aku = null; } if (e.status === 401) lembarMasuk(); else { K.kabar(e.status !== undefined ? e.message : 'Ada yang gagal. Coba lagi.'); if (e.status === undefined) console.error(e); } };
+// ---------- pesan pribadi ----------
+async function kotakPesan(el) {
+  const isi = async () => {
+    const { undangan, obrolan } = await minta('GET', 'pesan'), h = JSON.stringify([undangan, obrolan]); if (el.dataset.h === h) return; el.dataset.h = h;
+    el.innerHTML = `<header class="kepala-hal"><h1>Pesan</h1></header>${undangan.map(k => `<div class="siapa" style="padding:8px 0"><button data-ke="u-${esc(k.oleh.nama)}">${foto(k.oleh)}<span><b>${esc(k.oleh.tampil)}</b><span class="kecil">mengajakmu menggarap “${esc(k.nama)}”</span></span></button><button class="tb" data-tk="${esc(k.id)}">Tolak</button><button class="tb utama" data-tr="${esc(k.id)}">Terima</button></div>`).join('')}
+      ${obrolan.map(o => `<div class="siapa obrol" style="padding:8px 0"><button data-ke="pesan-${esc(o.orang.nama)}">${foto(o.orang)}<span><b>${esc(o.orang.tampil)}</b><span class="kecil" style="display:block">${o.saya ? 'Kamu: ' : ''}${esc(o.isi)}</span></span></button><span class="kecil">${waktu(o.t)}</span>${o.baru ? `<span class="titik-baru">${o.baru}</span>` : ''}</div>`).join('') || (undangan.length ? '' : kosong('Belum ada pesan. Buka profil musisi lain, lalu ketuk Pesan.', '<button class="tb" data-ke="jelajah">Cari musisi</button>'))}`; isiGambar(el);
+    $$('[data-tr]', el).forEach(b => b.onclick = async () => { b.disabled = true; try { await minta('POST', `kolab/${b.dataset.tr}/terima`); await segarkanAku(); await K.bukaKolab(b.dataset.tr); } catch (x) { b.disabled = false; gagal(x); } });
+    $$('[data-tk]', el).forEach(b => b.onclick = async () => { try { await minta('DELETE', `kolab/${b.dataset.tk}/anggota/${encodeURIComponent(A.aku.nama)}`); await segarkanAku(); await isi(); } catch (x) { gagal(x); } });
+  }; await isi(); ulangi(el, isi, 5000);
+}
+// Ulangi selama halamannya masih terbuka
+function ulangi(el, f, ms) { setTimeout(async () => { if (!el.isConnected) return; if (!document.hidden) await f().catch(() => {}); ulangi(el, f, ms); }, ms); }
+async function obrolan(el, nama) {
+  const j = 'pesan/' + encodeURIComponent(nama), d = await minta('GET', j), semua = d.pesan; let dibaca = d.dibaca, blokir = d.diblokir, awal = semua.length < 60; const akhir = () => semua.at(-1)?.id || 0;
+  el.innerHTML = `<div class="obrolan"><header class="kepala-hal siapa" style="padding-bottom:8px"><button data-ke="u-${esc(d.orang.nama)}">${foto(d.orang)}<span><b>${esc(d.orang.tampil)}</b><span class="kecil">@${esc(d.orang.nama)}</span></span></button><button class="tb" id="o-blok"></button></header><div class="isi" aria-live="polite"></div><form class="tulis"><input type="text" id="o-isi" maxlength="2000" placeholder="Tulis pesan" aria-label="Pesan" autocomplete="off"><button class="tb utama">Kirim</button></form></div>`;
+  const kotak = $('.isi', el), gulir = $('#isi'), lagu = location.origin + location.pathname + '#lagu-', teks = t => esc(t).split(esc(lagu)).map((x, i) => i ? x.replace(/^[\w-]+/, v => `<button data-ke="lagu-${v}">Buka lagu</button>`) : x).join('');
+  const tulis = () => { let hari = ''; const sy = semua.filter(p => p.saya).at(-1); kotak.innerHTML = (awal ? '' : '<button class="tb hari" id="o-lama">Pesan sebelumnya</button>') + (semua.map(p => { const h = new Date(p.t).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' }), s = h === hari ? '' : `<span class="kecil hari">${h}</span>`; hari = h; return `${s}<div class="gb ${p.saya ? 'saya' : ''}">${teks(p.isi)}</div>`; }).join('') || `<p class="kecil" style="text-align:center">Mulai obrolan dengan ${esc(d.orang.tampil)}.</p>`) + (sy && sy === semua.at(-1) && dibaca >= sy.id ? '<span class="kecil dibaca">Dibaca</span>' : '');
+    if ($('#o-lama')) $('#o-lama').onclick = async () => { try { const l = (await minta('GET', `${j}?sebelum=${semua[0].id}`)).pesan, t = gulir.scrollHeight; awal = l.length < 60; semua.unshift(...l); tulis(); gulir.scrollTop += gulir.scrollHeight - t; } catch (x) { gagal(x); } };
+    $('#o-blok').textContent = blokir ? 'Buka blokir' : 'Blokir'; $$('.tulis *', el).forEach(x => x.disabled = blokir); }, bawah = () => gulir.scrollTop = gulir.scrollHeight;
+  const muat = async () => { const n = await minta('GET', `${j}?sejak=${akhir()}`), baru = n.pesan.filter(p => p.id > akhir()), dekat = gulir.scrollHeight - gulir.scrollTop - gulir.clientHeight < 120; if (!baru.length && n.dibaca === dibaca) return; semua.push(...baru); dibaca = n.dibaca; tulis(); if (dekat) bawah(); };
+  $('.tulis', el).onsubmit = async e => { e.preventDefault(); const i = $('#o-isi'), isi = i.value.trim(); if (!isi) return; i.value = ''; try { await minta('POST', j, { isi }); await muat(); bawah(); } catch (x) { if (!i.value) i.value = isi; gagal(x); } };
+  $('#o-blok').onclick = async () => { try { blokir = (await minta('POST', 'tolak/' + encodeURIComponent(d.orang.nama), { tolak: !blokir })).diblokir; tulis(); K.kabar(blokir ? 'Diblokir. Kalian tidak bisa saling berkirim pesan.' : 'Blokir dibuka.'); } catch (x) { gagal(x); } };
+  tulis(); requestAnimationFrame(bawah); segarkanAku().catch(() => {}); ulangi(el, muat, 3000);
+}
+export const gagal = e => { if (e.status === 401 && !A.lokal && A.aku) { A.aku = null; } if (e.status === 401) lembarMasuk(); else { K.kabar(e.status !== undefined ? e.message : 'Ada yang gagal. Coba lagi.'); if (e.status === undefined) console.error(e); } };
 
 const TAB = [['feed', 'rumah', 'Beranda'], ['jelajah', 'cari', 'Jelajah'], ['+', 'tambah', 'Buat'], ['pustaka', 'pustaka', 'Pustaka'], ['profil', 'orang', 'Profil']];
 export async function gambar() {
-  if (K.diStudio()) return; const h = decodeURIComponent(location.hash.slice(1)) || 'feed', [nama, arg] = h.startsWith('u-') ? ['orang', h.slice(2)] : h.startsWith('lagu-') ? ['lagu', h.slice(5)] : [Object.hasOwn(HAL, h) && !['orang', 'lagu'].includes(h) ? h : 'feed'], n = ++no;
+  if (K.diStudio()) return; const h = decodeURIComponent(location.hash.slice(1)) || 'feed', [nama, arg] = h.startsWith('u-') ? ['orang', h.slice(2)] : h.startsWith('lagu-') ? ['lagu', h.slice(5)] : h.startsWith('pesan-') ? ['pesan', h.slice(6)] : [Object.hasOwn(HAL, h) && !['orang', 'lagu'].includes(h) ? h : 'feed'], n = ++no;
   if (!$('.luar')) { K.app.innerHTML = `<div class="luar"><main id="isi"></main><div id="mini" hidden></div><nav class="bawah" aria-label="Menu utama"><div class="merek">Aan Musik</div>${TAB.map(([k, i, t]) => `<button ${k === '+' ? 'class="plus" data-baru aria-label="Buat lagu"' : `data-ke="${k}"`}><span>${ik(i)}</span><span>${t}</span></button>`).join('')}</nav></div>`; gambarMini(); }
   $$('.bawah [data-ke]').forEach(b => { const s = b.dataset.ke === nama || (nama === 'orang' && b.dataset.ke === 'profil' && arg === A.aku?.nama); s ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   const el = document.createElement('div'); el.className = 'hal'; const tempat = $('#isi'), sama = tempat.dataset.h === h, y = tempat.scrollTop; tempat.dataset.h = h; tempat.replaceChildren(el); if (!sama) tempat.scrollTop = 0;
@@ -148,7 +177,7 @@ let terima;
 export function pilihGambar(sisi, f) { terima = { sisi, f }; $('#pilih-gambar').click(); }
 async function olahGambar(e) {
   const f = e.target.files[0], t = terima; e.target.value = ''; if (!f || !t) return;
-  try { const b = await createImageBitmap(f), s = Math.min(b.width, b.height), c = document.createElement('canvas'); c.width = c.height = t.sisi; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, t.sisi, t.sisi); g.drawImage(b, (b.width - s) / 2, (b.height - s) / 2, s, s, 0, 0, t.sisi, t.sisi); t.f(await new Promise(r => c.toBlob(r, 'image/jpeg', .86))); } catch { K.kabar('Gambar ini tidak bisa dibuka. Coba JPG atau PNG.'); }
+  try { const b = await createImageBitmap(f), s = Math.min(b.width, b.height), c = document.createElement('canvas'); c.width = c.height = t.sisi; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, t.sisi, t.sisi); g.drawImage(b, (b.width - s) / 2, (b.height - s) / 2, s, s, 0, 0, t.sisi, t.sisi); t.f(await new Promise(r => c.toBlob(r, 'image/jpeg', .9)), s); } catch { K.kabar('Gambar ini tidak bisa dibuka. Coba JPG atau PNG.'); }
 }
 function editProfil(u) {
   let baru = null;
@@ -175,4 +204,6 @@ export function mulai(alat) {
   K = alat; ({ $, $$, esc, ik } = K); K.app.addEventListener('click', klik); $('#pilih-gambar').onchange = olahGambar;
   addEventListener('hashchange', async () => { if (location.hash === '#studio') { if (!K.diStudio() && !await K.proyekTerakhir()) buka('pustaka'); return; } if (K.diStudio()) { const h = location.hash.slice(1); await K.keluarStudio(h || 'feed'); } else gambar(); });
 }
+// Jumlah pesan dan notifikasi baru
+setInterval(async () => { if (!K || A.lokal || !A.aku || document.hidden || K.diStudio()) return; try { await segarkanAku(); for (const e of $$('[data-jml]')) { const n = A.aku?.[e.dataset.jml] || 0; e.textContent = n; e.hidden = !n; } } catch { /* coba lagi nanti */ } }, 20000);
 export async function awal() { if (location.hash === '#studio' && await K.proyekTerakhir()) return; if (location.hash === '#studio') history.replaceState(null, '', '#feed'); await gambar(); }

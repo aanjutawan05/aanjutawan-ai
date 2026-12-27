@@ -5,18 +5,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { createReadStream, mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { buatAdmin, buatSandi } from './admin.js';
-import { Gagal, dbBaru, kenali, proses, tambahUser } from './public/logika.js';
+import { MAKS_ISI, buatBersama } from './bersama.js';
+import { Gagal, dbBaru, kenali, lengkapi, proses, tambahUser } from './public/logika.js';
 
 const scrypt = promisify(scryptCb);
 const AKAR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const DATA = process.env.DATA_DIR || path.join(os.homedir(), 'aan-musik-data'), BERKAS = path.join(DATA, 'berkas'), FILE = path.join(DATA, 'aan-musik.db');
 const MAKS_FILE = 60e6, KUOTA = 1e9, HARI = 864e5;
-const TIPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
+const TIPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.gz': 'application/gzip' };
 
 mkdirSync(BERKAS, { recursive: true, mode: 0o700 });
 // Hosting bisa menjalankan beberapa proses sekaligus. Tiap perubahan mengunci database, membaca isi terbaru,
@@ -25,7 +26,7 @@ const sql = new DatabaseSync(FILE);
 sql.exec('PRAGMA busy_timeout = 8000; PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS isi (id INTEGER PRIMARY KEY, json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS batas (kunci TEXT PRIMARY KEY, n INTEGER NOT NULL, sampai INTEGER NOT NULL)');
 const qVersi = sql.prepare('PRAGMA data_version'), qBaca = sql.prepare('SELECT json FROM isi WHERE id = 1'), qTulis = sql.prepare('INSERT INTO isi VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json');
 let db, versi;
-function muat() { const v = qVersi.get().data_version; if (db && v === versi) return; const b = qBaca.get(); db = b ? { ...dbBaru(), ...JSON.parse(b.json) } : dbBaru(); versi = v; }
+function muat() { const v = qVersi.get().data_version; if (db && v === versi) return; const b = qBaca.get(); db = b ? lengkapi({ ...dbBaru(), bawaan: undefined, ...JSON.parse(b.json) }) : dbBaru(); versi = v; }
 // fn harus sinkron: selama fn berjalan database terkunci
 function ubah(fn) {
   sql.exec('BEGIN IMMEDIATE');
@@ -49,7 +50,8 @@ function batasi(kunci, maks, ms) { const n = Date.now(); if (qBatas.get(kunci, n
 const ip = req => (req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() || req.socket.remoteAddress;
 
 const buang = daftar => { for (const id of daftar) unlink(path.join(BERKAS, id)).catch(() => {}); };
-const admin = buatAdmin({ sql, data: DATA, ubah, isi: () => db, batasi, buang });
+const bersama = buatBersama({ data: DATA, batasi, isi: () => db });
+const admin = buatAdmin({ bersama, sql, data: DATA, ubah, isi: () => db, batasi, buang });
 
 async function badan(req, maks) {
   const isi = []; let n = 0;
@@ -72,8 +74,9 @@ async function api(req, res, url) {
     const id = randomBytes(12).toString('hex'); await writeFile(path.join(BERKAS, id), isi, { mode: 0o600 });
     ubah(() => { db.berkas[id] = { u: aku.id, jenis, n: isi.length, t: Date.now() }; }); return json(res, 200, { id });
   }
+  if (/^kolab\/[a-f0-9]+\/suara\//.test(jalur)) { const d = await bersama.suara(req, res, aku, jalur, badan); return d === true ? undefined : json(res, 200, d); }
   let b = {};
-  if (req.method !== 'GET') { const t = await badan(req, 1e5); if (t.length) try { b = JSON.parse(t); } catch { throw new Gagal(400, 'Data tidak terbaca.'); } if (!b || typeof b !== 'object') b = {}; }
+  if (req.method !== 'GET') { const t = await badan(req, aku && jalur.startsWith('kolab') ? MAKS_ISI : 1e5); if (t.length) try { b = JSON.parse(t); } catch { throw new Gagal(400, 'Data tidak terbaca.'); } if (!b || typeof b !== 'object') b = {}; }
   muat();
   if (jalur.startsWith('admin/')) return json(res, 200, await admin(req, res, jalur.slice(6), Object.fromEntries(url.searchParams), b));
   if (req.method === 'POST' && jalur === 'daftar') {
@@ -90,9 +93,11 @@ async function api(req, res, url) {
     return json(res, 200, ubah(() => { const o = db.users.find(o => o.id === u.id && !o.blokir); if (!o) throw new Gagal(403, 'Akun ini tidak bisa dipakai.'); mulaiSesi(req, res, o); return proses(db, o, 'GET', 'aku'); }));
   }
   if (req.method === 'POST' && jalur === 'keluar') { const k = kue(req); if (k) ubah(() => { delete db.sesi[sidik(k)]; }); pasangKue(req, res, '', 0); return json(res, 200, {}); }
+  const saya = siapa(req), dB = bersama.proses(saya, req.method, jalur, Object.fromEntries(url.searchParams), b); if (dB) return json(res, 200, dB);
   if (req.method === 'POST') batasi('p:' + (aku?.id || ip(req)), 300, 6e5);
   const kerja = () => { const d = proses(db, siapa(req), req.method, jalur, Object.fromEntries(url.searchParams), b); for (const id of d.hapus || []) delete db.berkas[id]; return d; };
   muat(); const d = req.method !== 'GET' || jalur === 'notif' ? ubah(kerja) : kerja();
+  if (jalur === 'aku' && d.aku) Object.assign(d.aku, bersama.jumlah(saya));
   if (d.hapus) { buang(d.hapus); delete d.hapus; }
   json(res, 200, d);
 }
@@ -110,14 +115,46 @@ async function berkas(req, res, id) {
   res.writeHead(200, { ...h, 'Content-Length': size }); req.method === 'HEAD' ? res.end() : createReadStream(file).pipe(res);
 }
 
+// ---------- model pemisah vokal: diunduh sekali ke folder data, lalu disajikan dari situs ini ----------
+const HF = process.env.ASAL_MODEL || 'https://huggingface.co/', S2 = 'csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/', S4 = 'Best-Practice/spleeter-4stems-onnx/resolve/main/';
+const MODEL = {
+  'vokal.onnx': [S2 + 'vocals.fp16.onnx', 19681017, '24cef84aedcd1fe87c0b743ef3370ad34dc1fabf6c9014d6128a75a538c7b668'],
+  'musik.onnx': [S2 + 'accompaniment.fp16.onnx', 19681024, 'd14cea55793cc531a5875f5f4da08207d1c5ab9292e8e0099a104eecb014fcc0'],
+  '4-vokal.onnx': [S4 + 'vocals.fp16.onnx', 19714141, 'db47148ab1c52709ce694893f532c91abfe3edc4d46238939570e036a22878ca'],
+  '4-drum.onnx': [S4 + 'drums.fp16.onnx', 19714140, '7ae4002e5633634674f74dc3356d5875b0da894d59ce0f60e844bb8f9cb8aa92'],
+  '4-bas.onnx': [S4 + 'bass.fp16.onnx', 19714139, 'ba4c4949a27222492cca49859901a873b4b71461dc48c7c5a51f93d31eb11f55'],
+  '4-lain.onnx': [S4 + 'other.fp16.onnx', 19714140, '3cc59116cb7195946ab9596d8ca25984d09c0f8a70db8cf85d063132f97bc61d'],
+  '6-semua.onnx': ['Kani95/htdemucs-6s-ort/resolve/main/htdemucs_6s.onnx', 114562080, '35cb61d4d35173ff1d16df7393f41f05651ffdfe13d3c10e06abc26708bd6933'],
+};
+const unduhan = new Map();
+async function siapkanModel(nama) {
+  const [asal, besar, sidik] = MODEL[nama], ke = path.join(DATA, 'model', nama), ada = await stat(ke).catch(() => null); if (ada?.size === besar) return ke;
+  if (!unduhan.has(nama)) unduhan.set(nama, (async () => {
+    const r = await fetch(HF + asal, { signal: AbortSignal.timeout(18e4) }); if (!r.ok) throw new Error('model ' + r.status);
+    const isi = Buffer.from(await r.arrayBuffer()); if (createHash('sha256').update(isi).digest('hex') !== sidik) throw new Error('model ' + nama + ' tidak cocok');
+    await mkdir(path.dirname(ke), { recursive: true }); const smt = ke + '.' + process.pid; await writeFile(smt, isi); await rename(smt, ke); return ke; // tiap proses menulis filenya sendiri
+  })().finally(() => unduhan.delete(nama)));
+  return unduhan.get(nama);
+}
+async function model(req, res, nama) {
+  if (!Object.hasOwn(MODEL, nama)) return res.writeHead(404).end();
+  let file; try { file = await siapkanModel(nama); } catch (e) { console.error(e); return res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Model belum bisa diambil'); }
+  res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': MODEL[nama][1], 'Cache-Control': 'public, max-age=31536000, immutable' });
+  if (req.method === 'HEAD') return res.end();
+  createReadStream(file).on('error', () => res.destroy()).pipe(res);
+}
+
 export const server = http.createServer(async (req, res) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); res.setHeader('Permissions-Policy', 'microphone=(self)');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); res.setHeader('Permissions-Policy', 'microphone=(self), midi=(self)');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+  // Halaman terisolasi supaya pemisah vokal boleh memakai beberapa inti prosesor sekaligus
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin'); res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp'); res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   try {
     const url = new URL(req.url, 'http://x');
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
     if (url.pathname.startsWith('/berkas/')) return await berkas(req, res, url.pathname.slice(8));
+    if (url.pathname.startsWith('/model/')) return await model(req, res, url.pathname.slice(7));
     if (url.pathname === '/admin') return res.writeHead(301, { Location: '/admin/' }).end();
     if (url.pathname.startsWith('/admin/')) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     let p = decodeURIComponent(url.pathname); if (p.endsWith('/')) p += 'index.html';
@@ -133,7 +170,7 @@ export const server = http.createServer(async (req, res) => {
 
 // Unggahan yang tidak jadi diterbitkan dibuang setelah sehari
 setInterval(() => {
-  sql.prepare('DELETE FROM batas WHERE sampai < ?').run(Date.now()); muat(); const usang = [];
+  sql.prepare('DELETE FROM batas WHERE sampai < ?').run(Date.now()); bersama.bersihkan(); muat(); const usang = [];
   const cari = () => { const pakai = new Set([...db.posts.flatMap(p => [p.audio, p.proyek, p.sampul]), ...db.users.map(u => u.foto)]); return Object.entries(db.berkas).filter(([id, f]) => !pakai.has(id) && Date.now() - f.t > HARI).map(([id]) => id); };
   if (cari().length) ubah(() => { for (const id of cari()) { delete db.berkas[id]; usang.push(id); } });
   buang(usang);
