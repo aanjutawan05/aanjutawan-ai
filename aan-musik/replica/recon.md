@@ -25,3 +25,11 @@ Situs BandLab tidak bisa dibuka dari lingkungan pengerjaan, jadi sumbernya cupli
 | S09 | Notifikasi (umum) | `#notif` |
 
 Yang sengaja tidak ditiru: katalog suara BandLab, distribusi ke Spotify, toko beat, keanggotaan berbayar, dan jaringan penggunanya.
+
+## Pemeriksaan ulang, 27 Desember 2026
+
+Setara dengan fungsi dasarnya: rekam, autotune, FX, mastering, pemisah vokal (2 bagian), drum, instrumen, sampler, looper, loop, tuner, metronom, lirik, riwayat versi, fork, feed, profil, suka, komentar, ikuti.
+
+Belum ada: pemisah lebih dari 2 bagian (drum, bas, gitar), automation, timestretch, fade dan transpose per klip, quantize manual, keyboard MIDI, SongStarter, Video Mix, pesan langsung, kolaborasi langsung, distribusi ke Spotify.
+
+Sumber: https://blog.bandlab.com/bandlab-membership/ dan https://help.bandlab.com/hc/en-us/sections/360003385054-Studio-Basics

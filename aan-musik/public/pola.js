@@ -1,7 +1,8 @@
 // Bentuk data lagu, loop siap pakai, dan template.
 import { KIT, ALAT, BARIS } from './suara.js';
-import { TANGGA, GAYA } from './nada.js';
+import { TANGGA, TANGGA_NADA, GAYA } from './nada.js';
 import { FX0, MASTERING } from './mesin.js';
+export { PRESET } from './efek.js';
 
 export const KUNCI = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const WARNA = ['#ff7a5c', '#ffc53d', '#5fd3b4', '#7db7ff', '#f78fc0', '#b8d957', '#c9a4ff', '#ffa64a'];
@@ -20,15 +21,16 @@ export const klipNada = (start, bar = 1, notes = []) => ({ id: id(), start, len:
 // Bersihkan data dari file yang diimpor: hanya nilai yang dikenal yang lolos
 export function rapikan(p) {
   const num = (v, a, b, d) => Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d, teks = (v, d) => String(v ?? d).slice(0, 60);
+  const apBersih = a => ({ gaya: a.gaya, geser: Math.round(num(a.geser, -12, 12, 0)), ...(a.kuat != null && { kuat: num(a.kuat, 0, 1, 1) }), ...(a.cepat != null && { cepat: num(a.cepat, 0, 1, 1) }), ...(a.kunci != null && { kunci: Math.round(num(a.kunci, 0, 11, 0)) }), ...(Object.hasOwn(TANGGA_NADA, a.tangga) && { tangga: a.tangga }) });
   const kode = v => typeof v === 'string' && /^a[a-z0-9]{5,30}$/.test(v) ? v : undefined;
   return {
-    master: Object.hasOwn(MASTERING, p.master) ? p.master : 'mati', lirik: String(p.lirik ?? '').slice(0, 5000),
+    master: Object.hasOwn(MASTERING, p.master) ? p.master : 'mati', mkuat: num(p.mkuat, 0, 1, 1), meq: Object.fromEntries(['low', 'mid', 'high'].map(k => [k, num(p.meq?.[k], -12, 12, 0)])), lirik: String(p.lirik ?? '').slice(0, 5000),
     id: id(), name: teks(p.name, 'Lagu impor'), bpm: num(p.bpm, 40, 240, 100), key: Math.round(num(p.key, 0, 11, 0)), scale: TANGGA[p.scale] ? p.scale : 'mayor', dibuat: Date.now(), ubah: Date.now(),
     tracks: (p.tracks || []).slice(0, 32).map((t, i) => {
       const type = ['audio', 'drum', 'synth'].includes(t.type) ? t.type : 'audio', kamus = type === 'drum' ? KIT : ALAT;
       return {
         id: id(), type, inst: type === 'audio' ? '' : Object.hasOwn(kamus, t.inst) ? t.inst : Object.keys(kamus)[0], name: teks(t.name, 'Track'), color: WARNA.includes(t.color) ? t.color : WARNA[i % 8],
-        ap: Object.hasOwn(GAYA, t.ap?.gaya) ? { gaya: t.ap.gaya, geser: Math.round(num(t.ap.geser, -12, 12, 0)) } : undefined,
+        ap: Object.hasOwn(GAYA, t.ap?.gaya) ? apBersih(t.ap) : undefined,
         pads: t.inst === 'sampler' ? Object.fromEntries(BARIS.filter(b => kode(t.pads?.[b]?.buf)).map(b => [b, { buf: t.pads[b].buf, name: teks(t.pads[b].name, 'Pad') }])) : undefined,
         vol: num(t.vol, 0, 1, .8), pan: num(t.pan, -1, 1, 0), mute: !!t.mute, solo: !!t.solo,
         fx: Object.fromEntries(Object.keys(FX0).map(k => [k, num(t.fx?.[k], ['low', 'mid', 'high'].includes(k) ? -15 : 0, ['low', 'mid', 'high'].includes(k) ? 15 : 1, 0)])),
@@ -127,9 +129,4 @@ export const TEMPLATE = [
   { nama: 'Dangdut koplo', ket: 'Kendang, bas, organ, dan vokal', warna: WARNA[1], ikon: 'drum', buat() { const p = buatProyek('Koplo baru', { bpm: 132, key: 9, scale: 'minor' }); isi(p, null, [['Koplo', 0, 8]]); isi(p, 'bass', [['Bas 808', 0, 8]]); isi(p, null, [['Organ dangdut', 0, 8]]); p.tracks.push(buatTrack('audio', '', { color: WARNA[3], fx: { comp: .5, delay: .25, reverb: .3 } })); return p; } },
   { nama: 'Beat trap', ket: 'Drum 808, bas, dan pad', warna: WARNA[6], ikon: 'pad', buat() { const p = buatProyek('Trap baru', { bpm: 140, key: 5, scale: 'minor' }); isi(p, null, [['Trap', 0, 8]]); isi(p, null, [['Bas 808', 0, 8]]); isi(p, null, [['Pad lembut', 0, 8]], { fx: { reverb: .4 } }); return p; } },
   { nama: 'Lagu kosong', ket: 'Mulai dari nol', warna: WARNA[2], ikon: 'tambah', buat: () => buatProyek('Lagu baru') },
-];
-export const PRESET = [
-  ['Bersih', {}], ['Vokal pop', { low: -4, mid: 1, high: 4, comp: .5, delay: .12, reverb: .22 }], ['Karaoke', { high: 2, comp: .4, delay: .45, reverb: .5 }],
-  ['Aula besar', { comp: .2, reverb: .8 }], ['Radio tua', { telp: .8, drive: .15, comp: .4 }], ['Hangat', { low: 4, high: -3, drive: .1, comp: .3 }],
-  ['Distorsi', { low: 2, mid: 3, drive: .8 }], ['Lo-fi', { telp: .3, low: 3, high: -6, drive: .2 }],
 ];

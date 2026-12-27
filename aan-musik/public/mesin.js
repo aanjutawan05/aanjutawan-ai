@@ -1,8 +1,11 @@
 // Mesin audio: kanal per track, penjadwalan, perekaman, dan ekspor.
 import { bunyiDrum, bunyiNada, bunyiSampel } from './suara.js';
+import { FX_TAMBAHAN, TAMBAHAN } from './efek.js';
+import { MASTERING, aturan, masterkan, rantai } from './master.js';
+export { MASTERING };
 
 export const audioBuf = new Map(); // id → AudioBuffer
-export const FX0 = { low: 0, mid: 0, high: 0, comp: 0, drive: 0, telp: 0, delay: 0, reverb: 0 };
+export const FX0 = { low: 0, mid: 0, high: 0, comp: 0, drive: 0, telp: 0, delay: 0, reverb: 0, ...FX_TAMBAHAN };
 export const detikPerKetuk = p => 60 / p.bpm;
 export const panjangKlip = (p, c) => c.buf ? c.dur / detikPerKetuk(p) : c.len;
 export const akhirLagu = p => Math.max(0, ...p.tracks.flatMap(t => t.clips.map(c => c.start + panjangKlip(p, c))));
@@ -59,19 +62,13 @@ export function jadwal(ctx, kanal, p, b0, b1, t0, lompat, batas, catat) {
 }
 
 // ---------- kanal dan efek ----------
-const kurvaDrive = k => { const n = 1025, c = new Float32Array(n), a = 1 + k * 24, nrm = Math.tanh(a); for (let i = 0; i < n; i++) c[i] = Math.tanh((i / 512 - 1) * a) / nrm * (1 - k * .35); return c; };
+const kurvaDrive = k => { const n = 1025, c = new Float32Array(n), a = 1 + k * 24, nrm = Math.tanh(a); for (let i = 0; i < n; i++) c[i] = Math.tanh((i / 512 - 1) * a) / nrm / a ** .5; return c; }; // makin pecah, tetap sekeras aslinya
 
-export const MASTERING = {
-  mati: { nama: 'Tanpa mastering', ket: 'Campuran apa adanya' }, seimbang: { nama: 'Seimbang', ket: 'Aman untuk semua genre', low: 1, high: 1.5, comp: .3, gain: 1.35 },
-  hangat: { nama: 'Hangat', ket: 'Bas tebal, treble lembut', low: 3, high: -1.5, comp: .35, gain: 1.35 }, terang: { nama: 'Terang', ket: 'Vokal dan gitar lebih jelas', low: -1, high: 4, comp: .3, gain: 1.35 }, lantang: { nama: 'Lantang', ket: 'Keras dan padat', low: 2, high: 2, comp: .7, gain: 2 },
-};
 export function buatMaster(ctx, bpm) {
   const masuk = ctx.createGain(), lim = ctx.createDynamicsCompressor(), an = ctx.createAnalyser();
   lim.threshold.value = -4; lim.knee.value = 3; lim.ratio.value = 16; lim.attack.value = .002; lim.release.value = .12;
   masuk.gain.value = .8; an.fftSize = 1024;
-  const mL = ctx.createBiquadFilter(), mH = ctx.createBiquadFilter(), mC = ctx.createDynamicsCompressor(), mG = ctx.createGain();
-  mL.type = 'lowshelf'; mL.frequency.value = 140; mH.type = 'highshelf'; mH.frequency.value = 6500; mC.threshold.value = 0; mC.ratio.value = 1;
-  masuk.connect(mL).connect(mH).connect(mC).connect(mG).connect(lim).connect(an).connect(ctx.destination);
+  const mt = rantai(ctx), mG = ctx.createGain(); masuk.connect(mt.masuk); mt.keluar.connect(mG).connect(lim).connect(an).connect(ctx.destination);
   const rev = ctx.createConvolver(), len = Math.floor(ctx.sampleRate * 2.2), ir = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = ir.getChannelData(ch); let lp = 0;
@@ -81,8 +78,9 @@ export function buatMaster(ctx, bpm) {
   const del = ctx.createDelay(2), fb = ctx.createGain(), lp = ctx.createBiquadFilter();
   fb.gain.value = .38; lp.type = 'lowpass'; lp.frequency.value = 3800;
   del.connect(lp).connect(masuk); lp.connect(fb).connect(del);
-  const m = { masuk, rev, del, an, tempo(b) { del.delayTime.value = Math.min(1.9, 60 / b * .75); } };
-  m.master = k => { const x = MASTERING[k] || MASTERING.mati, c = x.comp || 0; mL.gain.value = x.low || 0; mH.gain.value = x.high || 0; mC.threshold.value = c ? -10 - c * 14 : 0; mC.ratio.value = c ? 1.5 + c * 2.5 : 1; mG.gain.value = c ? x.gain / (1 + c * .6) : 1; };
+  const m = { masuk, rev, del, an, bpm, tempo(b) { m.bpm = b; del.delayTime.value = Math.min(1.9, 60 / b * .75); } };
+  m.master = p => { const x = aturan(p); mt.atur(x); mG.gain.value = x ? 1.2 * 10 ** ((x.target + 14) / 28) / (1 + x.comp * .5) : 1; }; // perkiraan saat memutar; ekspor mengukur kerasnya sungguhan
+  m.mentah = () => { masuk.disconnect(); masuk.connect(ctx.destination); }; // tanpa rantai akhir, untuk dimaster terpisah
   m.tempo(bpm); return m;
 }
 
@@ -93,11 +91,24 @@ export function buatKanal(ctx, m) {
     ws: ctx.createWaveShaper(), comp: ctx.createDynamicsCompressor(), vol: ctx.createGain(), pan: ctx.createStereoPanner(), sd: ctx.createGain(), sr: ctx.createGain(), an: ctx.createAnalyser(),
   };
   k.an.fftSize = 512;
-  k.in.connect(k.telpHp).connect(k.telpLp).connect(k.low).connect(k.mid).connect(k.high).connect(k.ws).connect(k.comp).connect(k.vol).connect(k.pan);
+  k.in.connect(k.telpHp).connect(k.telpLp).connect(k.low).connect(k.mid).connect(k.high); k.ws.connect(k.comp); k.vol.connect(k.pan);
+  // Efek tambahan disisipkan di tiga celah hanya ketika dipakai
+  const pasang = new Map(), celah = [[k.telpLp, k.low, ['gate']], [k.high, k.ws, ['deess', 'lofi', 'wah']], [k.comp, k.vol, ['chorus', 'phaser', 'trem', 'lebar']]]; let susun = '';
+  k.high.connect(k.ws); k.comp.connect(k.vol);
+  const rangkai = x => {
+    const kini = Object.keys(TAMBAHAN).filter(n => x[n] > 0).join(); if (kini === susun) return; susun = kini;
+    for (const [n, e] of pasang) if (!x[n]) { e.henti?.forEach(o => o.stop()); e.keluar.disconnect(); pasang.delete(n); }
+    for (const [dari, ke, nama] of celah) {
+      dari.disconnect(); let ujung = dari;
+      for (const n of nama) if (x[n]) { if (!pasang.has(n)) pasang.set(n, TAMBAHAN[n](ctx)); const e = pasang.get(n); e.keluar.disconnect(); ujung.connect(e.masuk); ujung = e.keluar; }
+      ujung.connect(ke);
+    }
+  };
   k.pan.connect(m.masuk); k.pan.connect(k.an); k.pan.connect(k.sd).connect(m.del); k.pan.connect(k.sr).connect(m.rev);
   let drive = -1;
   k.atur = (tr, dengar, langsung) => {
     const x = { ...FX0, ...tr.fx }, t = ctx.currentTime, set = (a, v) => langsung ? a.setValueAtTime(v, 0) : a.setTargetAtTime(v, t, .015);
+    rangkai(x); for (const [n, e] of pasang) { e.atur(x[n], set); e.tempo?.(m.bpm); }
     set(k.telpHp.frequency, x.telp ? 200 + x.telp * 400 : 10); set(k.telpLp.frequency, x.telp ? 9000 - x.telp * 6200 : 20000);
     set(k.low.gain, x.low); set(k.mid.gain, x.mid); set(k.high.gain, x.high);
     set(k.comp.threshold, x.comp ? -8 - x.comp * 28 : 0); set(k.comp.ratio, x.comp ? 2 + x.comp * 4 : 1);
@@ -105,7 +116,7 @@ export function buatKanal(ctx, m) {
     set(k.vol.gain, dengar ? tr.vol ** 2 * 1.5 : 0); set(k.pan.pan, tr.pan || 0);
     set(k.sd.gain, x.delay * .7); set(k.sr.gain, x.reverb * .9);
   };
-  k.putus = () => { k.pan.disconnect(); k.sd.disconnect(); k.sr.disconnect(); };
+  k.putus = () => { for (const e of pasang.values()) e.henti?.forEach(o => o.stop()); k.pan.disconnect(); k.sd.disconnect(); k.sr.disconnect(); };
   return k;
 }
 export const terdengar = (p, tr) => !tr.mute && (!p.tracks.some(t => t.solo) || tr.solo);
@@ -133,7 +144,7 @@ const sesi = tipe => { try { if (navigator.audioSession) navigator.audioSession.
 
 export function terapkan() {
   if (!M.ctx || !M.proyek) return;
-  M.master.tempo(M.proyek.bpm); M.master.master(M.proyek.master);
+  M.master.tempo(M.proyek.bpm); M.master.master(M.proyek);
   const ada = new Set(M.proyek.tracks.map(t => t.id));
   for (const [id, k] of M.kanal) if (!ada.has(id)) { k.putus(); M.kanal.delete(id); }
   for (const t of M.proyek.tracks) {
@@ -261,10 +272,12 @@ export function selesaiPotong(t0, koreksiMs) {
 export const latensiKeluar = () => M.ctx?.outputLatency || 0;
 
 // ---------- ekspor ----------
-export async function render(p) {
+export const render = async p => (await masterkan(await renderMentah(p), p)).buf;
+// Campuran sebelum mastering. Tanpa mastering, penjaga puncak bawaan tetap dipakai.
+export async function renderMentah(p) {
   const spb = detikPerKetuk(p), akhir = akhirLagu(p), ekor = p.tracks.some(t => t.fx?.reverb || t.fx?.delay) ? 2.5 : .6;
   const sr = 44100, O = window.OfflineAudioContext || window.webkitOfflineAudioContext, ctx = new O(2, Math.ceil((akhir * spb + ekor) * sr), sr);
-  const m = buatMaster(ctx, p.bpm), k = new Map(); m.master(p.master);
+  const m = buatMaster(ctx, p.bpm), k = new Map(); p.master && p.master !== 'mati' ? m.mentah() : m.master(null);
   for (const t of p.tracks) { const c = buatKanal(ctx, m); c.atur(t, true, true); if (terdengar(p, t)) k.set(t.id, c.in); }
   // Dijadwalkan per 2 detik lagu supaya hanya nada yang sedang berbunyi yang dihitung; jauh lebih cepat
   const hidup = new Set(), potong = 2 / spb, isi = b => {

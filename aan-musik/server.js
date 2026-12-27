@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createReadStream, mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ const scrypt = promisify(scryptCb);
 const AKAR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const DATA = process.env.DATA_DIR || path.join(os.homedir(), 'aan-musik-data'), BERKAS = path.join(DATA, 'berkas'), FILE = path.join(DATA, 'aan-musik.db');
 const MAKS_FILE = 60e6, KUOTA = 1e9, HARI = 864e5;
-const TIPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
+const TIPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.gz': 'application/gzip' };
 
 mkdirSync(BERKAS, { recursive: true, mode: 0o700 });
 // Hosting bisa menjalankan beberapa proses sekaligus. Tiap perubahan mengunci database, membaca isi terbaru,
@@ -110,14 +110,40 @@ async function berkas(req, res, id) {
   res.writeHead(200, { ...h, 'Content-Length': size }); req.method === 'HEAD' ? res.end() : createReadStream(file).pipe(res);
 }
 
+// ---------- model pemisah vokal: diunduh sekali ke folder data, lalu disajikan dari situs ini ----------
+const MODEL = {
+  'vokal.onnx': ['vocals.fp16.onnx', 19681017, '24cef84aedcd1fe87c0b743ef3370ad34dc1fabf6c9014d6128a75a538c7b668'],
+  'musik.onnx': ['accompaniment.fp16.onnx', 19681024, 'd14cea55793cc531a5875f5f4da08207d1c5ab9292e8e0099a104eecb014fcc0'],
+};
+const ASAL_MODEL = process.env.ASAL_MODEL || 'https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/', unduhan = new Map();
+async function siapkanModel(nama) {
+  const [asal, besar, sidik] = MODEL[nama], ke = path.join(DATA, 'model', nama), ada = await stat(ke).catch(() => null); if (ada?.size === besar) return ke;
+  if (!unduhan.has(nama)) unduhan.set(nama, (async () => {
+    const r = await fetch(ASAL_MODEL + asal, { signal: AbortSignal.timeout(9e4) }); if (!r.ok) throw new Error('model ' + r.status);
+    const isi = Buffer.from(await r.arrayBuffer()); if (createHash('sha256').update(isi).digest('hex') !== sidik) throw new Error('model ' + nama + ' tidak cocok');
+    await mkdir(path.dirname(ke), { recursive: true }); const smt = ke + '.' + process.pid; await writeFile(smt, isi); await rename(smt, ke); return ke; // tiap proses menulis filenya sendiri
+  })().finally(() => unduhan.delete(nama)));
+  return unduhan.get(nama);
+}
+async function model(req, res, nama) {
+  if (!Object.hasOwn(MODEL, nama)) return res.writeHead(404).end();
+  let file; try { file = await siapkanModel(nama); } catch (e) { console.error(e); return res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Model belum bisa diambil'); }
+  res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': MODEL[nama][1], 'Cache-Control': 'public, max-age=31536000, immutable' });
+  if (req.method === 'HEAD') return res.end();
+  createReadStream(file).on('error', () => res.destroy()).pipe(res);
+}
+
 export const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); res.setHeader('Permissions-Policy', 'microphone=(self)');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+  // Halaman terisolasi supaya pemisah vokal boleh memakai beberapa inti prosesor sekaligus
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin'); res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp'); res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   try {
     const url = new URL(req.url, 'http://x');
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
     if (url.pathname.startsWith('/berkas/')) return await berkas(req, res, url.pathname.slice(8));
+    if (url.pathname.startsWith('/model/')) return await model(req, res, url.pathname.slice(7));
     if (url.pathname === '/admin') return res.writeHead(301, { Location: '/admin/' }).end();
     if (url.pathname.startsWith('/admin/')) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     let p = decodeURIComponent(url.pathname); if (p.endsWith('/')) p += 'index.html';
