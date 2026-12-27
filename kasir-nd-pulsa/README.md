@@ -43,6 +43,7 @@ Semua data ada di `kasir.db` (SQLite). Cadangan harian disimpan 14 hari di folde
 - Laba bersih = laba kotor - pengeluaran + selisih hitung laci.
 - Pembatalan mengembalikan saldo dan stok, tetapi riwayatnya tidak dihapus.
 - Nomor pada transaksi (HP, meter, rekening, e-wallet, ID game) tersimpan otomatis ke data pelanggan. Nomor yang sudah ada hanya dilengkapi, tidak ditimpa. Bila notanya dibatalkan, pelanggan yang baru dibuat oleh nota itu ikut dihapus.
+- Ketik nama pelanggan di kolom cari Kasir atau di form transaksi, lalu pilih orangnya: nomornya terisi sendiri. Form hanya menawarkan jenis nomor yang sesuai layanannya (misalnya nomor meter untuk token PLN, rekening untuk transfer).
 
 Font Archivo: SIL Open Font License (`public/assets/archivo.LICENSE.txt`).
 
