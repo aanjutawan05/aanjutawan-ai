@@ -101,10 +101,10 @@ const waNomor = s => rapiNomor(s).replace(/^0/, '62');
 // ---------- logo otomatis: dicocokkan dari operator / merek, lalu dari nama produk ----------
 const LOGO = [['bri', /\bbri(va|mo|zzi)?\b/], ['bca', /\bbca\b/], ['mandiri', /mandiri|livin/], ['seabank', /sea ?bank/],
   ['telkomsel', /telkomsel|\btsel\b|simpati/], ['byu', /\bby\.?u\b|\bbayu\b/], ['indosat', /indosat|\b[ia]m3\b|\bisat\b/], ['axis', /\baxis\b/], ['xl', /\bxl\b/], ['tri', /\b(tri|three)\b/], ['smartfren', /smart ?fr/],
-  ['dana', /\bdana\b/], ['ovo', /\bovo\b/], ['gojek', /gojek/], ['grab', /\bgrab\b/], ['gopay', /go-?pay/], ['astrapay', /astra ?pay/], ['isaku', /\bi\.?saku\b/], ['doku', /\bdoku\b/], ['linkaja', /link ?aja/], ['shopeepay', /shopee/], ['maxim', /maxim/], ['fif', /honda|\bfif/], ['adira', /adira/], ['baf', /yamaha|\bbaf\b/], ['bpjs', /bpjs/], ['pln', /\bpln\b|listrik/]];
+  ['dana', /\bdana\b/], ['ovo', /\bovo\b/], ['gojek', /gojek/], ['grab', /\bgrab\b/], ['gopay', /go-?pay/], ['astrapay', /astra ?pay/], ['isaku', /\bi\.?saku\b/], ['doku', /\bdoku\b/], ['linkaja', /link ?aja/], ['shopeepay', /shopee/], ['maxim', /maxim/], ['fif', /honda|\bfif/], ['adira', /adira/], ['baf', /yamaha|\bbaf\b/], ['bpjs', /bpjs(?!.*kerja)/], ['pln', /\bpln\b|listrik/]];
 const cariLogo = t => { t = String(t || '').toLowerCase(); return LOGO.filter(([, r]) => r.test(t)).map(x => x[0]); };
-const GAMBAR = [[/\bqris\b/, 'qris'], [/\btv\b/, 'tv'], [/(kabel|cable).*(type.?c|tipe.?c)/, 'kabel-c'], [/(kabel|cable).*(iphone|lightning|ios)/, 'kabel-iphone'], [/kabel|cable/, 'kabel-micro'], [/charger|adaptor|kepala/, 'charger'], [/headset|handset|earphone|tws/, 'headset'], [/parfum.*35/, 'parfum-besar'], [/parfum/, 'parfum'], [/tali/, 'tali'], [/pdam|\bair\b/, 'air'], [/wi-?fi|internet|indihome/, 'wifi'], [/motor/, 'motor'], [/cicilan|angsuran|utang/, 'cicilan'], [/kredit/, 'belanja'], [/pascabayar/, 'pascabayar'], [/tarik tunai/, 'tunai'], [/transfer|bank/, 'bank'], [/nelp|telp/, 'telepon']];
-const GKAT = { pulsa: 'pulsa', data: 'voucher', tembak: 'tembak', ewallet: 'ewallet', qris: 'qris', game: 'game', tagihan: 'tagihan', jasa: 'tunai', perdana: 'sim', bank: 'bank' };
+const GAMBAR = [[/\bqris\b/, 'qris'], [/\btv\b/, 'tv'], [/(kabel|cable).*(type.?c|tipe.?c)/, 'kabel-c'], [/(kabel|cable).*(iphone|lightning|ios)/, 'kabel-iphone'], [/kabel|cable/, 'kabel-micro'], [/charger|adaptor|kepala/, 'charger'], [/headset|handset|earphone|tws/, 'headset'], [/parfum.*35/, 'parfum-besar'], [/parfum/, 'parfum'], [/tali/, 'tali'], [/kapal|\bbus\b|tiket/, 'tiket'], [/kartu kredit/, 'kartu'], [/\bpbb\b/, 'rumah'], [/\bgas\b/, 'gas'], [/samsat|kendaraan/, 'motor'], [/bpjs/, 'helm'], [/pdam|\bair\b/, 'air'], [/wi-?fi|internet|indihome/, 'wifi'], [/motor/, 'motor'], [/cicilan|angsuran|utang|pinjaman/, 'cicilan'], [/kredit/, 'belanja'], [/pascabayar/, 'pascabayar'], [/tarik tunai/, 'tunai'], [/transfer|bank/, 'bank'], [/nelp|telp|telepon/, 'telepon']];
+const GKAT = { pulsa: 'pulsa', data: 'voucher', tembak: 'tembak', ewallet: 'ewallet', qris: 'qris', game: 'game', tagihan: 'tagihan', jasa: 'tunai', bri: 'bank', perdana: 'sim', bank: 'bank' };
 // nomor: untuk produk semua operator, logo mengikuti nomor HP yang diketik
 function logo(p, nomor) {
   if (p.foto) return `<span class="logo foto"><img src="${esc(p.foto)}" alt="" loading="lazy" draggable="false"></span>`;
@@ -115,7 +115,7 @@ function logo(p, nomor) {
   const n = p.nama.toLowerCase(); return `<span class="logo"><img src="/assets/gambar/${GAMBAR.find(([r]) => r.test(n))?.[1] || GKAT[p.kategori] || 'produk'}.svg" alt="" draggable="false"></span>`;
 }
 
-const KAT_KONTER = { pulsa: 'Pulsa', data: 'Voucher & paket data', tembak: 'Tembak paket', pln: 'Token PLN', ewallet: 'E-wallet', qris: 'Top up QRIS', game: 'Voucher game', tagihan: 'Bayar tagihan', jasa: 'Transfer & tarik tunai', perdana: 'Kartu perdana', aksesoris: 'Aksesoris', lainnya: 'Lainnya' };
+const KAT_KONTER = { pulsa: 'Pulsa', data: 'Voucher & paket data', tembak: 'Tembak paket', pln: 'Token PLN', ewallet: 'E-wallet', qris: 'Top up QRIS', game: 'Voucher game', tagihan: 'Bayar tagihan', jasa: 'Transfer & tarik tunai', bri: 'Layanan BRI', perdana: 'Kartu perdana', aksesoris: 'Aksesoris', lainnya: 'Lainnya' };
 const KAT_DAGANG = { susu: 'Susu & cokelat', kopi: 'Kopi & teh', minuman: 'Minuman lain', makanan: 'Makanan', lainnya: 'Lainnya' };
 let KAT = dagang() ? KAT_DAGANG : KAT_KONTER;
 const TIPE = { digital: 'Digital (butuh nomor tujuan)', fisik: 'Barang (pakai stok)', jasa: 'Transfer / top up nominal bebas', tarik: 'Tarik tunai' };
@@ -136,7 +136,7 @@ const IK = {
   semua: '<rect x="4" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.800"/>',
   pulsa: '<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 18h2"/>', data: '<path d="M4 9.500a12 12 0 0 1 16 0M7 13a7.500 7.500 0 0 1 10 0M10 16.300a3 3 0 0 1 4 0M12 19.500h.01"/>', pln: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
   ewallet: '<rect x="3" y="6" width="18" height="13" rx="2.500"/><path d="M15 10.500h6v4h-6a2 2 0 0 1 0-4z"/>', game: '<rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M15.500 12h.01M17.500 14.500h.01"/>', jasa: '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
-  perdana: '<path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><rect x="9" y="11" width="6" height="6" rx="1"/>', aksesoris: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>', lainnya: '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>',
+  bri: '<path d="M4 9.500L12 4l8 5.500zM6 10v7M10 10v7M14 10v7M18 10v7M4 20h16"/>', perdana: '<path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><rect x="9" y="11" width="6" height="6" rx="1"/>', aksesoris: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>', lainnya: '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>',
   kabel: '<rect x="3" y="3" width="6" height="7" rx="1.500"/><path d="M6 10v5a4 4 0 0 0 8 0V9a3.500 3.500 0 0 1 4-3.500"/><rect x="16" y="2.500" width="5" height="6" rx="1.500"/>', charger: '<rect x="5" y="8" width="14" height="13" rx="3"/><path d="M9 8V3M15 8V3M12.500 11.500l-2 3h3l-2 3"/>', headset: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.500" height="6.500" rx="1.800"/><rect x="16.500" y="14" width="4.500" height="6.500" rx="1.800"/>',
   parfum: '<rect x="6" y="10" width="12" height="11" rx="3"/><path d="M10 10V7h4v3M9.500 7h5V3.500h-5zM18 4h.01M20 6h.01M20 2.500h.01"/>', tali: '<path d="M12 14C5 12 5 3 12 3s7 9 0 11z"/><rect x="10" y="14" width="4" height="7" rx="1.200"/>', tunai: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.800"/><path d="M6.500 12h.01M17.500 12h.01"/>', bank: '<path d="M4 10l8-6 8 6zM6 10v8M10 10v8M14 10v8M18 10v8M4 20h16"/>',
   telepon: '<path d="M6 3h3.500l1.500 5-2.200 1.500a12 12 0 0 0 5.700 5.700L16 13l5 1.500V18a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>', kaca: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', qris: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6h-6v-1M17.500 17.500h.01"/>', logout: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/>',
@@ -246,19 +246,21 @@ function kartu(p, no) {
   return `<article class="pr ${c ? 'ada' : ''} ${habis ? 'habis' : ''}">${logo(p, no)}<h3>${n}</h3><p><b>${p.kategori === 'tembak' ? '<small>Diisi manual</small>' : `${bebas ? `<small>${p.tarif.length ? 'Admin mulai' : 'Admin'}</small> ` : ''}${rp(p.harga)}`}</b>${p.tipe === 'fisik' && !habis ? `<small class="${p.stok <= p.stok_min ? 'min' : ''}">Stok ${p.stok}</small>` : ''}</p>
   ${c ? `<div class="hitung"><button data-aksi="kurang" data-id="${p.id}" aria-label="Kurangi ${n}">−</button><b>${c.qty}</b><button class="tambah" data-aksi="tambah" data-id="${p.id}" aria-label="Tambah ${n}">+</button></div>` : `<button class="tmb tambah" data-aksi="tambah" data-id="${p.id}" aria-label="${t}: ${n}" ${habis ? 'disabled' : ''}>${t}</button>`}</article>`;
 }
+// transfer dan tarik tunai juga dikerjakan lewat BRI, jadi ikut tampil di menu Layanan BRI
+const diKat = (p, k) => p.kategori === k || (k === 'bri' && p.kategori === 'jasa' && /transfer|tarik tunai/i.test(p.nama));
 function rak() {
   const f = document.activeElement?.closest?.('.pr') && { ...document.activeElement.dataset };
   const op = dagang() ? '' : operator(S.q), no = nomorQ(), t = S.q.trim().toLowerCase();
   $('#op').innerHTML = (op ? `<span class="sim" style="--op:${WARNA[op]}">${op}</span>` : '') + (S.q ? '<button class="hapus" data-aksi="hapusQ" aria-label="Kosongkan">×</button>' : '');
   const ada = Object.keys(KAT).filter(k => S.produk.some(p => p.kategori === k));
-  $('#kat').innerHTML = [['semua', 'Semua'], ...ada.map(k => [k, KAT[k]])].map(([k, n]) => `<button data-aksi="kat" data-k="${k}" aria-pressed="${S.kat === k}">${ik(k)}<b>${n}</b><small>${k === 'semua' ? S.produk.length : S.produk.filter(p => p.kategori === k).length} produk</small></button>`).join('');
-  let d = S.produk.filter(p => S.kat === 'semua' || p.kategori === S.kat);
+  $('#kat').innerHTML = [['semua', 'Semua'], ...ada.map(k => [k, KAT[k]])].map(([k, n]) => `<button data-aksi="kat" data-k="${k}" aria-pressed="${S.kat === k}">${ik(k)}<b>${n}</b><small>${k === 'semua' ? S.produk.length : S.produk.filter(p => diKat(p, k)).length} produk</small></button>`).join('');
+  let d = S.produk.filter(p => S.kat === 'semua' || diKat(p, S.kat));
   if (op) d = d.filter(p => ['pulsa', 'data'].includes(p.kategori) ? p.operator === op || !p.operator : p.tipe !== 'fisik' && p.kategori !== 'pln');
   else if (no) d = d.filter(p => p.tipe !== 'fisik' || p.barcode.includes(no) || p.nama.includes(no));
   else if (t) d = S.produk.filter(p => t.split(/\s+/).every(w => `${p.nama} ${p.operator} ${KAT[p.kategori]} ${p.barcode}`.toLowerCase().includes(w)));
   const pilihan = !op && !t && S.kat !== 'semua' ? [...new Set(d.map(p => p.operator).filter(Boolean))] : [];
   if (S.op && pilihan.includes(S.op)) d = d.filter(p => p.operator === S.op);
-  const grup = Object.keys(KAT).map(k => [k, d.filter(p => p.kategori === k)]).filter(x => x[1].length);
+  const grup = Object.keys(KAT).map(k => [k, d.filter(p => p.kategori === k)]).filter(x => x[1].length).sort((a, b) => (b[0] === S.kat) - (a[0] === S.kat));
   const e = S.plg, orang = S.plgCari = e || dagang() ? [] : cariPlg(S.q, null, 5);
   $('#rak').innerHTML = (e ? `<div class="untuk">${barisPlg(e, 'data-aksi="batalPlg" aria-label="Batal memilih pelanggan"', 'Belum ada nomor')}<p class="kecil redup">Pilih produknya. Nama dan nomor sudah terisi.</p></div>${barisUlang()}` : orang.length ? `<h2>Pelanggan</h2><div class="saran">${orang.map((x, i) => barisPlg(x, `data-aksi="pilihPlg" data-n="${i}"`, 'Belum ada nomor')).join('')}</div>` : '') + (pilihan.length > 1 ? `<div class="baris" style="padding-top:12px">${pilihan.map(o => `<button class="btn mini ${S.op === o ? 'utama' : ''}" data-aksi="op" data-k="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : '') +
     (grup.map(([k, l]) => `<h2>${KAT[k]}</h2><div class="ubin">${l.map(p => kartu(p, no)).join('')}</div>`).join('') || (orang.length ? '' :
@@ -307,13 +309,18 @@ function isianNomor(p) {
   if (['pulsa', 'data'].includes(k)) return { label: 'Nomor HP', nama: 'Nama pelanggan (opsional)' };
   if (k === 'pln') return { label: 'Nomor meter / ID pelanggan', nama: 'Nama pelanggan (opsional)', hp: 1 };
   if (k === 'game') return { label: 'ID pemain (dan server)', nama: 'Nama pelanggan (opsional)', hp: 1 };
+  if (ada(/kartu kredit/i)) return { label: '4 angka terakhir kartu', nama: 'Nama pemilik kartu', wajibNama: 1, hp: 1 }; // nomor kartu lengkap tidak disimpan
+  if (ada(/\bpbb\b/i)) return { label: 'Nomor objek pajak (NOP)', nama: 'Nama wajib pajak (opsional)', hp: 1 };
+  if (ada(/samsat|kendaraan/i)) return { label: 'Nomor polisi / kode bayar', nama: 'Nama pemilik (opsional)', hp: 1 };
+  if (ada(/tiket/i)) return { label: 'Kode booking / kode bayar', nama: 'Nama penumpang (opsional)', hp: 1 };
+  if (ada(/pinjaman bri/i)) return { label: 'Nomor rekening pinjaman', nama: 'Nama peminjam', wajibNama: 1, hp: 1 };
   if (k === 'tagihan') return ada(/kredit|cicilan|pinjaman|utang/i) ? { label: 'Nomor kontrak', nama: 'Nama pelanggan', wajibNama: 1, hp: 1 } : { label: ada(/pulsa/i) ? 'Nomor HP' : 'Nomor / ID pelanggan', nama: 'Nama pelanggan (opsional)', hp: !ada(/pulsa/i) };
   if (ada(/briva/i)) return { label: 'Nomor BRIVA', nama: 'Atas nama (opsional)', hp: 1 };
   if (ada(/brizzi|e-?money|flazz|tapcash/i)) return { label: 'Nomor kartu', nama: 'Nama pelanggan (opsional)', hp: 1 };
   if (k === 'ewallet' && ada(/lainnya/i)) return { label: 'Nomor HP e-wallet', bank: ['Sakuku', 'Flip'], namaBank: 'Nama e-wallet', nama: 'Atas nama (opsional)' };
   if (ada(/driver/i) || (ada(/maxim|grab|gojek/i) && !ew)) return { label: 'Nomor HP / ID driver', nama: 'Nama driver (opsional)' };
   if (ew || k === 'ewallet') return { label: ew ? `Nomor ${EWALLET[ew.toLowerCase()]}` : 'Nomor HP e-wallet', nama: 'Atas nama (opsional)' };
-  if (ada(/transfer|kirim uang/i)) { const b = BANK.filter(x => new RegExp(`\\b${x}\\b`, 'i').test(n)); return { label: 'Nomor rekening', bank: b.length ? b : BANK, pilih: b.length > 0, nama: 'Atas nama', wajibNama: 1, hp: 1, rek: 1 }; }
+  if (ada(/transfer|kirim uang|setor tunai/i)) { const b = BANK.filter(x => new RegExp(`\\b${x}\\b`, 'i').test(n)); return { label: 'Nomor rekening', bank: b.length ? b : BANK, pilih: b.length > 0, nama: 'Atas nama', wajibNama: 1, hp: 1, rek: 1 }; }
   return { label: 'Nomor tujuan', nama: 'Atas nama (opsional)', hp: 1 };
 }
 // ---------- cari pelanggan dari nama: nomornya terisi sendiri ----------
@@ -328,7 +335,7 @@ function jenisCocok(p) {
   if (k === 'game') return ['game'];
   if (k === 'ewallet') return ['ewallet', 'hp'];
   if (isianNomor(p).rek) return ['bank'];
-  return ada(/briva|brizzi|e-?money|flazz|tapcash/i) ? ['lainnya'] : ['lainnya', 'ewallet', 'hp', 'bank'];
+  return ada(/briva|brizzi|e-?money|flazz|tapcash|pinjaman|tiket/i) ? ['lainnya'] : ['lainnya', 'ewallet', 'hp', 'bank'];
 }
 const hpPlg = x => rapiNomor(x.hp || '');
 // semua nomor satu pelanggan. cat: nama bank atau e-wallet nomor itu
@@ -440,9 +447,9 @@ const bukaNominal = i => i.nominal && i.kategori !== 'tembak';
 function tanyaItem(p, c, simpan) {
   if (p.kategori === 'tembak') return tanyaTembak(p, c, simpan);
   const I = isianNomor(p), label = I.label;
-  const angkaSaja = (['pulsa', 'data', 'ewallet', 'pln'].includes(p.kategori) || I.rek) && p.tipe !== 'tarik' && !I.teks, bisaPotong = p.tipe === 'jasa' && ['ewallet', 'qris', 'jasa'].includes(p.kategori), min = I.rek ? 6 : butuhPanjang(p), bebas = p.tipe === 'jasa' || p.tipe === 'tarik', akun = S.akun.find(a => a.id === p.akun_id)?.nama || 'rekening';
+  const angkaSaja = (['pulsa', 'data', 'ewallet', 'pln'].includes(p.kategori) || I.rek) && p.tipe !== 'tarik' && !I.teks, bisaPotong = p.tipe === 'jasa' && ['ewallet', 'qris', 'jasa', 'bri'].includes(p.kategori) && !/pinjaman|tiket/i.test(p.nama), min = I.rek ? 6 : butuhPanjang(p), bebas = p.tipe === 'jasa' || p.tipe === 'tarik', akun = S.akun.find(a => a.id === p.akun_id)?.nama || 'rekening';
   const f = formulir(p.nama, `${bebas ? isian('Nominal', 'nominal', { uang: 1, nilai: c.bersih ? c.nominal + c.admin : c.nominal || '', attr: 'class="duit" required' }) + isian('Biaya admin', 'admin', { uang: 1, nilai: c.admin ?? p.harga }) : ''}${p.tipe === 'tarik' ? `<label class="cek"><input type="checkbox" name="potong" ${!c.nominal || c.potong ? 'checked' : ''}> Potong admin dari uang yang ditarik</label>` : bisaPotong ? `<label class="cek"><input type="checkbox" name="potong" ${!c.nominal || c.bersih ? 'checked' : ''}> Potong admin dari uang pelanggan</label>` : ''}
-    ${isian(I.nama, 'penerima', { nilai: c.penerima || '', attr: `maxlength="60" ${KET_NAMA} ${I.wajibNama ? 'required' : ''}` })}${!I.bank ? '' : I.pilih ? isian('Bank tujuan', 'bank', { nilai: c.bank || '', attr: 'required', pilihan: [['', 'Pilih bank'], ...I.bank.map(b => [b, b])] }) : isian(I.namaBank || (I.bankOpsional ? 'Bank / e-wallet (opsional)' : 'Bank tujuan'), 'bank', { nilai: c.bank || '', attr: `list="lb" maxlength="40" ${I.bankOpsional ? '' : 'required'}` }) + `<datalist id="lb">${I.bank.map(b => `<option value="${b}">`).join('')}</datalist>`}
+    ${isian(I.nama, 'penerima', { nilai: c.penerima || '', attr: `maxlength="60" ${KET_NAMA} ${I.wajibNama ? 'required' : ''}` })}${!I.bank ? '' : I.pilih ? isian('Bank tujuan', 'bank', { nilai: c.bank || (I.bank.length === 1 ? I.bank[0] : ''), attr: 'required', pilihan: [['', 'Pilih bank'], ...I.bank.map(b => [b, b])] }) : isian(I.namaBank || (I.bankOpsional ? 'Bank / e-wallet (opsional)' : 'Bank tujuan'), 'bank', { nilai: c.bank || '', attr: `list="lb" maxlength="40" ${I.bankOpsional ? '' : 'required'}` }) + `<datalist id="lb">${I.bank.map(b => `<option value="${b}">`).join('')}</datalist>`}
     ${isian(label, 'tujuan', { nilai: c.tujuan || '', attr: `${p.tipe === 'tarik' || I.teks ? '' : 'required'} maxlength="60" ${angkaSaja ? 'inputmode="tel" class="duit"' : ''}` })}
     ${I.hp ? isian('Nomor HP pelanggan (opsional)', 'hp', { tipe: 'tel', nilai: c.hp || '' }) : ''}<p class="info" id="ket" hidden></p>`,
     d => {
@@ -460,7 +467,7 @@ function tanyaItem(p, c, simpan) {
     if (['pulsa', 'data'].includes(p.kategori) && o && p.operator && o !== p.operator) t = `Nomor ini terbaca sebagai ${o}, sedangkan produknya ${p.operator}. Pastikan tidak salah.`;
     const luar = bebas && d.nominal && adminUntuk(p, d.nominal) === null ? ' Nominal ini di atas daftar tarif, jadi periksa biaya adminnya.' : '';
     if (p.tipe === 'tarik' && d.nominal) t = `Pelanggan mengirim ${rp(d.nominal)} ke ${akun}. ${d.potong ? `Serahkan tunai ${rp(Math.max(0, d.nominal - d.admin))}, sudah dipotong admin ${rp(d.admin)}` : `Kamu menyerahkan tunai ${rp(d.nominal)} dan menerima admin ${rp(d.admin)}`}.${luar}`;
-    if (p.tipe === 'jasa' && d.nominal) { const isi = d.potong ? Math.max(0, d.nominal - d.admin) : d.nominal; t = d.potong ? `Pelanggan membayar ${rp(d.nominal)}, sudah termasuk admin ${rp(d.admin)}. ${isQris(p) ? `Bayar QRIS ${rp(isi)}` : `${p.kategori === 'ewallet' ? 'Isi saldo' : 'Transfer'} ${rp(isi)} ke pelanggan`}. ${akun} berkurang ${rp(isi)}.${luar}` : `Pelanggan membayar ${rp(d.nominal + d.admin)}. ${akun} berkurang ${rp(isi)}.${luar}`; }
+    if (p.tipe === 'jasa' && d.nominal) { const isi = d.potong ? Math.max(0, d.nominal - d.admin) : d.nominal; t = d.potong ? `Pelanggan membayar ${rp(d.nominal)}, sudah termasuk admin ${rp(d.admin)}. ${isQris(p) ? `Bayar QRIS ${rp(isi)}` : p.kategori === 'ewallet' ? `Isi saldo ${rp(isi)} ke pelanggan` : `${I.rek ? 'Transfer' : 'Kirim'} ${rp(isi)} ke ${I.rek ? 'rekening' : 'nomor'} tujuan`}. ${akun} berkurang ${rp(isi)}.${luar}` : `Pelanggan membayar ${rp(d.nominal + d.admin)}. ${akun} berkurang ${rp(isi)}.${luar}`; }
     k.textContent = t; k.hidden = !t;
     const l = logo(p, d.tujuan); if (l !== lg) $('.dl', dlg).innerHTML = lg = l;
   };
@@ -757,7 +764,7 @@ async function kecilkan(file, maks) {
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .86);
 }
 function formProduk(p) {
-  const baru = !p; p ||= { kategori: KAT[PR.kat] ? PR.kat : dagang() ? 'susu' : 'pulsa', tipe: dagang() || ['aksesoris', 'perdana', 'lainnya'].includes(PR.kat) ? 'fisik' : ['tagihan', 'jasa', 'ewallet', 'qris', 'tembak'].includes(PR.kat) ? 'jasa' : 'digital', akun_id: S.akun.find(a => a.jenis === 'server')?.id };
+  const baru = !p; p ||= { kategori: KAT[PR.kat] ? PR.kat : dagang() ? 'susu' : 'pulsa', tipe: dagang() || ['aksesoris', 'perdana', 'lainnya'].includes(PR.kat) ? 'fisik' : ['tagihan', 'jasa', 'bri', 'ewallet', 'qris', 'tembak'].includes(PR.kat) ? 'jasa' : 'digital', akun_id: S.akun.find(a => a.jenis === 'server')?.id };
   let foto; // tidak diisi = foto lama tetap dipakai
   const f = formulir(baru ? 'Tambah produk' : 'Ubah produk', `${isian('Nama produk', 'nama', { nilai: p.nama, attr: 'required maxlength="80"' })}
   <div class="${dagang() ? 'kisi' : 'dua'}">${isian('Kategori', 'kategori', { pilihan: Object.entries(KAT), nilai: p.kategori })}${dagang() ? '' : isian('Operator / merek', 'operator', { nilai: p.operator, attr: 'list="ops"', ket: 'Logo mengikuti isian ini.' })}</div><datalist id="ops">${[...new Set([...Object.keys(WARNA), ...S.produk.map(x => x.operator)])].filter(Boolean).map(o => `<option>${esc(o)}`).join('')}</datalist>
