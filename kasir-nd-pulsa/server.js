@@ -231,7 +231,7 @@ const angkaNomor = v => /^[\d\s.+-]+$/.test(v) ? v.replace(/\D/g, '') : v.trim()
 // nomor pada satu barang nota: { hp, jenis, nomor, catatan }, null bila tidak ada yang perlu disimpan
 function nomorItem(r) {
   const k = r.p.kategori, n = angkaNomor(r.tujuan), h = n.replace(/^62(?=8)/, '0'), merek = r.bank || r.p.operator || r.p.nama.replace(/^top up /i, '');
-  if (n.length < 4) return r.hp ? { hp: r.hp, jenis: '', nomor: '', catatan: '' } : null;
+  if (n.length < 4 || /\bqris\b/i.test(r.p.nama)) return r.hp ? { hp: r.hp, jenis: '', nomor: '', catatan: '' } : null; // tujuan QRIS adalah nama toko, bukan nomor pelanggan
   const hp = () => ({ hp: h, jenis: '', nomor: '', catatan: '' }), lain = (jenis, catatan = '') => ({ hp: r.hp, jenis, nomor: n.slice(0, 40), catatan });
   if (r.p.tipe === 'tarik') {
     if (r.bank && !/dana\b|gopay|ovo|shopee|linkaja|astrapay|saku|doku|flip/i.test(r.bank)) return lain('bank', r.bank);
