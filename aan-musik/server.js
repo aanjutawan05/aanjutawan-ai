@@ -9,6 +9,7 @@ import { readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { buatAdmin, buatSandi } from './admin.js';
 import { Gagal, dbBaru, kenali, proses, tambahUser } from './public/logika.js';
 
 const scrypt = promisify(scryptCb);
@@ -35,7 +36,7 @@ ubah(() => {});
 
 const sidik = t => createHash('sha256').update(t).digest('hex');
 const kue = req => /(?:^|;\s*)aan_sesi=([\w-]+)/.exec(req.headers.cookie || '')?.[1];
-function siapa(req) { const k = kue(req), s = k && db.sesi[sidik(k)]; return s && s.habis > Date.now() ? db.users.find(u => u.id === s.u) : undefined; }
+function siapa(req) { const k = kue(req), s = k && db.sesi[sidik(k)]; return s && s.habis > Date.now() ? db.users.find(u => u.id === s.u && !u.blokir) : undefined; }
 function pasangKue(req, res, isi, umur) { const aman = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''; res.setHeader('Set-Cookie', `aan_sesi=${isi}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${umur}${aman}`); }
 function mulaiSesi(req, res, u) {
   for (const k in db.sesi) if (db.sesi[k].habis < Date.now()) delete db.sesi[k];
@@ -46,6 +47,9 @@ const qBatas = sql.prepare('INSERT INTO batas VALUES (?1, 1, ?2) ON CONFLICT(kun
 function batasi(kunci, maks, ms) { const n = Date.now(); if (qBatas.get(kunci, n + ms, n).n > maks) throw new Gagal(429, 'Terlalu sering. Tunggu sebentar lalu coba lagi.'); }
 // Alamat paling kanan ditambahkan oleh proxy kita sendiri, yang lain bisa dipalsukan pengirim
 const ip = req => (req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() || req.socket.remoteAddress;
+
+const buang = daftar => { for (const id of daftar) unlink(path.join(BERKAS, id)).catch(() => {}); };
+const admin = buatAdmin({ sql, data: DATA, ubah, isi: () => db, batasi, buang });
 
 async function badan(req, maks) {
   const isi = []; let n = 0;
@@ -70,22 +74,26 @@ async function api(req, res, url) {
   }
   let b = {};
   if (req.method !== 'GET') { const t = await badan(req, 1e5); if (t.length) try { b = JSON.parse(t); } catch { throw new Gagal(400, 'Data tidak terbaca.'); } if (!b || typeof b !== 'object') b = {}; }
+  muat();
+  if (jalur.startsWith('admin/')) return json(res, 200, await admin(req, res, jalur.slice(6), Object.fromEntries(url.searchParams), b));
   if (req.method === 'POST' && jalur === 'daftar') {
+    if (db.tutupDaftar) throw new Gagal(403, 'Pendaftaran sedang ditutup.');
     batasi('d:' + ip(req), 60, 36e5); const s = String(b.sandi ?? ''); if (s.length < 8 || s.length > 200) throw new Gagal(400, 'Kata sandi minimal 8 karakter.');
-    const garam = randomBytes(16).toString('hex'), sandi = garam + ':' + (await scrypt(s, garam, 64)).toString('hex');
+    const sandi = await buatSandi(s);
     return json(res, 200, ubah(() => { const u = tambahUser(db, b.nama, { sandi }); mulaiSesi(req, res, u); return proses(db, u, 'GET', 'aku'); }));
   }
   if (req.method === 'POST' && jalur === 'masuk') {
     const nama = String(b.nama ?? '').trim().toLowerCase().slice(0, 20); batasi('m:' + ip(req), 200, 9e5); batasi('n:' + nama, 15, 9e5);
     const u = db.users.find(u => u.nama === nama && u.sandi), [g, h] = (u?.sandi || umpan + ':' + '0'.repeat(128)).split(':'), k = await scrypt(String(b.sandi ?? '').slice(0, 200), g, 64);
     if (!timingSafeEqual(k, Buffer.from(h, 'hex')) || !u) throw new Gagal(401, 'Nama pengguna atau kata sandi salah.');
-    return json(res, 200, ubah(() => { const o = db.users.find(o => o.id === u.id); mulaiSesi(req, res, o); return proses(db, o, 'GET', 'aku'); }));
+    if (u.blokir) throw new Gagal(403, 'Akun ini diblokir oleh pengelola.');
+    return json(res, 200, ubah(() => { const o = db.users.find(o => o.id === u.id && !o.blokir); if (!o) throw new Gagal(403, 'Akun ini tidak bisa dipakai.'); mulaiSesi(req, res, o); return proses(db, o, 'GET', 'aku'); }));
   }
   if (req.method === 'POST' && jalur === 'keluar') { const k = kue(req); if (k) ubah(() => { delete db.sesi[sidik(k)]; }); pasangKue(req, res, '', 0); return json(res, 200, {}); }
   if (req.method === 'POST') batasi('p:' + (aku?.id || ip(req)), 300, 6e5);
   const kerja = () => { const d = proses(db, siapa(req), req.method, jalur, Object.fromEntries(url.searchParams), b); for (const id of d.hapus || []) delete db.berkas[id]; return d; };
   muat(); const d = req.method !== 'GET' || jalur === 'notif' ? ubah(kerja) : kerja();
-  if (d.hapus) { for (const id of d.hapus) unlink(path.join(BERKAS, id)).catch(() => {}); delete d.hapus; }
+  if (d.hapus) { buang(d.hapus); delete d.hapus; }
   json(res, 200, d);
 }
 
@@ -110,6 +118,8 @@ export const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
     if (url.pathname.startsWith('/berkas/')) return await berkas(req, res, url.pathname.slice(8));
+    if (url.pathname === '/admin') return res.writeHead(301, { Location: '/admin/' }).end();
+    if (url.pathname.startsWith('/admin/')) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     let p = decodeURIComponent(url.pathname); if (p.endsWith('/')) p += 'index.html';
     const file = path.join(AKAR, p); if (!file.startsWith(AKAR + path.sep) || p.includes('\0')) return res.writeHead(404).end();
     const isi = await readFile(file);
@@ -123,10 +133,10 @@ export const server = http.createServer(async (req, res) => {
 
 // Unggahan yang tidak jadi diterbitkan dibuang setelah sehari
 setInterval(() => {
-  sql.prepare('DELETE FROM batas WHERE sampai < ?').run(Date.now()); muat(); const buang = [];
+  sql.prepare('DELETE FROM batas WHERE sampai < ?').run(Date.now()); muat(); const usang = [];
   const cari = () => { const pakai = new Set([...db.posts.flatMap(p => [p.audio, p.proyek, p.sampul]), ...db.users.map(u => u.foto)]); return Object.entries(db.berkas).filter(([id, f]) => !pakai.has(id) && Date.now() - f.t > HARI).map(([id]) => id); };
-  if (cari().length) ubah(() => { for (const id of cari()) { delete db.berkas[id]; buang.push(id); } });
-  for (const id of buang) unlink(path.join(BERKAS, id)).catch(() => {});
+  if (cari().length) ubah(() => { for (const id of cari()) { delete db.berkas[id]; usang.push(id); } });
+  buang(usang);
 }, 36e5).unref();
 
 if (process.env.NODE_ENV !== 'test') {

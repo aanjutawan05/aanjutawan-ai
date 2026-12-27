@@ -19,8 +19,8 @@ test('hanya isi folder public yang disajikan', async () => {
 });
 test('alur lengkap: daftar, terbit, suka, komentar, ikut, fork, hapus', async () => {
   const a = orang(), b = orang(), tamu = orang();
-  assert.equal((await a('POST', 'daftar', { nama: 'Budi', sandi: 'rahasia123' })).d.aku.admin, true);
-  const rb = await b('POST', 'daftar', { nama: 'sari', sandi: 'rahasia456' }); assert.equal(rb.d.aku.admin, false);
+  assert.equal((await a('POST', 'daftar', { nama: 'Budi', sandi: 'rahasia123' })).s, 200);
+  const rb = await b('POST', 'daftar', { nama: 'sari', sandi: 'rahasia456' }); assert.equal(rb.s, 200);
   assert.doesNotMatch(JSON.stringify(rb.d), /sandi/);
   assert.equal((await tamu('POST', 'daftar', { nama: 'budi', sandi: 'rahasia123' })).s, 409); assert.equal((await tamu('POST', 'daftar', { nama: 'x', sandi: 'rahasia123' })).s, 400); assert.equal((await tamu('POST', 'daftar', { nama: 'cukup', sandi: 'pendek' })).s, 400);
   assert.equal((await tamu('POST', 'masuk', { nama: 'budi', sandi: 'salah' })).s, 401); assert.equal((await tamu('POST', 'masuk', { nama: 'aanmusik', sandi: '' })).s, 401);

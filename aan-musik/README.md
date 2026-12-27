@@ -26,7 +26,7 @@ npm start
 Buka `http://localhost:3100`. Di cPanel: **Setup Node.js App**, Application root `aan-musik`, startup file `server.js`.
 
 - **Mikrofon hanya jalan lewat HTTPS** (atau localhost).
-- **Akun pertama yang mendaftar menjadi admin**, jadi daftar segera setelah online. Admin bisa menghapus lagu dan komentar siapa pun.
+- **Panel admin ada di `/admin`**, dengan akun dan login sendiri, terpisah dari akun musik. Saat pertama dibuka, panel meminta kode aktivasi dari file `kode-admin.txt` di folder data. File itu hilang setelah admin dibuat.
 - Aman dijalankan beberapa proses sekaligus (Hostinger melakukannya), karena data disimpan di SQLite dengan penguncian.
 - Kalau `public/` dipasang di hosting statis tanpa server, studio tetap jalan, tapi bagian komunitas hanya tersimpan di perangkat masing-masing.
 
@@ -61,5 +61,6 @@ Buka `http://localhost:3100`. Di cPanel: **Setup Node.js App**, Application root
 | `public/logika.js` | Aturan komunitas, dipakai server dan mode tanpa server |
 | `public/api.js` | Penghubung ke server |
 | `server.js` | Akun, unggahan, API |
+| `admin.js`, `public/admin/` | Panel admin |
 
 Tes: `npm test`

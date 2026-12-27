@@ -17,7 +17,7 @@ export function tambahUser(db, nama, lain = {}) {
   nama = teks(nama, 20).toLowerCase();
   if (!NAMA_SAH.test(nama)) throw new Gagal(400, 'Nama pengguna 3 sampai 20 huruf kecil, angka, atau garis bawah.');
   if (db.users.some(u => u.nama === nama)) throw new Gagal(409, 'Nama pengguna itu sudah dipakai.');
-  const u = { id: id(), nama, tampil: nama, bio: '', dibuat: Date.now(), admin: !db.users.some(u => u.id !== 'resmi'), ...lain };
+  const u = { id: id(), nama, tampil: nama, bio: '', dibuat: Date.now(), ...lain };
   db.users.push(u); return u;
 }
 
@@ -31,7 +31,7 @@ export function publikPost(db, p, aku) {
   return {
     id: p.id, judul: p.judul, ket: p.ket, genre: p.genre, dur: p.dur, puncak: p.puncak, audio: p.audio, sampul: p.sampul, bawaan: p.bawaan, bpm: p.bpm, kunci: p.kunci, lirik: p.lirik, putar: p.putar, dibuat: p.dibuat, proyek: p.fork ? p.proyek : undefined, fork: p.fork,
     oleh: kecil(db.users.find(u => u.id === p.u)), suka: s.length, disukai: !!aku && s.includes(aku.id), komentar: db.komentar.filter(k => k.post === p.id).length, forks: db.posts.filter(x => x.dari === p.id).length,
-    dari: p.dari && (asal ? { id: asal.id, judul: asal.judul, oleh: db.users.find(u => u.id === asal.u)?.nama } : { judul: 'lagu yang sudah dihapus' }), bolehHapus: !!aku && (aku.id === p.u || !!aku.admin),
+    dari: p.dari && (asal ? { id: asal.id, judul: asal.judul, oleh: db.users.find(u => u.id === asal.u)?.nama } : { judul: 'lagu yang sudah dihapus' }), bolehHapus: !!aku && (aku.id === p.u),
   };
 }
 const beri = (db, u, dari, jenis, post) => { if (u === dari || u === 'resmi') return; db.notif = db.notif.filter(n => !(n.u === u && n.dari === dari && n.jenis === jenis && n.post === post && jenis !== 'komentar')); db.notif.push({ id: id(), u, dari, jenis, post, dibuat: Date.now(), baca: false }); if (db.notif.length > 5000) db.notif.shift(); };
@@ -42,7 +42,7 @@ export function proses(db, aku, metode, jalur, q = {}, b = {}) {
   const wajib = () => { if (!aku) throw new Gagal(401, 'Masuk dulu untuk melakukan ini.'); return aku; };
   const post = pid => db.posts.find(p => p.id === pid) || (() => { throw new Gagal(404, 'Lagu ini sudah tidak ada.'); })();
   const berkas = (v, jenis) => { if (v == null || v === '') return undefined; const f = Object.hasOwn(db.berkas, v) && db.berkas[v]; if (!f || f.jenis !== jenis || f.u !== wajib().id) throw new Gagal(400, 'File unggahan tidak ditemukan.'); return v; };
-  if (rute === 'GET aku') return { aku: aku ? { ...publikUser(db, aku, aku), admin: !!aku.admin, notif: db.notif.filter(n => n.u === aku.id && !n.baca).length } : null };
+  if (rute === 'GET aku') return { aku: aku ? { ...publikUser(db, aku, aku), notif: db.notif.filter(n => n.u === aku.id && !n.baca).length } : null };
   if (rute === 'PATCH aku') { wajib(); const t = teks(b.tampil, 40); if (!t) throw new Gagal(400, 'Nama tampilan tidak boleh kosong.'); const foto = b.foto === aku.foto ? aku.foto : berkas(b.foto, 'gambar'); Object.assign(aku, { tampil: t, bio: teks(b.bio, 200), foto }); return publikUser(db, aku, aku); }
   if (rute === 'GET feed') {
     let d = db.posts.slice(); const cari = teks(q.q, 60).toLowerCase(), nama = u => db.users.find(v => v.id === u);
@@ -61,12 +61,12 @@ export function proses(db, aku, metode, jalur, q = {}, b = {}) {
     const asal = b.dari && db.posts.find(o => o.id === b.dari && o.fork); if (asal) { p.dari = asal.id; beri(db, asal.u, aku.id, 'fork', p.id); }
     db.posts.push(p); return publikPost(db, p, aku);
   }
-  if (rute === 'GET post') { const p = post(x); return { post: publikPost(db, p, aku), komentar: db.komentar.filter(k => k.post === p.id).map(k => ({ id: k.id, isi: k.isi, dibuat: k.dibuat, oleh: kecil(db.users.find(u => u.id === k.u)), bolehHapus: !!aku && (k.u === aku.id || p.u === aku.id || !!aku.admin) })) }; }
-  if (rute === 'DELETE post') { wajib(); const p = post(x); if (p.u !== aku.id && !aku.admin) throw new Gagal(403, 'Ini bukan lagumu.'); db.posts = db.posts.filter(o => o !== p); db.komentar = db.komentar.filter(k => k.post !== p.id); delete db.suka[p.id]; db.notif = db.notif.filter(n => n.post !== p.id); return { hapus: [p.audio, p.proyek, p.sampul].filter(Boolean) }; }
+  if (rute === 'GET post') { const p = post(x); return { post: publikPost(db, p, aku), komentar: db.komentar.filter(k => k.post === p.id).map(k => ({ id: k.id, isi: k.isi, dibuat: k.dibuat, oleh: kecil(db.users.find(u => u.id === k.u)), bolehHapus: !!aku && (k.u === aku.id || p.u === aku.id) })) }; }
+  if (rute === 'DELETE post') { wajib(); const p = post(x); if (p.u !== aku.id) throw new Gagal(403, 'Ini bukan lagumu.'); db.posts = db.posts.filter(o => o !== p); db.komentar = db.komentar.filter(k => k.post !== p.id); delete db.suka[p.id]; db.notif = db.notif.filter(n => n.post !== p.id); return { hapus: [p.audio, p.proyek, p.sampul].filter(Boolean) }; }
   if (rute === 'POST post' && y === 'suka') { wajib(); const p = post(x), s = db.suka[p.id] ||= [], i = s.indexOf(aku.id); if (i < 0) { s.push(aku.id); beri(db, p.u, aku.id, 'suka', p.id); } else s.splice(i, 1); return { suka: s.length, disukai: i < 0 }; }
   if (rute === 'POST post' && y === 'putar') { const p = post(x); return { putar: ++p.putar }; }
   if (rute === 'POST post' && y === 'komentar') { wajib(); const p = post(x), isi = teks(b.isi, 500); if (!isi) throw new Gagal(400, 'Komentarnya masih kosong.'); db.komentar.push({ id: id(), post: p.id, u: aku.id, isi, dibuat: Date.now() }); beri(db, p.u, aku.id, 'komentar', p.id); return {}; }
-  if (rute === 'DELETE komentar') { wajib(); const k = db.komentar.find(k => k.id === x); if (!k) throw new Gagal(404, 'Komentar sudah tidak ada.'); if (k.u !== aku.id && !aku.admin && db.posts.find(p => p.id === k.post)?.u !== aku.id) throw new Gagal(403, 'Ini bukan komentarmu.'); db.komentar = db.komentar.filter(o => o !== k); return {}; }
+  if (rute === 'DELETE komentar') { wajib(); const k = db.komentar.find(k => k.id === x); if (!k) throw new Gagal(404, 'Komentar sudah tidak ada.'); if (k.u !== aku.id && db.posts.find(p => p.id === k.post)?.u !== aku.id) throw new Gagal(403, 'Ini bukan komentarmu.'); db.komentar = db.komentar.filter(o => o !== k); return {}; }
   if (a === 'profil') {
     const u = db.users.find(u => u.nama === x); if (!u) throw new Gagal(404, 'Pengguna ini tidak ditemukan.');
     if (metode === 'GET') return { profil: publikUser(db, u, aku), posts: db.posts.filter(p => p.u === u.id).sort((m, n) => n.dibuat - m.dibuat).map(p => publikPost(db, p, aku)) };

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -16,7 +16,9 @@ test('tiga proses menulis bersamaan tanpa kehilangan data', async () => {
     const minta = async (i, m, j, b, cookie = '') => { const r = await fetch(alamat[i % 3] + j, { method: m, headers: { 'X-Aan': '1', cookie }, body: b && JSON.stringify(b) }); return { s: r.status, d: await r.json(), kue: r.headers.get('set-cookie')?.split(';')[0] }; };
     const lagu = (await minta(0, 'GET', 'feed')).d.posts[0].id;
     const orang = await Promise.all(Array.from({ length: 24 }, (_, i) => minta(i, 'POST', 'daftar', { nama: 'orang' + i, sandi: 'rahasia123' })));
-    assert.deepEqual(orang.map(o => o.s), Array(24).fill(200)); assert.equal(orang.filter(o => o.d.aku.admin).length, 1, 'admin hanya satu');
+    assert.deepEqual(orang.map(o => o.s), Array(24).fill(200)); 
+    const kode = readFileSync(path.join(data, 'kode-admin.txt'), 'utf8').trim(), siap = await Promise.all([0, 1, 2].map(i => minta(i, 'POST', 'admin/siap', { kode, nama: 'bos' + i, sandi: 'sandi-panjang' })));
+    assert.equal(siap.filter(x => x.s === 200).length, 1, 'admin hanya satu');
     // Sesi yang dibuat di satu proses berlaku di proses lain
     const h = await Promise.all(orang.flatMap((o, i) => [minta(i + 1, 'POST', `post/${lagu}/suka`, {}, o.kue), minta(i + 2, 'POST', `post/${lagu}/komentar`, { isi: 'hai ' + i }, o.kue)]));
     assert.ok(h.every(x => x.s === 200));

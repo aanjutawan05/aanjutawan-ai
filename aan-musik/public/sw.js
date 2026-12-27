@@ -4,6 +4,6 @@ self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.o
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {
   const j = new URL(e.request.url).pathname;
-  if (e.request.method !== 'GET' || j.includes('/api/') || j.includes('/berkas/') || new URL(e.request.url).origin !== location.origin) return;
+  if (e.request.method !== 'GET' || j.includes('/api/') || j.startsWith('/admin') || j.includes('/berkas/') || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(fetch(e.request).then(r => { if (r.ok) { const s = r.clone(); caches.open(NAMA).then(c => c.put(e.request, s)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
