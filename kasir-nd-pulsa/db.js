@@ -94,6 +94,8 @@ for (const k of ["setor INTEGER NOT NULL DEFAULT 0", "shift TEXT NOT NULL DEFAUL
 for (const t of ['akun', 'produk', 'trx', 'tutup']) {
   try { db.exec(`ALTER TABLE ${t} ADD COLUMN usaha TEXT NOT NULL DEFAULT 'konter'`); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
 }
+// Top Up QRIS punya kategori sendiri, dulunya bagian dari e-wallet
+db.exec("UPDATE item SET kategori='qris' WHERE kategori='ewallet' AND produk_id IN (SELECT id FROM produk WHERE operator='QRIS'); UPDATE produk SET kategori='qris' WHERE kategori='ewallet' AND operator='QRIS'");
 // foto produk: alamat file bawaan (/assets/foto/...) atau unggahan (/foto/<id>)
 try { db.exec("ALTER TABLE produk ADD COLUMN foto TEXT NOT NULL DEFAULT ''"); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
 db.exec('CREATE TABLE IF NOT EXISTS foto (id INTEGER PRIMARY KEY, tipe TEXT NOT NULL, isi BLOB NOT NULL)');
