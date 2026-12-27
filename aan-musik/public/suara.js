@@ -50,11 +50,19 @@ export const KIT = {
     tom: { f: 330, f2: 262, p: .03, d: .17, n: .15, nd: .006 }, perc: { f: 900, d: .012, g: .6, n: .5, nd: .01, hp: .4 }, crash: { n: .5, nd: .6, hp: .95, logam: 1, len: 2.2 } } },
 };
 
+// Sampler: bunyinya dari rekaman pengguna, disimpan di track.pads
+KIT.sampler = { nama: 'Sampler', baris: ['Pad 1', 'Pad 2', 'Pad 3', 'Pad 4', 'Pad 5', 'Pad 6', 'Pad 7', 'Pad 8'], isi: {} };
+export function bunyiSampel(ctx, keluar, buf, t, vel = 1) {
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; g.gain.value = vel; s.connect(g).connect(keluar); s.start(t);
+  return { g, sumber: [s], habis: t + buf.duration, lepas() {} };
+}
+
 const simpanan = new Map();
 const lama = (k, buat) => { if (!simpanan.has(k)) simpanan.set(k, buat()); return simpanan.get(k); };
 function jadiBuffer(ctx, data) { const b = ctx.createBuffer(1, data.length, SR); b.copyToChannel(data, 0); return b; }
 
 export function bunyiDrum(ctx, keluar, kit, baris, t, vel = 1) {
+  if (!KIT[kit]?.isi[baris]) kit = 'pop';
   const buf = lama(`d:${kit}:${baris}`, () => jadiBuffer(ctx, pukul((KIT[kit] || KIT.pop).isi[baris])));
   const s = ctx.createBufferSource(), g = ctx.createGain();
   s.buffer = buf; g.gain.value = vel * .8; s.connect(g).connect(keluar); s.start(t);

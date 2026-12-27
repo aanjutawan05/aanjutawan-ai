@@ -1,19 +1,19 @@
 # Aan Musik
 
-Studio musik multi-track di browser, terinspirasi BandLab. Jalan di HP dan laptop, bisa dipasang ke layar utama, dan tetap terbuka saat offline.
+Studio musik dan komunitas lagu di browser, dengan pola pemakaian seperti BandLab. Jalan di HP dan laptop, dan bisa dipasang ke layar utama.
 
 ## Yang bisa dilakukan
 
-- **Rekam vokal atau alat musik** lewat mikrofon, dengan aba-aba 4 ketukan, metronom, dan koreksi keterlambatan.
-- **Nada otomatis**: meluruskan nada vokal ke tangga nada lagu, dari alami sampai robot. Bisa dikembalikan ke rekaman asli.
-- **Drum**: 4 kit (pop, trap 808, lo-fi, kendang dangdut), pad sentuh, dan pola langkah.
-- **11 alat musik**: piano, gitar, organ, suling, gamelan, bas 808, dan lain-lain. Main lewat tuts layar atau keyboard, lalu edit not-nya.
-- **25 loop siap pakai** yang mengikuti tempo dan nada dasar lagu.
-- **Susun klip**: geser, potong, bagi, duplikat, panjangkan, urungkan.
-- **Efek dan mixer** per track: EQ, kompresor, gema, echo, distorsi, suara telepon, 8 preset.
-- **Simpan** ke WAV, atau ke file `.aan` untuk cadangan dan dibuka lagi di perangkat lain.
+**Komunitas:** feed Mengikuti dan Untukmu, jelajah per genre, cari, profil, ikuti, suka, komentar, notifikasi, fork proyek orang lain, dan pemutar yang tetap jalan saat pindah halaman.
 
-Semua bunyi disintesis oleh kode aplikasi ini, tanpa sampel milik pihak lain.
+**Studio**
+- Rekam vokal atau gitar lewat mikrofon, dengan aba-aba, metronom, dan koreksi keterlambatan.
+- Nada otomatis dengan 6 gaya: Alami, Modern, Robot, Dua suara, Berat, Tinggi.
+- Mesin drum (4 kit, termasuk kendang dangdut), 11 alat musik, sampler 8 pad, looper 4 paket, 25 loop.
+- Edit klip, pola, dan not. Efek, mixer, mastering, lirik, tuner, riwayat versi.
+- Unduh MP3, WAV, atau file `.aan` yang bisa diedit lagi. Terbitkan langsung ke feed.
+
+Semua bunyi disintesis oleh aplikasi ini, tanpa sampel milik pihak lain. MP3 dibuat dengan [lamejs](https://www.npmjs.com/package/@breezystack/lamejs) (LGPL-3.0, di `public/vendor/`).
 
 ## Menjalankan
 
@@ -23,13 +23,17 @@ Butuh Node.js 20 atau lebih baru. Tidak ada paket yang perlu dipasang.
 npm start
 ```
 
-Buka `http://localhost:3100`. Di cPanel: **Setup Node.js App**, Application root `aan-musik`, startup file `server.js`. Folder `public/` juga bisa diunggah ke hosting statis mana pun.
+Buka `http://localhost:3100`. Di cPanel: **Setup Node.js App**, Application root `aan-musik`, startup file `server.js`.
 
-**Mikrofon hanya jalan lewat HTTPS** (atau localhost).
+- **Mikrofon hanya jalan lewat HTTPS** (atau localhost).
+- **Akun pertama yang mendaftar menjadi admin**, jadi daftar segera setelah online. Admin bisa menghapus lagu dan komentar siapa pun.
+- Jalankan satu proses saja, karena data disimpan di satu file.
+- Kalau `public/` dipasang di hosting statis tanpa server, studio tetap jalan, tapi bagian komunitas hanya tersimpan di perangkat masing-masing.
 
 ## Tempat penyimpanan
 
-Lagu dan rekaman disimpan di browser pengguna (IndexedDB), tidak dikirim ke server. Menghapus data browser ikut menghapus lagunya, jadi unduh file `.aan` untuk cadangan.
+- **Akun, lagu yang diterbitkan, komentar:** di server, folder `~/aan-musik-data` (atau `DATA_DIR`). Cadangkan folder ini. Batas 60 MB per file dan 1 GB per pengguna.
+- **Proyek studio:** di browser pengguna (IndexedDB). Menghapus data browser ikut menghapusnya, jadi unduh file `.aan` untuk cadangan.
 
 ## Pintasan keyboard
 
@@ -52,6 +56,10 @@ Lagu dan rekaman disimpan di browser pengguna (IndexedDB), tidak dikirim ke serv
 | `public/nada.js` | Deteksi dan pelurusan nada |
 | `public/pola.js` | Data lagu, loop, template, preset |
 | `public/simpan.js` | IndexedDB dan file `.aan` |
-| `public/app.js` | Antarmuka |
+| `public/app.js` | Studio |
+| `public/sosial.js` | Feed, profil, pemutar |
+| `public/logika.js` | Aturan komunitas, dipakai server dan mode tanpa server |
+| `public/api.js` | Penghubung ke server |
+| `server.js` | Akun, unggahan, API |
 
 Tes: `npm test`

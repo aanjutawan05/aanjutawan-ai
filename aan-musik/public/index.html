@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Aan Musik</title>
-<meta name="claude:search" content="Studio musik multi-track di browser, mirip BandLab, GarageBand, atau DAW ringan. Orang merekam vokal, menyusun drum dan nada, memakai loop siap pakai, mengatur efek dan mixer, lalu mengunduh lagunya sebagai WAV. Tampilannya merah anggur gelap dengan klip berwarna cerah di garis waktu.">
+<meta name="claude:search" content="Studio musik multi-track di browser, dengan feed lagu, profil, dan komentar; mirip BandLab atau GarageBand. Orang merekam vokal, menyusun drum, nada, dan loop, memasang nada otomatis dan mastering, lalu menerbitkan atau mengunduhnya. Tampilannya hitam dengan tombol merah.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#2b1220">
+<meta name="theme-color" content="#0e0e10">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ikon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/ikon-192.png">
@@ -16,6 +16,7 @@
 <dialog id="lembar" aria-labelledby="judul-lembar"></dialog>
 <div id="kabar" role="status" aria-live="polite"></div>
 <input type="file" id="pilih-audio" accept="audio/*" hidden>
+<input type="file" id="pilih-gambar" accept="image/*" hidden>
 <input type="file" id="pilih-lagu" accept=".aan,application/json" hidden>
 <script type="module" src="app.js"></script>
 </body>

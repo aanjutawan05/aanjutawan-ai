@@ -1,0 +1,27 @@
+# Peta fitur acuan: BandLab
+
+Dibangun ulang dari nol: fungsi dan pola pemakaian, bukan kode, aset, nama, atau logo.
+Situs BandLab tidak bisa dibuka dari lingkungan pengerjaan, jadi sumbernya cuplikan pencarian dan pengetahuan umum. Baris bertanda (umum) belum dicocokkan dengan aplikasi aslinya.
+
+| Sumber | Yang didapat |
+|---|---|
+| https://help.bandlab.com/hc/en-us/articles/115002945153-Getting-started-on-BandLab | Pilihan track baru: Instruments, Voice/Mic, Drum Machine, Guitar/Bass, Sampler, Import, Sounds |
+| https://apps.apple.com/app/bandlab-music-making-studio/id968585775 | Looper, Sampler, AutoPitch, Mastering, Metronome, Tuner, preset efek |
+| https://www.mixonline.com/technology/news-products/bandlab-10-0-launches-with-new-features-major-revamps | Sampler, simpan otomatis, volume master |
+| https://www.techradar.com/nz/phones/bandlab | Tombol plus besar di bawah untuk masuk studio |
+
+## Layar
+
+| ID | Layar | Di Aan Musik |
+|---|---|---|
+| S01 | Feed: Mengikuti, Untukmu | `#feed` |
+| S02 | Jelajah: cari, genre, populer | `#jelajah` |
+| S03 | Buat baru (tombol plus) | lembar |
+| S04 | Pustaka proyek | `#pustaka` |
+| S05 | Profil, ikuti (umum) | `#u-nama` |
+| S06 | Halaman lagu dan komentar (umum) | `#lagu-id` |
+| S07 | Studio | `#studio` |
+| S08 | Terbitkan (umum) | lembar |
+| S09 | Notifikasi (umum) | `#notif` |
+
+Yang sengaja tidak ditiru: katalog suara BandLab, distribusi ke Spotify, toko beat, keanggotaan berbayar, dan jaringan penggunanya.

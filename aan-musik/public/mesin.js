@@ -1,11 +1,17 @@
 // Mesin audio: kanal per track, penjadwalan, perekaman, dan ekspor.
-import { bunyiDrum, bunyiNada } from './suara.js';
+import { bunyiDrum, bunyiNada, bunyiSampel } from './suara.js';
 
 export const audioBuf = new Map(); // id → AudioBuffer
 export const FX0 = { low: 0, mid: 0, high: 0, comp: 0, drive: 0, telp: 0, delay: 0, reverb: 0 };
 export const detikPerKetuk = p => 60 / p.bpm;
 export const panjangKlip = (p, c) => c.buf ? c.dur / detikPerKetuk(p) : c.len;
 export const akhirLagu = p => Math.max(0, ...p.tracks.flatMap(t => t.clips.map(c => c.start + panjangKlip(p, c))));
+
+export function bunyiPad(ctx, keluar, tr, baris, t) {
+  if (tr.inst !== 'sampler') return bunyiDrum(ctx, keluar, tr.inst, baris, t);
+  const b = audioBuf.get(tr.pads?.[baris]?.buf); return b ? bunyiSampel(ctx, keluar, b, t) : null;
+}
+export const puncakBuf = b => { let m = 0; for (let c = 0; c < b.numberOfChannels; c++) for (const x of b.getChannelData(c)) m = Math.max(m, Math.abs(x)); return m; };
 
 // ---------- penjadwalan: dipakai langsung maupun saat ekspor ----------
 const E = 1e-6;
@@ -37,7 +43,7 @@ export function jadwal(ctx, kanal, p, b0, b1, t0, lompat, batas, catat) {
           for (const baris in c.hits) {
             for (const st of c.hits[baris]) {
               const x = dasar + st * .25;
-              if (st * .25 < pl - E && x >= w0 - E && x < w1 - E) { const v = bunyiDrum(ctx, keluar, tr.inst, baris, kapan(x)); catat?.(v); }
+              if (st * .25 < pl - E && x >= w0 - E && x < w1 - E) { const v = bunyiPad(ctx, keluar, tr, baris, kapan(x)); if (v) catat?.(v); }
             }
           }
         } else for (const nt of c.notes) {
@@ -55,11 +61,17 @@ export function jadwal(ctx, kanal, p, b0, b1, t0, lompat, batas, catat) {
 // ---------- kanal dan efek ----------
 const kurvaDrive = k => { const n = 1025, c = new Float32Array(n), a = 1 + k * 24, nrm = Math.tanh(a); for (let i = 0; i < n; i++) c[i] = Math.tanh((i / 512 - 1) * a) / nrm * (1 - k * .35); return c; };
 
+export const MASTERING = {
+  mati: { nama: 'Tanpa mastering', ket: 'Campuran apa adanya' }, seimbang: { nama: 'Seimbang', ket: 'Aman untuk semua genre', low: 1, high: 1.5, comp: .3, gain: 1.35 },
+  hangat: { nama: 'Hangat', ket: 'Bas tebal, treble lembut', low: 3, high: -1.5, comp: .35, gain: 1.35 }, terang: { nama: 'Terang', ket: 'Vokal dan gitar lebih jelas', low: -1, high: 4, comp: .3, gain: 1.35 }, lantang: { nama: 'Lantang', ket: 'Keras dan padat', low: 2, high: 2, comp: .7, gain: 2 },
+};
 export function buatMaster(ctx, bpm) {
   const masuk = ctx.createGain(), lim = ctx.createDynamicsCompressor(), an = ctx.createAnalyser();
   lim.threshold.value = -4; lim.knee.value = 3; lim.ratio.value = 16; lim.attack.value = .002; lim.release.value = .12;
   masuk.gain.value = .8; an.fftSize = 1024;
-  masuk.connect(lim).connect(an).connect(ctx.destination);
+  const mL = ctx.createBiquadFilter(), mH = ctx.createBiquadFilter(), mC = ctx.createDynamicsCompressor(), mG = ctx.createGain();
+  mL.type = 'lowshelf'; mL.frequency.value = 140; mH.type = 'highshelf'; mH.frequency.value = 6500; mC.threshold.value = 0; mC.ratio.value = 1;
+  masuk.connect(mL).connect(mH).connect(mC).connect(mG).connect(lim).connect(an).connect(ctx.destination);
   const rev = ctx.createConvolver(), len = Math.floor(ctx.sampleRate * 2.2), ir = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = ir.getChannelData(ch); let lp = 0;
@@ -70,6 +82,7 @@ export function buatMaster(ctx, bpm) {
   fb.gain.value = .38; lp.type = 'lowpass'; lp.frequency.value = 3800;
   del.connect(lp).connect(masuk); lp.connect(fb).connect(del);
   const m = { masuk, rev, del, an, tempo(b) { del.delayTime.value = Math.min(1.9, 60 / b * .75); } };
+  m.master = k => { const x = MASTERING[k] || MASTERING.mati, c = x.comp || 0; mL.gain.value = x.low || 0; mH.gain.value = x.high || 0; mC.threshold.value = c ? -10 - c * 14 : 0; mC.ratio.value = c ? 1.5 + c * 2.5 : 1; mG.gain.value = c ? x.gain / (1 + c * .6) : 1; };
   m.tempo(bpm); return m;
 }
 
@@ -120,7 +133,7 @@ const sesi = tipe => { try { if (navigator.audioSession) navigator.audioSession.
 
 export function terapkan() {
   if (!M.ctx || !M.proyek) return;
-  M.master.tempo(M.proyek.bpm);
+  M.master.tempo(M.proyek.bpm); M.master.master(M.proyek.master);
   const ada = new Set(M.proyek.tracks.map(t => t.id));
   for (const [id, k] of M.kanal) if (!ada.has(id)) { k.putus(); M.kanal.delete(id); }
   for (const t of M.proyek.tracks) {
@@ -229,6 +242,7 @@ export function tutupMik() {
   if (!mik) return;
   mik.aliran.getTracks().forEach(t => t.stop()); mik.src.disconnect(); mik.monitor.disconnect(); mik.node?.disconnect(); mik = null; sesi('playback');
 }
+export function sampelMik() { if (!mik) return null; const a = mik.an; if (a.fftSize !== 4096) a.fftSize = 4096; const d = new Float32Array(4096); a.getFloatTimeDomainData(d); return d; }
 export const levelMik = () => mik ? level(mik.an) : 0;
 export function mulaiPotong(tr, dengarSendiri) {
   mik.potong = { isi: [], n: 0 };
@@ -250,7 +264,7 @@ export const latensiKeluar = () => M.ctx?.outputLatency || 0;
 export async function render(p) {
   const spb = detikPerKetuk(p), akhir = akhirLagu(p), ekor = p.tracks.some(t => t.fx?.reverb || t.fx?.delay) ? 2.5 : .6;
   const sr = 44100, O = window.OfflineAudioContext || window.webkitOfflineAudioContext, ctx = new O(2, Math.ceil((akhir * spb + ekor) * sr), sr);
-  const m = buatMaster(ctx, p.bpm), k = new Map();
+  const m = buatMaster(ctx, p.bpm), k = new Map(); m.master(p.master);
   for (const t of p.tracks) { const c = buatKanal(ctx, m); c.atur(t, true, true); if (terdengar(p, t)) k.set(t.id, c.in); }
   // Dijadwalkan per 2 detik lagu supaya hanya nada yang sedang berbunyi yang dihitung; jauh lebih cepat
   const hidup = new Set(), potong = 2 / spb, isi = b => {
@@ -267,8 +281,7 @@ export function wav(buf) {
   const teks = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   teks(0, 'RIFF'); v.setUint32(4, 36 + n * ch * 2, true); teks(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
   v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); teks(36, 'data'); v.setUint32(40, n * ch * 2, true);
-  let puncak = 1e-9; for (const d of s) for (const x of d) puncak = Math.max(puncak, Math.abs(x));
-  const g = puncak > .98 ? .98 / puncak : 1;
+  const puncak = puncakBuf(buf), g = puncak > .98 ? .98 / puncak : 1;
   for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < ch; c++, o += 2) v.setInt16(o, Math.round(s[c][i] * g * 32767), true);
   return new Blob([a], { type: 'audio/wav' });
 }

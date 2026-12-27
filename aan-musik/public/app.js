@@ -1,7 +1,11 @@
 import * as X from './mesin.js';
-import { KIT, ALAT, BARIS, bunyiDrum, bunyiNada } from './suara.js';
-import { KUNCI, WARNA, LOOP, TEMPLATE, PRESET, id, buatTrack, klipDrum, klipNada, laguContoh, rapikan } from './pola.js';
-import { TANGGA, luruskan } from './nada.js';
+import { KIT, ALAT, BARIS, bunyiNada } from './suara.js';
+import * as Sos from './sosial.js';
+import * as Api from './api.js';
+import { GENRE } from './logika.js';
+import { mp3 } from './mp3.js';
+import { KUNCI, WARNA, LOOP, PAKET, BAWAAN, PRESET, buatProyek, id, buatTrack, klipDrum, klipNada, rapikan } from './pola.js';
+import { TANGGA, GAYA, deteksi, gayakan } from './nada.js';
 import * as D from './simpan.js';
 const { M } = X;
 
@@ -12,10 +16,11 @@ const GAMBAR = {
   kembali: 'M15 5l-7 7 7 7', urung: 'M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-4', ulang: 'M16 5l4 4-4 4M20 9H10a6 6 0 000 12h4', main: 'M7 4.5v15l12-7.5z', jeda: 'M8 5v14M16 5v14', awal: 'M6 5v14M19 5L9 12l10 7z',
   metro: 'M9 3h6l4 18H5zM12 15l6-9M7 15h10', putaran: 'M4 12V9a3 3 0 013-3h12M16 3l3 3-3 3M20 12v3a3 3 0 01-3 3H5M8 21l-3-3 3-3', tambah: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', mik: 'M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3',
   drum: 'M4 9c0 3 16 3 16 0S4 6 4 9v8c0 3 16 3 16 0V9M3 3l7 5M21 3l-7 5', synth: 'M3 5h18v14H3zM9 5v14M15 5v14M7.500 5v7h3V5M13.500 5v7h3V5', pad: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', loop: 'M12 3v11M12 3l7 2v4l-7-2M12 17a3.500 3 0 11-7 0 3.500 3 0 017 0', impor: 'M12 15V4M8 8l4-4 4 4M4 15v5h16v-5', unduh: 'M12 4v11M8 11l4 4 4-4M4 15v5h16v-5',
-  bagi: 'M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4', salin: 'M9 9h11v11H9zM15 9V4H4v11h5', hapus: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', nada: 'M3 15c3 0 3-8 6-8s3 10 6 10 3-6 6-6', titik: 'M12 5h.01M12 12h.01M12 19h.01', besar: 'M11 5a6 6 0 100 12 6 6 0 000-12zM16 16l4 4M8.500 11h5M11 8.500v5', kecil: 'M11 5a6 6 0 100 12 6 6 0 000-12zM16 16l4 4M8.500 11h5', turun: 'M6 9l6 6 6-6', naik: 'M6 15l6-6 6 6', edit: 'M4 20l1-4L16 5l3 3L8 19z',
+  bagi: 'M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4', salin: 'M9 9h11v11H9zM15 9V4H4v11h5', hapus: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', nada: 'M3 15c3 0 3-8 6-8s3 10 6 10 3-6 6-6', titik: 'M12 5h.01M12 12h.01M12 19h.01', besar: 'M11 5a6 6 0 100 12 6 6 0 000-12zM16 16l4 4M8.500 11h5M11 8.500v5', kecil: 'M11 5a6 6 0 100 12 6 6 0 000-12zM16 16l4 4M8.500 11h5', turun: 'M6 9l6 6 6-6', naik: 'M6 15l6-6 6 6', gitar: 'M20 4l-6 6M18 3l3 3M14 9c-2-2-5-1-6 1s-4 1-5 4 1 7 4 7 3-2 4-4 4-1 4-4c0-2 0-3-1-4zM10 14h.01', sampler: 'M4 4h16v16H4zM8 14v-3M11 16V8M14 15v-5M17 13v-2', looper: 'M12 4a8 8 0 108 8M12 4l3-2M12 4l3 3M12 12h.01', tuner: 'M4 17a9 9 0 0116 0M12 17l4-7M12 17h.01', lirik: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5', jam: 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2', master: 'M5 4v16M12 4v16M19 4v16M3 9h4M10 15h4M17 7h4', kirim: 'M12 19V5M6 11l6-6 6 6',
+  rumah: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', cari: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5', pustaka: 'M4 4v16M9 4v16M14 5l5 14', orang: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-9 16-9 16 0', hati: 'M12 20C2 13 4 5 8.500 5 11 5 12 8 12 8s1-3 3.500-3C20 5 22 13 12 20z', komen: 'M4 5h16v11H10l-5 4v-4H4z', garpu: 'M7 4v6c0 3 10 2 10 5v5M17 4v5c0 2-3 3-5 3M7 4h.01M17 4h.01M17 20h.01', bagikan: 'M12 15V4M8 8l4-4 4 4M5 12v8h14v-8', lonceng: 'M6 17V11a6 6 0 0112 0v6l2 1H4zM10 21h4', edit: 'M4 20l1-4L16 5l3 3L8 19z',
 };
 const ik = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${GAMBAR[n]}"/></svg>`;
-const ikTrack = t => ik(t.type === 'audio' ? 'mik' : t.type);
+const ikTrack = t => ik(t.type === 'audio' ? 'mik' : t.inst === 'sampler' ? 'sampler' : t.inst === 'gitar' ? 'gitar' : t.type);
 const app = $('#app'), lembar = $('#lembar');
 
 let P = null, pilTrack = null, pilKlip = null, tab = 'main', panelTutup = false, zoom = +(ingat('zoom') || 26), undo = [], redo = [], cap = '', panjangNot = .5, oktaf = 4, tersimpan = true;
@@ -54,32 +59,54 @@ function mundur(dari, ke) {
 }
 const tombolUndo = () => { $('#tb-undo').disabled = !undo.length; $('#tb-redo').disabled = !redo.length; };
 
-// ---------- beranda ----------
-async function beranda() {
+// ---------- pustaka dan lagu baru ----------
+async function keluarStudio(tujuan = 'pustaka') {
   if (M.rekam) await berhentiRekam();
-  X.berhenti(); X.tutupMik(); await simpanKini(); P = null; M.proyek = null; ingat('buka', '');
+  X.berhenti(); X.tutupMik(); await simpanKini(); const p = P; if (p) await D.tambahRevisi(p, potret()).catch(() => {});
+  P = null; M.proyek = null; Sos.buka(tujuan);
+}
+const miniLagu = p => {
+  const akhir = X.akhirLagu(p) || 1, h = 100 / Math.max(4, p.tracks.length);
+  return p.tracks.map((t, i) => t.clips.map(c => `<i style="left:${c.start / akhir * 100}%;width:calc(${X.panjangKlip(p, c) / akhir * 100}% - 1px);top:calc(${i * h}% + 1px);height:calc(${h}% - 2px);background:${t.color}"></i>`).join('')).join('');
+};
+async function pustaka(el) {
   const semua = await D.semuaProyek();
-  const mini = p => {
-    const akhir = X.akhirLagu(p) || 1, n = Math.max(4, p.tracks.length), h = 100 / n;
-    return p.tracks.map((t, i) => t.clips.map(c => `<i style="left:${c.start / akhir * 100}%;width:calc(${X.panjangKlip(p, c) / akhir * 100}% - 1px);top:calc(${i * h}% + 1px);height:calc(${h}% - 2px);background:${t.color}"></i>`).join('')).join('');
-  };
-  app.innerHTML = `<main class="beranda">
-    <header><h1>Aan Musik</h1><p>Rekam, susun, dan mix lagumu langsung di HP atau laptop.</p></header>
-    <div class="mulai">${TEMPLATE.map((t, i) => `<button data-tpl="${i}" style="background:${t.warna}">${ik(t.ikon)}<span><b>${t.nama}</b><span>${t.ket}</span></span></button>`).join('')}</div>
-    <section class="lagu"><div class="atas"><h2>Lagu saya</h2><button class="tb" id="b-impor">${ik('impor')}Buka file .aan</button></div>
-    ${semua.length ? `<ul>${semua.map(p => `<li><button class="buka" data-buka="${esc(p.id)}"><span class="mini">${mini(p)}</span><span><b>${esc(p.name)}</b><span class="kecil">${p.tracks.length} track · ${p.bpm} BPM · ${new Date(p.ubah).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</span></span></button><button class="ib" data-menu="${esc(p.id)}" aria-label="Pilihan untuk ${esc(p.name)}">${ik('titik')}</button></li>`).join('')}</ul>` : '<p class="kecil">Belum ada lagu. Pilih salah satu di atas untuk mulai.</p>'}
-    <p class="kecil" style="margin-top:16px">Lagu tersimpan di perangkat ini saja. Unduh file .aan untuk cadangan.</p></section></main>`;
-  $$('[data-tpl]').forEach(b => b.onclick = async () => { const p = TEMPLATE[b.dataset.tpl].buat(); await D.simpanProyek(p); studio(p); });
-  $$('[data-buka]').forEach(b => b.onclick = async () => studio(await D.ambilProyek(b.dataset.buka)));
-  $$('[data-menu]').forEach(b => b.onclick = () => menuLagu(semua.find(p => p.id === b.dataset.menu)));
-  $('#b-impor').onclick = () => $('#pilih-lagu').click();
+  el.innerHTML = `<header class="kepala-hal"><h1>Pustaka</h1><button class="tb" id="b-impor">${ik('impor')}Buka .aan</button></header>
+    <input type="text" id="cari-proyek" placeholder="Cari proyek" aria-label="Cari proyek" ${semua.length > 4 ? '' : 'hidden'}>
+    ${semua.length ? `<ul class="proyek">${semua.map(p => `<li data-n="${esc(p.name.toLowerCase())}"><button class="buka" data-buka="${esc(p.id)}"><span class="mini">${miniLagu(p)}</span><span><b>${esc(p.name)}</b><span class="kecil">${p.tracks.length} track · ${p.bpm} BPM · ${new Date(p.ubah).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</span></span></button><button class="ib" data-menu="${esc(p.id)}" aria-label="Pilihan untuk ${esc(p.name)}">${ik('titik')}</button></li>`).join('')}</ul>` : `<div class="kosong"><p>Proyekmu akan muncul di sini.</p><button class="tb utama" id="b-baru">${ik('tambah')}Buat lagu pertama</button></div>`}
+    <p class="kecil">Proyek tersimpan di perangkat ini. Unduh file .aan untuk cadangan.</p>`;
+  $$('[data-buka]', el).forEach(b => b.onclick = async () => studio(await D.ambilProyek(b.dataset.buka)));
+  $$('[data-menu]', el).forEach(b => b.onclick = () => menuLagu(semua.find(p => p.id === b.dataset.menu)));
+  $('#b-impor').onclick = () => $('#pilih-lagu').click(); if ($('#b-baru')) $('#b-baru').onclick = lembarBaru;
+  $('#cari-proyek').oninput = e => $$('.proyek li', el).forEach(l => l.hidden = !l.dataset.n.includes(e.target.value.trim().toLowerCase()));
+}
+const SUMBER = [['mik', 'Suara / mik', '#e5263a', ['audio', '']], ['gitar', 'Gitar / bas', '#e8772e', ['audio', '', 'Gitar']], ['synth', 'Instrumen', '#2f7de1', ['synth', 'piano']], ['drum', 'Mesin drum', '#8b5cf0', ['drum', 'pop']], ['sampler', 'Sampler', '#0f9d8a', ['drum', 'sampler']], ['looper', 'Looper', '#c9378f', 'looper'], ['loop', 'Loop', '#a37a00', 'loop'], ['impor', 'Impor audio', '#5a6472', 'impor']];
+const petakSumber = () => `<div class="sumber">${SUMBER.map(([i, n, w], k) => `<button data-sumber="${k}"><span style="background:${w}">${ik(i)}</span>${n}</button>`).join('')}</div>`;
+function pasangSumber(siapkan) {
+  $$('[data-sumber]', lembar).forEach(b => b.onclick = async () => {
+    const [, , , a] = SUMBER[b.dataset.sumber]; lembar.close(); await siapkan();
+    if (a === 'looper') lembarLooper(); else if (a === 'loop') lembarLoop(); else if (a === 'impor') $('#pilih-audio').click();
+    else { const t = tambahTrack(a[0], a[1]); if (a[2]) { t.name = a[2]; t.fx = { ...X.FX0, comp: .3, reverb: .1 }; catatUbah(); } if (a[1] === 'piano') lembarInstrumen(t); }
+  });
+}
+function lembarBaru() {
+  bukaLembar('Buat lagu baru', `<p class="kecil">Mau mulai dari apa?</p>${petakSumber()}<div class="kaki"><button class="tb" id="b-kosong">Proyek kosong</button></div>`);
+  const buat = async () => { const p = buatProyek('Lagu baru'); await D.simpanProyek(p); await studio(p); };
+  pasangSumber(buat); $('#b-kosong').onclick = async () => { lembar.close(); await buat(); };
+}
+async function forkLagu(post) {
+  kabar('Menyiapkan proyeknya…');
+  try {
+    const p = post.bawaan ? BAWAAN[post.bawaan]() : await D.bukaBungkus(await Api.teksBerkas(post.proyek), X.siap(), rapikan);
+    p.name = post.judul.slice(0, 50) + ' (fork)'; p.dari = post.id; await D.simpanProyek(p); await studio(p); kabar('Proyek ini salinanmu. Ubah sesukamu.');
+  } catch (e) { kabar(e.status ? e.message : 'Proyeknya gagal dibuka.'); }
 }
 function menuLagu(p) {
   bukaLembar(p.name, `<div class="pilihan"><button id="m-salin">${ik('salin')}Duplikat</button><button id="m-hapus">${ik('hapus')}Hapus lagu</button></div>`);
-  $('#m-salin').onclick = async () => { await D.simpanProyek({ ...structuredClone(p), id: id(), name: (p.name + ' (salinan)').slice(0, 60), ubah: Date.now() }); lembar.close(); beranda(); };
+  $('#m-salin').onclick = async () => { await D.simpanProyek({ ...structuredClone(p), id: id(), name: (p.name + ' (salinan)').slice(0, 60), ubah: Date.now() }); lembar.close(); Sos.gambar(); };
   $('#m-hapus').onclick = () => {
     bukaLembar('Hapus lagu ini?', `<p>“${esc(p.name)}” dan rekamannya akan hilang dari perangkat ini dan tidak bisa dikembalikan.</p><div class="kaki"><button class="tb" data-tutup>Batal</button><button class="tb bahaya" id="m-ya">Hapus lagu</button></div>`);
-    $('#m-ya').onclick = async () => { await D.hapusProyek(p.id); lembar.close(); beranda(); };
+    $('#m-ya').onclick = async () => { await D.hapusProyek(p.id); await D.hapusUmum('rev:' + p.id); lembar.close(); Sos.gambar(); };
   };
 }
 $('#pilih-lagu').onchange = async e => {
@@ -98,19 +125,20 @@ lembar.addEventListener('close', () => X.hentikanCoba());
 
 // ---------- studio ----------
 async function studio(p) {
+  Sos.masukStudio(); if (location.hash !== '#studio') history.pushState(null, '', '#studio');
   P = p; M.proyek = p; M.posisi = 0; M.loop = null; undo = []; redo = []; cap = potret(); tersimpan = true; ingat('buka', p.id);
   pilTrack = p.tracks[0]?.id; pilKlip = null; tab = 'main'; panelTutup = innerHeight < 480;
   app.innerHTML = `<main class="studio">
     <div class="atas-studio"><button class="ib" id="tb-kembali" aria-label="Ke daftar lagu">${ik('kembali')}</button><input type="text" id="nama" aria-label="Nama lagu" maxlength="60" autocomplete="off">
-      <button class="ib" id="tb-undo" aria-label="Urungkan">${ik('urung')}</button><button class="ib" id="tb-redo" aria-label="Ulangi">${ik('ulang')}</button><button class="tb utama" id="tb-ekspor">Simpan lagu</button></div>
+      <button class="ib" id="tb-undo" aria-label="Urungkan">${ik('urung')}</button><button class="ib" id="tb-redo" aria-label="Ulangi">${ik('ulang')}</button><button class="ib" id="tb-menu" aria-label="Alat lain">${ik('titik')}</button><button class="tb utama" id="tb-terbit">Terbitkan</button></div>
     <div class="tengah"><div id="gulir"><div id="papan"></div></div><div id="aksi" class="aksi" hidden></div></div>
     <div class="transport"><button class="ib" id="tb-awal" aria-label="Ke awal">${ik('awal')}</button><button class="ib" id="tb-main" aria-label="Putar">${ik('main')}</button><button class="ib" id="tb-rekam" aria-label="Rekam" aria-pressed="false"><i></i></button>
       <div id="waktu"></div><button id="tempo" aria-label="Tempo dan nada dasar"></button><button class="ib" id="tb-metro" aria-label="Metronom" aria-pressed="${M.metro}">${ik('metro')}</button><button class="ib" id="tb-loop" aria-label="Ulangi bagian" aria-pressed="false">${ik('putaran')}</button></div>
     <section class="panel" id="panel" aria-label="Alat track"></section></main>`;
   $('#nama').value = p.name;
   $('#nama').onchange = e => { P.name = e.target.value.trim() || 'Tanpa judul'; e.target.value = P.name; catatUbah({ papan: false, panel: false }); };
-  $('#tb-kembali').onclick = beranda; $('#tb-undo').onclick = () => mundur(undo, redo); $('#tb-redo').onclick = () => mundur(redo, undo);
-  $('#tb-ekspor').onclick = lembarEkspor; $('#tb-main').onclick = togelMain; $('#tb-rekam').onclick = togelRekam;
+  $('#tb-kembali').onclick = () => keluarStudio(); $('#tb-undo').onclick = () => mundur(undo, redo); $('#tb-redo').onclick = () => mundur(redo, undo);
+  $('#tb-menu').onclick = menuStudio; $('#tb-terbit').onclick = lembarTerbit; $('#tb-main').onclick = togelMain; $('#tb-rekam').onclick = togelRekam;
   $('#tb-awal').onclick = () => { if (M.rekam) return; X.lompat(0); $('#gulir').scrollLeft = 0; };
   $('#tb-metro').onclick = e => { M.metro = !M.metro; e.currentTarget.setAttribute('aria-pressed', M.metro); };
   $('#tb-loop').onclick = togelLoop; $('#tempo').onclick = lembarTempo;
@@ -128,13 +156,13 @@ function gambarPapan() {
   if (!P) return;
   const bar = jumlahBar(), w = bar * 4 * zoom, lebar = zoom * 4, tiap = lebar < 44 ? 4 : 1;
   $('#papan').innerHTML = `
-    <div class="garis-bar" style="width:${w}px;background:repeating-linear-gradient(90deg,#5d3349 0 1px,transparent 1px ${lebar}px)${zoom >= 20 ? `,repeating-linear-gradient(90deg,#421f33 0 1px,transparent 1px ${zoom}px)` : ''}"></div>
+    <div class="garis-bar" style="width:${w}px;background:repeating-linear-gradient(90deg,#2f2f34 0 1px,transparent 1px ${lebar}px)${zoom >= 20 ? `,repeating-linear-gradient(90deg,#1d1d20 0 1px,transparent 1px ${zoom}px)` : ''}"></div>
     <div class="penggaris"><div class="pojok"><button class="ib" id="z-kecil" aria-label="Perkecil">${ik('kecil')}</button><button class="ib" id="z-besar" aria-label="Perbesar">${ik('besar')}</button></div>
       <div id="angka" style="width:${w}px">${Array.from({ length: bar }, (_, i) => i % tiap ? '' : `<span style="left:${i * lebar}px">${i + 1}</span>`).join('')}<div id="pita" hidden><i data-u="0"></i><i data-u="1"></i></div></div></div>
     ${P.tracks.map(t => `<div class="track ${t.id === pilTrack ? 'pilih' : ''} ${X.terdengar(P, t) ? '' : 'diam'}" data-t="${t.id}" style="--w:${t.color}"><div class="kepala">
       <button class="nm" aria-label="Pilih track ${esc(t.name)}">${ikTrack(t)}<span>${esc(t.name)}</span></button><div class="vu"><i></i></div>
       <button class="ms diamkan" aria-pressed="${t.mute}" aria-label="Bisukan ${esc(t.name)}">M</button><button class="ms solo" aria-pressed="${t.solo}" aria-label="Solo ${esc(t.name)}">S</button></div>
-      <div class="lajur" style="width:${w}px">${t.clips.map(c => `<div class="klip ${c.id === pilKlip ? 'pilih' : ''}" data-k="${c.id}" style="left:${c.start * zoom}px;width:${Math.max(6, X.panjangKlip(P, c) * zoom - 1)}px"><canvas></canvas><b>${esc(c.buf ? c.name + (c.asli ? ' · nada otomatis' : '') : c.hits ? KIT[t.inst].nama : ALAT[t.inst].nama)}</b><div class="tepi ki" data-e="ki"></div><div class="tepi ka" data-e="ka"></div></div>`).join('')}</div></div>`).join('')}
+      <div class="lajur" style="width:${w}px">${t.clips.map(c => `<div class="klip ${c.id === pilKlip ? 'pilih' : ''}" data-k="${c.id}" style="left:${c.start * zoom}px;width:${Math.max(6, X.panjangKlip(P, c) * zoom - 1)}px"><canvas></canvas><b>${esc(c.buf ? c.name + (c.asli ? ' · ' + (GAYA[t.ap?.gaya]?.nama || 'Nada') : '') : c.hits ? KIT[t.inst].nama : ALAT[t.inst].nama)}</b><div class="tepi ki" data-e="ki"></div><div class="tepi ka" data-e="ka"></div></div>`).join('')}</div></div>`).join('')}
     <div class="tambah-track"><button class="tb" id="t-track">${ik('tambah')}Tambah track</button><button class="tb" id="t-loop">${ik('loop')}Loop</button></div>
     <div id="jarum"></div>`;
   for (const t of P.tracks) for (const c of t.clips) gambarKlip($(`[data-k="${c.id}"] canvas`), t, c);
@@ -153,7 +181,7 @@ function aturZoom(z) {
   const g = $('#gulir'), kiri = g.scrollLeft / zoom; zoom = jepit(z, 5, 110); ingat('zoom', zoom); gambarPapan(); g.scrollLeft = kiri * zoom;
 }
 function gambarKlip(cv, t, c) {
-  const pj = X.panjangKlip(P, c), w = jepit(Math.round(pj * zoom * 1.5), 8, 4000), h = 80, g = cv.getContext('2d'); cv.width = w; cv.height = h; g.fillStyle = '#2b1220cc';
+  const pj = X.panjangKlip(P, c), w = jepit(Math.round(pj * zoom * 1.5), 8, 4000), h = 80, g = cv.getContext('2d'); cv.width = w; cv.height = h; g.fillStyle = '#141416cc';
   if (c.buf) {
     const b = X.audioBuf.get(c.buf); if (!b) return;
     const d = b.getChannelData(0), a = c.off * b.sampleRate, n = c.dur * b.sampleRate / w, lgk = Math.max(1, Math.floor(n / 60));
@@ -186,6 +214,7 @@ function gambarAksi() {
   $$('button', a).forEach(b => b.onclick = () => AKSI[b.dataset.a](t, c));
 }
 const AKSI = {
+  nada() { tab = 'nada'; panelTutup = false; gambarPanel(); },
   x() { pilKlip = null; gambarPapan(); gambarPanel(); },
   edit() { tab = 'edit'; panelTutup = false; gambarPanel(); },
   hapus(t, c) { if (M.rekam) return; t.clips = t.clips.filter(k => k !== c); pilKlip = null; catatUbah(); },
@@ -197,27 +226,32 @@ const AKSI = {
     if (c.buf) { b.off += s; b.dur -= s; c.dur = s; } else { b.off = ((c.off || 0) + d) % c.pl; b.len -= d; c.len = d; }
     t.clips.push(b); pilKlip = b.id; catatUbah();
   },
-  nada: lembarNada,
 };
-function lembarNada(t, c) {
-  bukaLembar('Nada otomatis', `<p>Meluruskan nada vokal ke tangga nada lagu. Paling bagus untuk satu suara tanpa musik di belakangnya.</p>
-    <div class="bid"><label>Nada dasar<select id="n-kunci">${KUNCI.map((k, i) => `<option value="${i}" ${i === P.key ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
-    <label>Tangga nada<select id="n-tangga"><option value="mayor">Mayor</option><option value="minor" ${P.scale === 'minor' ? 'selected' : ''}>Minor</option></select></label></div>
-    <div class="bid"><label>Kekuatan<select id="n-kuat"><option value="0">Mati (hanya geser nada)</option><option value=".55">Alami</option><option value=".85">Kuat</option><option value="1" selected>Robot</option></select></label>
-    <label>Geser nada<select id="n-geser">${Array.from({ length: 25 }, (_, i) => 12 - i).map(n => `<option value="${n}" ${n ? '' : 'selected'}>${n > 0 ? '+' : ''}${n} semitone</option>`).join('')}</select></label></div>
-    <div class="kaki">${c.asli ? '<button class="tb" id="n-asli">Kembalikan asli</button>' : ''}<button class="tb utama" id="n-ok">Terapkan</button></div>`);
-  if (c.asli) $('#n-asli').onclick = () => { c.buf = c.asli; delete c.asli; lembar.close(); catatUbah(); };
-  $('#n-ok').onclick = async e => {
-    const b = e.currentTarget, sumber = X.audioBuf.get(c.asli || c.buf); if (!sumber) return kabar('Rekamannya tidak ditemukan.');
-    b.disabled = true; b.textContent = 'Memproses…'; await new Promise(r => setTimeout(r, 60));
-    const o = { kunci: +$('#n-kunci').value, tangga: TANGGA[$('#n-tangga').value], kuat: +$('#n-kuat').value, geser: +$('#n-geser').value };
-    try {
-      const n = sumber.length, sr = sumber.sampleRate, mono = new Float32Array(n), J = sumber.numberOfChannels; for (let i = 0; i < J; i++) sumber.getChannelData(i).forEach((v, k) => mono[k] += v / J);
-      const h = luruskan(mono, sr, o), baru = X.siap().createBuffer(1, n, sr); baru.copyToChannel(h, 0);
-      const bid = await D.simpanAudio(baru), kini = cariKlip(c.id)[1]; if (!kini) return lembar.close();
-      kini.asli ||= kini.buf; kini.buf = bid; lembar.close(); catatUbah(); kabar('Nada sudah diluruskan.');
-    } catch { b.disabled = false; b.textContent = 'Terapkan'; kabar('Gagal memproses klip ini.'); }
-  };
+// Proses semua rekaman di track sesuai gaya nada otomatis yang dipilih
+let kerjaNada = 0;
+async function terapkanNada(t) {
+  const no = ++kerjaNada, p = P, a = t.ap || { gaya: 'mati', geser: 0 }, mati = a.gaya === 'mati' && !a.geser, jadi = new Map(), klips = t.clips.filter(c => c.buf);
+  if (!mati && klips.length) kabar('Memproses nada…');
+  try {
+    for (const c of klips) {
+      const asal = c.asli || c.buf; if (mati || jadi.has(asal)) continue;
+      const b = X.audioBuf.get(asal); if (!b) continue; await new Promise(r => setTimeout(r, 40));
+      const J = b.numberOfChannels, m = new Float32Array(b.length); for (let i = 0; i < J; i++) b.getChannelData(i).forEach((v, k) => m[k] += v / J);
+      const h = gayakan(m, b.sampleRate, { ...a, kunci: P.key, tangga: TANGGA[P.scale] }), n = X.siap().createBuffer(1, b.length, b.sampleRate); n.copyToChannel(h, 0);
+      if (no !== kerjaNada || P !== p) return; jadi.set(asal, await D.simpanAudio(n));
+    }
+  } catch { return kabar('Rekaman ini gagal diproses.'); }
+  if (no !== kerjaNada || P !== p) return; const kini = P.tracks.find(x => x.id === t.id); if (!kini) return;
+  for (const c of kini.clips) { const asal = c.asli || c.buf; if (mati) { if (c.asli) { c.buf = c.asli; delete c.asli; } } else if (jadi.has(asal)) { c.asli = asal; c.buf = jadi.get(asal); } }
+  catatUbah(); if (!mati && klips.length) kabar('Nada otomatis dipasang.');
+}
+function panelNada(isi, t) {
+  const a = t.ap ||= { gaya: 'mati', geser: 0 };
+  isi.innerHTML = `<div class="gaya">${Object.entries(GAYA).map(([k, g]) => `<button data-g="${k}" aria-pressed="${k === a.gaya}">${g.nama}</button>`).join('')}</div>
+    <div class="efek"><label>Geser nada <output>${a.geser > 0 ? '+' : ''}${a.geser}</output><input type="range" id="ap-geser" min="-12" max="12" step="1" value="${a.geser}"></label><div><p class="kecil">Tangga nada: ${KUNCI[P.key]} ${P.scale}. Berlaku untuk semua rekaman di track ini, termasuk yang berikutnya.</p><button class="tb" id="ap-kunci">Ganti nada dasar</button></div></div>`;
+  $$('[data-g]', isi).forEach(b => b.onclick = () => { if (M.rekam) return; a.gaya = b.dataset.g; catatUbah({ papan: false }); terapkanNada(track()); });
+  $('#ap-geser').oninput = e => $('output', isi).textContent = (e.target.value > 0 ? '+' : '') + e.target.value;
+  $('#ap-geser').onchange = e => { a.geser = +e.target.value; catatUbah({ papan: false }); terapkanNada(track()); }; $('#ap-kunci').onclick = lembarTempo;
 }
 
 // ---------- sentuhan di papan ----------
@@ -279,15 +313,18 @@ addEventListener('pointercancel', () => { const k = tarik; tarik = null; if (k?.
 const warnaBaru = () => WARNA.find(w => !P.tracks.some(t => t.color === w)) || WARNA[P.tracks.length % 8];
 function tambahTrack(type, inst) { const t = buatTrack(type, inst, { color: warnaBaru() }); P.tracks.push(t); pilTrack = t.id; pilKlip = null; tab = 'main'; panelTutup = false; catatUbah(); $(`[data-t="${t.id}"]`).scrollIntoView({ block: 'nearest', inline: 'nearest' }); return t; }
 function lembarTrack() {
-  const tb = (type, k, n, i) => `<button data-type="${type}" data-inst="${k}">${ik(i)}${n}</button>`;
-  bukaLembar('Tambah track', `<h3>Suara</h3><div class="pilihan">${tb('audio', '', 'Mikrofon', 'mik')}<button id="t-impor">${ik('impor')}Impor file audio</button></div>
-    <h3>Drum</h3><div class="pilihan">${Object.entries(KIT).map(([k, v]) => tb('drum', k, v.nama, 'drum')).join('')}</div>
-    <h3>Alat musik</h3><div class="pilihan">${Object.entries(ALAT).map(([k, v]) => tb('synth', k, v.nama, 'synth')).join('')}</div>`);
-  $$('[data-type]', lembar).forEach(b => b.onclick = () => { lembar.close(); tambahTrack(b.dataset.type, b.dataset.inst); });
-  $('#t-impor').onclick = () => { lembar.close(); $('#pilih-audio').click(); };
+  bukaLembar('Tambah track', petakSumber()); pasangSumber(async () => {});
 }
+function lembarInstrumen(t) {
+  const k = t.type === 'drum' ? KIT : ALAT;
+  bukaLembar('Pilih instrumen', `<div class="pilihan">${Object.entries(k).filter(([x]) => x !== 'sampler').map(([x, v]) => `<button data-i="${x}" aria-pressed="${x === t.inst}">${ik(x === 'gitar' ? 'gitar' : t.type)}${v.nama}</button>`).join('')}</div>`);
+  $$('[data-i]', lembar).forEach(b => b.onclick = () => { const kini = track(); if (kini.name === k[kini.inst].nama) kini.name = k[b.dataset.i].nama; kini.inst = b.dataset.i; lembar.close(); catatUbah(); });
+}
+let imporKe = null;
+$('#pilih-audio').oncancel = () => imporKe = null;
 $('#pilih-audio').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f || !P) return;
+  const f = e.target.files[0], ke = imporKe; imporKe = null; e.target.value = ''; if (!f || !P) return;
+  if (ke) return isiPadFile(ke, f);
   kabar('Membuka audio…');
   try {
     const p = P, buf = await X.siap().decodeAudioData(await f.arrayBuffer()), bid = await D.simpanAudio(buf); if (P !== p) return;
@@ -327,12 +364,12 @@ function lembarTempo() {
   $('#ketuk').onclick = () => { const n = performance.now(); if (n - tk.at(-1) > 2000) tk = []; tk.push(n); tk = tk.slice(-8); if (tk.length > 2) $('#bpm').value = jepit(Math.round(60000 * (tk.length - 1) / (tk.at(-1) - tk[0])), 40, 240); };
   $('#t-ok').onclick = () => {
     const main = M.main; if (main) X.berhenti();
-    const k = +$('#kunci').value, sk = $('#tangga').value; let g = k - P.key; if (g > 6) g -= 12; if (g < -6) g += 12;
+    const k = +$('#kunci').value, sk = $('#tangga').value, skLama = P.scale; let g = k - P.key; if (g > 6) g -= 12; if (g < -6) g += 12;
     if ($('#ikut')?.checked && (g || sk !== P.scale)) {
       const a = TANGGA[P.scale], b = TANGGA[sk];
       for (const t of P.tracks) for (const c of t.clips) for (const n of c.notes || []) { const kelas = (((n.n - P.key) % 12) + 12) % 12, i = a.indexOf(kelas); n.n = jepit(n.n + g + (i < 0 ? 0 : b[i] - a[i]), 12, 120); }
     }
-    P.bpm = jepit(Math.round(+$('#bpm').value) || P.bpm, 40, 240); P.key = k; P.scale = sk; lembar.close(); catatUbah(); tulisTempo(); if (main) X.putar();
+    P.bpm = jepit(Math.round(+$('#bpm').value) || P.bpm, 40, 240); P.key = k; P.scale = sk; lembar.close(); catatUbah(); tulisTempo(); if (main) X.putar(); if (g || sk !== skLama) for (const t of P.tracks) if (t.ap && t.ap.gaya !== 'mati' && t.clips.length) terapkanNada(t);
   };
 }
 function lembarAturTrack(t) {
@@ -353,11 +390,112 @@ async function unduh(blob, nama) {
   } else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
   kabar(nama + ' disimpan.');
 }
+const namaFile = () => P.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'lagu', lama = d => `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}`;
+function menuStudio() {
+  if (M.rekam) return;
+  bukaLembar('Alat', `<div class="pilihan">${[['unduh', 'unduh', 'Unduh lagu'], ['master', 'master', 'Mastering'], ['lirik', 'lirik', 'Lirik'], ['tuner', 'tuner', 'Tuner'], ['looper', 'looper', 'Looper'], ['revisi', 'jam', 'Riwayat versi']].map(([k, i, n]) => `<button data-m="${k}">${ik(i)}${n}</button>`).join('')}</div>`);
+  const f = { unduh: lembarEkspor, master: lembarMaster, lirik: lembarLirik, tuner: lembarTuner, looper: lembarLooper, revisi: lembarRevisi };
+  $$('[data-m]', lembar).forEach(b => b.onclick = () => f[b.dataset.m]());
+}
 function lembarEkspor() {
-  if (M.rekam) return; X.berhenti(); const nama = P.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'lagu', kosong = !X.akhirLagu(P), d = X.akhirLagu(P) * X.detikPerKetuk(P);
-  bukaLembar('Simpan lagu', `<p>${kosong ? 'Lagu ini masih kosong. Rekam atau tambah loop dulu.' : `Panjang lagu ${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}. Track yang dibisukan tidak ikut.`}</p><div class="pilihan"><button id="e-wav" ${kosong ? 'disabled' : ''}>${ik('unduh')}<span>Audio WAV<br><span class="kecil">Untuk didengar dan dibagikan</span></span></button><button id="e-aan">${ik('unduh')}<span>File .aan<br><span class="kecil">Cadangan yang bisa diedit lagi</span></span></button></div>`);
-  $('#e-wav').onclick = async e => { const b = e.currentTarget; b.disabled = true; kabar('Merender lagu…'); try { await unduh(X.wav(await X.render(P)), nama + '.wav'); lembar.close(); } catch { b.disabled = false; kabar('Gagal merender. Coba tutup aplikasi lain lalu ulangi.'); } };
-  $('#e-aan').onclick = async () => { await unduh(D.bungkus(P), nama + '.aan'); lembar.close(); };
+  X.berhenti(); const kosong = !X.akhirLagu(P), nama = namaFile();
+  bukaLembar('Unduh lagu', `<p>${kosong ? 'Lagu ini masih kosong. Rekam atau tambah loop dulu.' : `Panjang ${lama(X.akhirLagu(P) * X.detikPerKetuk(P))}, mastering ${X.MASTERING[P.master || 'mati'].nama.toLowerCase()}. Track yang dibisukan tidak ikut.`}</p><div class="pilihan">${[['mp3', 'MP3', 'Kecil, untuk WhatsApp dan medsos'], ['wav', 'WAV', 'Kualitas penuh'], ['aan', 'File .aan', 'Cadangan yang bisa diedit lagi']].map(([k, n, d]) => `<button data-e="${k}" ${kosong && k !== 'aan' ? 'disabled' : ''}>${ik('unduh')}<span>${n}<br><span class="kecil">${d}</span></span></button>`).join('')}</div>`);
+  $$('[data-e]', lembar).forEach(b => b.onclick = async () => {
+    const k = b.dataset.e; $$('[data-e]', lembar).forEach(x => x.disabled = true); kabar('Menyiapkan file…');
+    try { const h = k === 'aan' ? D.bungkus(P) : await X.render(P); await unduh(k === 'aan' ? h : k === 'wav' ? X.wav(h) : await mp3(h), `${nama}.${k}`); lembar.close(); } catch { $$('[data-e]', lembar).forEach(x => x.disabled = false); kabar('Gagal membuat file. Coba tutup aplikasi lain lalu ulangi.'); }
+  });
+}
+const pilihanMaster = () => `<div class="pilihan">${Object.entries(X.MASTERING).map(([k, m]) => `<button data-ms="${k}" aria-pressed="${k === (P.master || 'mati')}">${ik('master')}<span>${m.nama}<br><span class="kecil">${m.ket}</span></span></button>`).join('')}</div>`;
+const pasangMaster = () => $$('[data-ms]', lembar).forEach(b => b.onclick = () => { P.master = b.dataset.ms; $$('[data-ms]', lembar).forEach(x => x.setAttribute('aria-pressed', x === b)); catatUbah({ papan: false, panel: false }); });
+function lembarMaster() {
+  bukaLembar('Mastering', `<p class="kecil">Sentuhan akhir untuk seluruh lagu. Putar sambil ganti pilihan untuk membandingkan.</p>${pilihanMaster()}<div class="kaki"><button class="tb" id="ms-putar">${ik('main')}Putar / jeda</button><button class="tb utama" data-tutup>Selesai</button></div>`);
+  pasangMaster(); $('#ms-putar').onclick = togelMain;
+}
+function lembarLirik() {
+  bukaLembar('Lirik', `<textarea id="lirik" rows="14" maxlength="5000" placeholder="Tulis lirikmu di sini…" aria-label="Lirik"></textarea><div class="kaki"><button class="tb utama" id="l-ok">Simpan lirik</button></div>`);
+  $('#lirik').value = P.lirik || ''; $('#lirik').oninput = e => { P.lirik = e.target.value; simpanNanti(); }; $('#l-ok').onclick = () => { catatUbah({ papan: false, panel: false }); lembar.close(); };
+}
+async function lembarRevisi() {
+  await D.tambahRevisi(P, potret()); const r = await D.ambilRevisi(P.id);
+  bukaLembar('Riwayat versi', `<p class="kecil">Versi disimpan otomatis setiap kamu keluar dari studio atau membuka halaman ini. 15 terakhir disimpan.</p><div style="margin-top:12px">${r.map((v, i) => `<div class="loop"><div><b>${i ? new Date(v.w).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Versi sekarang'}</b><span class="kecil">${JSON.parse(v.isi).tracks.length} track</span></div>${i ? `<button class="tb" data-r="${i}">Kembalikan</button>` : ''}</div>`).join('')}</div>`);
+  $$('[data-r]', lembar).forEach(b => b.onclick = async () => { X.berhenti(); P = JSON.parse(r[b.dataset.r].isi); M.proyek = P; pilTrack = P.tracks[0]?.id; pilKlip = null; lembar.close(); await D.muatAudio(X.siap(), P); catatUbah(); $('#nama').value = P.name; tulisTempo(); kabar('Versi lama dikembalikan. Ketuk Urungkan kalau berubah pikiran.'); });
+}
+async function lembarTuner() {
+  X.berhenti();
+  bukaLembar('Tuner', `<div class="tuner"><div id="tn-nada">–</div><div class="skala"><i id="tn-jarum"></i></div><p id="tn-ket">Petik satu senar</p><p class="kecil">Senar gitar: E2 A2 D3 G3 B3 E4</p></div>`);
+  try { await X.bukaMik(); } catch { if ($('#tn-ket')) $('#tn-ket').textContent = 'Mikrofon belum bisa dipakai. Izinkan mikrofon di browser.'; return; }
+  let diam = 0;
+  (function lihat() {
+    if (!lembar.open || !$('#tn-nada')) return X.tutupMik();
+    const f = deteksi(X.sampelMik(), M.ctx.sampleRate).f0.filter(Boolean).sort((a, b) => a - b);
+    if (f.length > 1) { const m = 69 + 12 * Math.log2(f[f.length >> 1] / 440), n = Math.round(m), c = Math.round((m - n) * 100), pas = Math.abs(c) < 6; diam = 0; $('#tn-nada').textContent = KUNCI[n % 12] + (Math.floor(n / 12) - 1); $('#tn-nada').className = pas ? 'pas' : ''; $('#tn-jarum').style.left = 50 + c + '%'; $('#tn-ket').textContent = pas ? 'Sudah pas' : c < 0 ? `Terlalu rendah ${-c} sen, kencangkan` : `Terlalu tinggi ${c} sen, kendurkan`; } else if (++diam > 15) { $('#tn-nada').textContent = '–'; $('#tn-nada').className = ''; $('#tn-ket').textContent = 'Petik satu senar'; }
+    setTimeout(lihat, 90);
+  })();
+}
+
+// ---------- looper: loop dinyalakan dan dimatikan tepat di awal bar, dan langsung terekam ----------
+function lembarLooper() {
+  if (M.rekam) return; X.berhenti(); X.siap(); const asal = P, posAsal = M.posisi, loopAsal = M.loop; let pk = null, L = null, jalan = true; M.loop = null;
+  const siapkan = k => {
+    X.berhenti(); pk = PAKET[k]; const dasar = P.tracks.length ? { ...pk, bpm: P.bpm, key: P.key } : pk; // ikut lagu yang sudah ada
+    L = buatProyek('looper', { bpm: dasar.bpm, key: dasar.key, scale: dasar.scale }); L.master = 'mati';
+    L.tracks = pk.isi.map((n, i) => { const l = LOOP.find(x => x.nama === n), t = buatTrack(l.type, l.inst, { name: n, color: WARNA[i] }); t.pola = l.buat(L, 0, pk.prog); if (l.type === 'synth') t.vol = .62; return t; });
+    L.tracks.push({ ...buatTrack('drum', 'pop'), clips: [{ ...klipDrum(0), len: 1e5 }] }); M.proyek = L; M.posisi = 0; X.terapkan(); gambar();
+  };
+  const barNanti = () => M.main ? Math.ceil((X.posisiKini() + .35 / X.detikPerKetuk(L)) / 4) : 0;
+  const nyala = t => t.clips.find(c => c.len > 5e4);
+  function togel(i) {
+    const t = L.tracks[i], c = nyala(t), b = barNanti() * 4;
+    if (c) { if (c.start >= b) t.clips.pop(); else c.len = b - c.start; } else t.clips.push({ ...structuredClone(t.pola), id: id(), start: b, len: 1e5, off: b % t.pola.pl });
+    if (!M.main) X.putar(); status();
+  }
+  function gambar() {
+    bukaLembar('Looper', `<div class="pil" style="margin:12px 0">${PAKET.map((p, i) => `<button data-pk="${i}" aria-pressed="${p === pk}">${p.nama}</button>`).join('')}</div>
+      <div class="looper">${L.tracks.slice(0, 8).map((t, i) => `<button data-lp="${i}" style="--w:${t.color}"><b>${t.name}</b><span class="kecil">${(t.type === 'drum' ? KIT : ALAT)[t.inst].nama}</span></button>`).join('')}</div>
+      <p class="kecil" id="lp-ket"></p><div class="kaki"><button class="tb" id="lp-ulang">Ulang dari awal</button><button class="tb utama" id="lp-ok">Masukkan ke lagu</button></div>`);
+    $$('[data-pk]', lembar).forEach(b => b.onclick = () => siapkan(b.dataset.pk)); $$('[data-lp]', lembar).forEach(b => b.onclick = () => togel(b.dataset.lp));
+    $('#lp-ulang').onclick = () => siapkan(PAKET.indexOf(pk)); $('#lp-ok').onclick = masukkan; status();
+  }
+  function status() {
+    if (!jalan || !$('#lp-ket')) return; const b = X.posisiKini();
+    $$('[data-lp]', lembar).forEach((el, i) => { const c = nyala(L.tracks[i]); el.className = c ? c.start > b + .01 && M.main ? 'tunggu' : 'on' : ''; el.setAttribute('aria-pressed', !!c); });
+    $('#lp-ket').textContent = M.main ? `Bar ${Math.floor(b / 4) + 1}. Permainanmu terekam.` : 'Ketuk kotak untuk memulai. Semua loop selalu seirama.';
+  }
+  const tm = setInterval(status, 120);
+  function masukkan() {
+    const akhir = Math.ceil(X.posisiKini() / 4) * 4, isian = L.tracks.slice(0, 8).map(t => ({ ...t, clips: t.clips.map(c => ({ ...c, len: Math.min(c.len, akhir - c.start) })).filter(c => c.len > .2) })).filter(t => t.clips.length);
+    if (!isian.length) return kabar('Nyalakan beberapa loop dulu.');
+    tutup(); if (!asal.tracks.length) Object.assign(asal, { bpm: L.bpm, key: L.key, scale: L.scale });
+    const s = Math.ceil(posAsal / 4) * 4; for (const t of isian) { delete t.pola; t.color = warnaBaru(); t.clips.forEach(c => c.start += s); asal.tracks.push(t); }
+    pilTrack = isian[0].id; pilKlip = null; lembar.close(); catatUbah(); tulisTempo(); kabar('Permainan looper masuk ke lagu.');
+  }
+  function tutup() { if (!jalan) return; jalan = false; clearInterval(tm); X.berhenti(); M.proyek = asal; M.posisi = posAsal; M.loop = loopAsal; X.terapkan(); }
+  siapkan(0); lembar.addEventListener('close', tutup, { once: true });
+}
+
+// ---------- terbitkan ----------
+const kePuncak = (b, n = 100) => { const d = b.getChannelData(0), k = d.length / n, o = []; for (let i = 0; i < n; i++) { let m = 0; for (let j = Math.floor(i * k); j < (i + 1) * k; j += 16) m = Math.max(m, Math.abs(d[j])); o.push(Math.round(m * 100) / 100); } return o; };
+function lembarTerbit() {
+  if (M.rekam) return; X.berhenti();
+  if (!X.akhirLagu(P)) return kabar('Lagu ini masih kosong. Rekam atau tambah loop dulu.');
+  if (!Api.A.aku) return Sos.lembarMasuk(lembarTerbit);
+  bukaLembar('Terbitkan lagu', `<div class="terbit"><button id="t-sampul" class="sampul" aria-label="Ganti sampul"></button><div><label>Judul<input type="text" id="t-judul" maxlength="60"></label><label>Genre<select id="t-genre">${GENRE.map(g => `<option>${g}</option>`).join('')}</select></label></div></div>
+    <label class="blok">Keterangan<textarea id="t-ket" rows="3" maxlength="500" placeholder="Ceritakan lagunya, atau cari teman kolaborasi"></textarea></label>
+    <h3>Mastering</h3>${pilihanMaster()}
+    <label class="cek" style="margin-top:12px"><input type="checkbox" id="t-fork" checked>Izinkan orang lain fork proyek ini</label>${P.lirik ? '<label class="cek"><input type="checkbox" id="t-lirik" checked>Sertakan lirik</label>' : ''}
+    <p class="kecil">${Api.A.lokal ? 'Pratinjau ini berjalan tanpa server, jadi lagunya hanya terlihat di perangkatmu.' : 'Lagu akan terlihat oleh semua orang. Pastikan suara yang kamu pakai milikmu sendiri atau boleh dipakai.'}</p><div class="kaki"><button class="tb utama" id="t-ok">${ik('kirim')}Terbitkan</button></div>`);
+  let gambar = null; const sampul = $('#t-sampul'); sampul.innerHTML = Sos.sampulPolos(P.id) + '<span>Ganti</span>'; $('#t-judul').value = P.name; pasangMaster();
+  sampul.onclick = () => Sos.pilihGambar(500, b => { gambar = b; if (sampul.isConnected) sampul.innerHTML = `<img src="${URL.createObjectURL(b)}" alt=""><span>Ganti</span>`; });
+  $('#t-ok').onclick = async e => {
+    const b = e.currentTarget, p = P, tulis = t => b.textContent = t, isi = { judul: $('#t-judul').value.trim(), genre: $('#t-genre').value, ket: $('#t-ket').value, fork: $('#t-fork').checked, lirik: $('#t-lirik')?.checked ? p.lirik : '', bpm: p.bpm, kunci: KUNCI[p.key] + (p.scale === 'minor' ? 'm' : ''), dari: p.dari };
+    if (!isi.judul) return kabar('Judulnya belum diisi.'); b.disabled = true;
+    try {
+      tulis('Merender…'); const r = await X.render(p); isi.puncak = kePuncak(r); isi.dur = r.duration;
+      const m = await mp3(r, 192, x => tulis(`Membuat MP3 ${Math.round(x * 100)}%`)); tulis('Mengunggah…'); isi.audio = await Api.unggah(m);
+      if (gambar) isi.sampul = await Api.unggah(gambar); if (isi.fork) isi.proyek = await Api.unggah(D.bungkus(p));
+      const h = await Api.minta('POST', 'post', isi); lembar.close(); await keluarStudio('lagu-' + h.id); kabar('Lagumu sudah terbit.');
+    } catch (x) { b.disabled = false; tulis('Coba lagi'); kabar(x.status !== undefined ? x.message : 'Gagal menerbitkan. Coba lagi.'); }
+  };
 }
 
 // ---------- putar dan rekam ----------
@@ -408,13 +546,13 @@ async function berhentiRekam() {
     if (r.notes.length) c = klipNada(r.mulai, bar, r.notes.map(n => ingat('rapi') === '0' ? n : { ...n, t: Math.round(n.t * 4) / 4, d: Math.max(.25, Math.round(n.d * 4) / 4) }).filter(n => n.t < bar * 4));
   }
   M.rekam = null; M.posisi = r.mulai; if (P !== p) return;
-  if (c) { lubangi(t, c.start, c.start + X.panjangKlip(P, c)); t.clips.push(c); pilKlip = c.id; catatUbah(); tampakkan(); } else { gambarPapan(); gambarPanel(); }
+  if (c) { lubangi(t, c.start, c.start + X.panjangKlip(P, c)); t.clips.push(c); pilKlip = c.id; catatUbah(); tampakkan(); if (c.buf && t.ap && (t.ap.gaya !== 'mati' || t.ap.geser)) terapkanNada(t); } else { gambarPapan(); gambarPanel(); }
   $('#tb-rekam').setAttribute('aria-pressed', 'false');
 }
 const senyap = b => { let m = 0; for (const x of b.getChannelData(0)) m = Math.max(m, Math.abs(x)); return m < .004; };
 const posRekam = () => { const x = X.posisiKini() - M.rekam.mulai - X.latensiKeluar() / X.detikPerKetuk(P); return x > -.3 ? Math.max(0, x) : null; };
 
-function tabuh(b) { const t = track(); if (t?.type !== 'drum') return; const k = X.kanalTrack(t); bunyiDrum(M.ctx, k, t.inst, b, M.ctx.currentTime, 1); if (M.rekam) { const x = posRekam(); if (x !== null) M.rekam.hits.push([b, x]); } const el = $(`.pads [data-b="${b}"]`); if (el) { el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 110); } }
+function tabuh(b) { const t = track(); if (t?.type !== 'drum') return; const k = X.kanalTrack(t); X.bunyiPad(M.ctx, k, t, b, M.ctx.currentTime); if (M.rekam) { const x = posRekam(); if (x !== null) M.rekam.hits.push([b, x]); } const el = $(`.pads [data-b="${b}"]`); if (el) { el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 110); } }
 const bunyi = new Map();
 function tekanNada(n) {
   const t = track(); if (t?.type !== 'synth' || bunyi.has(n)) return; const k = X.kanalTrack(t);
@@ -430,7 +568,7 @@ function cobaNada(n) { const t = track(), k = X.kanalTrack(t); bunyiNada(M.ctx, 
 // ---------- panel bawah ----------
 function gambarPanel() {
   const el = $('#panel'), t = track(); if (!el) return;
-  const TAB = t ? { audio: [['main', 'Rekam']], drum: [['main', 'Pad'], ['edit', 'Pola']], synth: [['main', 'Tuts'], ['edit', 'Not']] }[t.type].concat([['efek', 'Efek']]) : [];
+  const TAB = t ? { audio: [['main', 'Rekam'], ['nada', 'Nada otomatis']], drum: [['main', 'Pad'], ['edit', 'Pola']], synth: [['main', 'Tuts'], ['edit', 'Not']] }[t.type].concat([['efek', 'Efek']]) : [];
   TAB.push(['mixer', 'Mixer']); if (!TAB.some(x => x[0] === tab)) tab = TAB[0][0];
   const isiLama = $('.isi', el), g = $('.pianoroll,.langkah,.isi', el), sk = el.dataset.k, kini = `${tab}:${pilTrack}:${pilKlip}`, gulir = g && [g.scrollLeft, g.scrollTop];
   el.className = 'panel' + (panelTutup ? ' tutup' : ''); el.dataset.k = kini; el.style.setProperty('--w', t?.color || WARNA[1]);
@@ -439,7 +577,7 @@ function gambarPanel() {
   $('#p-tutup').onclick = () => { panelTutup = !panelTutup; gambarPanel(); };
   if (panelTutup) return;
   const isi = $('.isi', el);
-  if (tab === 'mixer') panelMixer(isi); else if (tab === 'efek') panelEfek(isi, t); else if (t.type === 'audio') panelMik(isi); else if (tab === 'main') t.type === 'drum' ? panelPad(isi, t) : panelTuts(isi, t); else t.type === 'drum' ? panelPola(isi, t) : panelNot(isi, t);
+  if (tab === 'mixer') panelMixer(isi); else if (tab === 'efek') panelEfek(isi, t); else if (tab === 'nada') panelNada(isi, t); else if (t.type === 'audio') panelMik(isi); else if (tab === 'main') t.type === 'drum' ? panelPad(isi, t) : panelTuts(isi, t); else t.type === 'drum' ? panelPola(isi, t) : panelNot(isi, t);
   const g2 = $('.pianoroll,.langkah,.isi', el); if (sk === kini && isiLama && gulir) g2.scrollTo(...gulir);
 }
 const pilihAlat = t => `<select id="alat" aria-label="Bunyi">${Object.entries(t.type === 'drum' ? KIT : ALAT).map(([k, v]) => `<option value="${k}" ${k === t.inst ? 'selected' : ''}>${v.nama}</option>`).join('')}</select>`;
@@ -453,9 +591,32 @@ function panelMik(isi) {
   $('#m-impor').onclick = () => $('#pilih-audio').click();
   $('#m-tes').onclick = async () => { try { await X.bukaMik(); kabar('Mikrofon aktif. Coba bicara, garisnya harus bergerak.'); } catch { kabar('Mikrofon belum bisa dipakai. Cek izin mikrofon di browser.'); } };
 }
+const namaPad = (t, i) => esc(t.inst === 'sampler' ? t.pads?.[BARIS[i]]?.name || `Pad ${i + 1}` : KIT[t.inst].baris[i]);
+function lembarPad(b) {
+  const t = track(), i = BARIS.indexOf(b), ada = t.pads?.[b]; let rek = false, tm;
+  bukaLembar(ada ? ada.name : `Isi pad ${i + 1}`, `<p class="kecil">Rekam bunyi apa saja: tepuk tangan, suara mulut, ketukan meja. Maksimal 15 detik.</p><div class="pilihan"><button id="pd-rekam">${ik('mik')}<span>Rekam</span></button><button id="pd-impor">${ik('impor')}Ambil dari file</button>${ada ? `<button id="pd-hapus">${ik('hapus')}Kosongkan pad</button>` : ''}</div>`);
+  const usai = async () => {
+    if (!rek) return; rek = false; clearTimeout(tm); const h = X.selesaiPotong(-Infinity, 0); X.tutupMik(); if (!h) return lembar.close();
+    const d = h.buf.getChannelData(0); let a = 0, z = d.length - 1; while (a < z && Math.abs(d[a]) < .02) a++; while (z > a && Math.abs(d[z]) < .01) z--;
+    if (z - a < 800) { lembar.close(); return kabar('Tidak ada suara yang terekam.'); } a = Math.max(0, a - 200); z = Math.min(d.length, z + 2000);
+    const n = M.ctx.createBuffer(1, z - a, h.buf.sampleRate); n.copyToChannel(d.slice(a, z), 0); await isiPad(t.id, b, n, `Rekaman ${i + 1}`);
+  };
+  $('#pd-rekam').onclick = async e => {
+    if (rek) return usai(); const el = e.currentTarget; X.berhenti(); try { await X.bukaMik(); } catch { return kabar('Mikrofon belum bisa dipakai. Izinkan mikrofon di browser.'); }
+    X.mulaiPotong(null, false); rek = true; el.classList.add('merekam'); $('span', el).textContent = 'Ketuk untuk berhenti'; tm = setTimeout(usai, 15000);
+  };
+  $('#pd-impor').onclick = () => { imporKe = { tid: t.id, b }; lembar.close(); $('#pilih-audio').click(); };
+  if (ada) $('#pd-hapus').onclick = () => { delete t.pads[b]; lembar.close(); catatUbah(); };
+  lembar.addEventListener('close', () => { if (rek) { rek = false; clearTimeout(tm); X.selesaiPotong(0, 0); X.tutupMik(); } }, { once: true });
+}
+async function isiPad(tid, b, buf, name) { try { const bid = await D.simpanAudio(buf), t = P?.tracks.find(t => t.id === tid); if (!t) return; (t.pads ||= {})[b] = { buf: bid, name }; if (lembar.open) lembar.close(); catatUbah(); tabuh(b); } catch { kabar('Bunyinya gagal disimpan.'); } }
+async function isiPadFile({ tid, b }, f) { try { const x = await X.siap().decodeAudioData(await f.arrayBuffer()); if (x.duration > 60) return kabar('Untuk pad, pakai file di bawah 60 detik.'); await isiPad(tid, b, x, f.name.replace(/\.\w+$/, '').slice(0, 20)); } catch { kabar('Format audio ini tidak bisa dibuka browser. Coba MP3 atau WAV.'); } }
+let aturPad = false;
 function panelPad(isi, t) {
-  isi.classList.add('penuh'); isi.innerHTML = `<div class="alat">${pilihAlat(t)}<span class="kecil kb">Keyboard: tombol 1 sampai 8</span></div><div class="pads">${BARIS.map((b, i) => `<button data-b="${b}">${KIT[t.inst].baris[i]}</button>`).join('')}</div>`;
-  pasangAlat(t); $$('[data-b]', isi).forEach(b => { b.onpointerdown = e => { e.preventDefault(); tabuh(b.dataset.b); }; b.onclick = e => { if (!e.detail) tabuh(b.dataset.b); }; });
+  const smp = t.inst === 'sampler';
+  isi.classList.add('penuh'); isi.innerHTML = `<div class="alat">${pilihAlat(t)}${smp ? `<button class="tb" id="pad-atur" aria-pressed="${aturPad}">${aturPad ? 'Selesai mengatur' : 'Atur pad'}</button>` : ''}<span class="kecil kb">Keyboard: tombol 1 sampai 8</span></div><div class="pads">${BARIS.map((b, i) => `<button data-b="${b}" class="${smp && !t.pads?.[b] ? 'hampa' : ''}">${smp && !t.pads?.[b] ? ik('tambah') : namaPad(t, i)}</button>`).join('')}</div>`;
+  pasangAlat(t); if (smp) $('#pad-atur').onclick = () => { aturPad = !aturPad; gambarPanel(); };
+  $$('[data-b]', isi).forEach(b => { const atur = () => smp && !M.rekam && (aturPad || !t.pads?.[b.dataset.b]); b.onpointerdown = e => { e.preventDefault(); if (!atur()) tabuh(b.dataset.b); }; b.onclick = e => { if (atur()) lembarPad(b.dataset.b); else if (!e.detail) tabuh(b.dataset.b); }; });
 }
 const HITAM = [1, 3, 6, 8, 10];
 function panelTuts(isi, t) {
@@ -482,7 +643,7 @@ function pasangPanjang(c) { $('#pj').onchange = e => { const l = c.pl; c.pl = e.
 function panelPola(isi, t) {
   const c = klipEdit(t); if (!c) return tanpaKlip(isi, t);
   const n = c.pl * 4; isi.classList.add('penuh');
-  isi.innerHTML = `<div class="alat">${pilihAlat(t)}${pilihPanjang(c)}<button class="tb" id="acak">Acak</button><button class="tb" id="kosongkan">Kosongkan</button></div><div class="langkah" data-klip="${c.id}">${BARIS.map((b, i) => `<div><button class="nb" data-coba="${b}">${KIT[t.inst].baris[i]}</button>${Array.from({ length: n }, (_, s) => `<button class="st ${s % 8 < 4 ? '' : 'g'} ${s && s % 16 === 0 ? 'ab' : ''}" data-b="${b}" data-s="${s}" aria-pressed="${!!c.hits[b]?.includes(s)}" aria-label="${KIT[t.inst].baris[i]} langkah ${s + 1}"></button>`).join('')}</div>`).join('')}</div>`;
+  isi.innerHTML = `<div class="alat">${pilihAlat(t)}${pilihPanjang(c)}<button class="tb" id="acak">Acak</button><button class="tb" id="kosongkan">Kosongkan</button></div><div class="langkah" data-klip="${c.id}">${BARIS.map((b, i) => `<div><button class="nb" data-coba="${b}">${namaPad(t, i)}</button>${Array.from({ length: n }, (_, s) => `<button class="st ${s % 8 < 4 ? '' : 'g'} ${s && s % 16 === 0 ? 'ab' : ''}" data-b="${b}" data-s="${s}" aria-pressed="${!!c.hits[b]?.includes(s)}" aria-label="${namaPad(t, i)} langkah ${s + 1}"></button>`).join('')}</div>`).join('')}</div>`;
   pasangAlat(t); pasangPanjang(c);
   $('.langkah', isi).onclick = e => {
     const d = e.target.dataset; if (d.coba) return tabuh(d.coba); if (!d.s) return; const h = c.hits[d.b] ||= [], s = +d.s, i = h.indexOf(s);
@@ -498,7 +659,7 @@ function panelNot(isi, t) {
   isi.classList.add('penuh');
   isi.innerHTML = `<div class="alat">${pilihAlat(t)}${pilihPanjang(c)}<select id="pn" aria-label="Panjang not">${[[.25, '1/16'], [.5, '1/8'], [1, '1/4'], [2, '1/2'], [4, '1 bar']].map(([v, n]) => `<option value="${v}" ${v === panjangNot ? 'selected' : ''}>Not ${n}</option>`).join('')}</select><button class="tb" id="kosongkan">Kosongkan</button><span class="kecil">Ketuk untuk menambah atau menghapus not. Tarik untuk menggeser.</span></div>
     <div class="pianoroll" data-klip="${c.id}"><div class="pr"><div class="nn">${Array.from({ length: hi - lo + 1 }, (_, i) => hi - i).map(n => `<button class="${HITAM.includes(n % 12) ? 'hh' : ''}" data-c="${n}">${KUNCI[n % 12]}${n % 12 ? '' : n / 12 - 1}</button>`).join('')}</div>
-    <div id="kisi" style="width:${w}px;height:${(hi - lo + 1) * H}px;background:repeating-linear-gradient(90deg,#8a5a72 0 1px,transparent 1px ${W * 16}px),repeating-linear-gradient(90deg,#5d3349 0 1px,transparent 1px ${W * 4}px),repeating-linear-gradient(90deg,#3d1c2f 0 1px,transparent 1px ${W}px),linear-gradient(${Array.from({ length: 12 }, (_, i) => { const n = hi - i, k = dalam(n) ? '#4b263b' : '#331627'; return `${k} ${i * H}px ${i * H + H - 1}px,#2b1220 ${i * H + H - 1}px ${i * H + H}px`; }).join(',')}) 0 0/100% ${12 * H}px"></div></div></div>`;
+    <div id="kisi" style="width:${w}px;height:${(hi - lo + 1) * H}px;background:repeating-linear-gradient(90deg,#5a5a63 0 1px,transparent 1px ${W * 16}px),repeating-linear-gradient(90deg,#2f2f34 0 1px,transparent 1px ${W * 4}px),repeating-linear-gradient(90deg,#202024 0 1px,transparent 1px ${W}px),linear-gradient(${Array.from({ length: 12 }, (_, i) => { const n = hi - i, k = dalam(n) ? '#26262b' : '#19191c'; return `${k} ${i * H}px ${i * H + H - 1}px,#141416 ${i * H + H - 1}px ${i * H + H}px`; }).join(',')}) 0 0/100% ${12 * H}px"></div></div></div>`;
   pasangAlat(t); pasangPanjang(c); $('#pn').onchange = e => panjangNot = +e.target.value; $('#kosongkan').onclick = () => { c.notes = []; catatUbah(); };
   const K = $('#kisi'), letak = (el, n) => { el.style.cssText = `left:${n.t * 4 * W}px;top:${(hi - n.n) * H + 1}px;width:${Math.max(8, n.d * 4 * W - 1)}px`; };
   const pasang = n => { const el = document.createElement('div'); el.className = 'not'; letak(el, n); el._n = n; K.append(el); };
@@ -569,9 +730,9 @@ addEventListener('blur', () => { for (const n of [...bunyi.keys()]) lepasNada(n)
 
 // ---------- mulai ----------
 if (!await D.buka()) setTimeout(() => kabar('Penyimpanan browser tidak aktif. Lagu akan hilang saat halaman ditutup.'), 500);
-if (ingat('pernah') !== '1' && !(await D.semuaProyek()).length) { ingat('pernah', '1'); const p = laguContoh(); await D.simpanProyek(p); await studio(p); } else {
-  const p = ingat('buka') && await D.ambilProyek(ingat('buka')); p ? await studio(p) : await beranda();
-}
+await Api.mulai();
+Sos.mulai({ $, $$, esc, ik, app, lembar, bukaLembar, kabar, pustaka, lembarBaru, forkLagu, studio, diStudio: () => !!P, keluarStudio, proyekTerakhir: async () => { const p = ingat('buka') && await D.ambilProyek(ingat('buka')); if (p) await studio(p); return !!p; } });
+await Sos.awal();
 requestAnimationFrame(frame);
 D.bersihkan().catch(() => {});
 if ('serviceWorker' in navigator && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});

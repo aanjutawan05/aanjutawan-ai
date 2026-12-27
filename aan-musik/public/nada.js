@@ -27,6 +27,16 @@ export function deteksi(x, sr) {
   return { f0: halus, hop: hop * q };
 }
 
+export const GAYA = {
+  mati: { nama: 'Mati' }, alami: { nama: 'Alami', kuat: .5 }, modern: { nama: 'Modern', kuat: .85 }, robot: { nama: 'Robot', kuat: 1 },
+  dua: { nama: 'Dua suara', kuat: .85, dua: -12 }, berat: { nama: 'Berat', kuat: .6, geser: -5 }, tinggi: { nama: 'Tinggi', kuat: .6, geser: 5 },
+};
+export function gayakan(x, sr, o) { // o: { gaya, kunci, tangga, geser }
+  const g = GAYA[o.gaya] || GAYA.mati, geser = (g.geser || 0) + (o.geser || 0), dasar = { kunci: o.kunci, tangga: o.tangga, kuat: g.kuat || 0 }, y = luruskan(x, sr, { ...dasar, geser });
+  if (g.dua) { const z = luruskan(x, sr, { ...dasar, geser: geser + g.dua }); for (let i = 0; i < y.length; i++) y[i] = y[i] * .75 + z[i] * .5; }
+  return y;
+}
+
 const midi = f => 69 + 12 * Math.log2(f / 440);
 export function terdekat(m, kunci, tangga) {
   let baik = Math.round(m), jarak = 99;
