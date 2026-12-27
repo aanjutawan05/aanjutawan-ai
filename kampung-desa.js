@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { jenisOsm, jenisTempat, JENIS_T } from './public/kampung/js/jenis.js';
-const SUMBER = (process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter').split(','), UMUR = 60 * 864e5, KODE = /^\d{2}\.\d{2}\.\d{2}\.\d{4}$/;
+const SUMBER = (process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter').split(','), UMUR = 14 * 864e5, KODE = /^\d{2}\.\d{2}\.\d{2}\.\d{4}$/;
 const km = (a, b) => 111.2 * Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180)), rata = s => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
 const wilayah = new Map(); // berkas provinsi yang sama dengan yang dipakai game
 function desa(kode, data) {
@@ -61,6 +61,6 @@ export function tempatDesa({ folder, data, daftar, batas }) {
       if (!jalan.has(kode) && antre < 12 && Date.now() - (gagal.get(kode) || 0) > 6e5 && !batas(req)) { antre++; const p = giliran.then(() => ambil(kode, d)).finally(() => { antre--; jalan.delete(kode); }); p.catch(() => {}); giliran = p.then(() => {}, () => {}); jalan.set(kode, p); }
       if (jalan.has(kode)) { try { v = await jalan.get(kode); } catch { baru = !v; } } else baru = !v;
     }
-    const punya = milik.map(t => { const q = v?.c && Number.isFinite(t.lat) ? meter(v.c, t).map(Math.round) : null; return { n: t.n, j: jenisTempat(t.n, t.jt || t.j), m: 1, ...(q && { x: q[0], z: q[1] }) }; }), nm = new Set(punya.map(t => rata(t.n))); res.setHeader('Cache-Control', baru ? 'no-store' : 'private, max-age=900'); res.json({ peta: v?.p?.j?.length ? v.p : null, tempat: [...punya, ...(v?.a || []).filter(t => !nm.has(rata(t.n)))], lengkap: !baru });
+    const punya = milik.map(t => { const q = v?.c && Number.isFinite(t.lat) ? meter(v.c, t).map(Math.round) : null; return { n: t.n, j: jenisTempat(t.n, t.jt || t.j), m: 1, ...(q && { x: q[0], z: q[1] }) }; }), nm = new Set(punya.map(t => rata(t.n))); res.setHeader('Cache-Control', baru ? 'no-store' : 'private, max-age=900'); res.json({ pusat: v?.c || null, peta: v?.p?.j?.length ? v.p : null, tempat: [...punya, ...(v?.a || []).filter(t => !nm.has(rata(t.n)))], lengkap: !baru });
   };
 }

@@ -96,3 +96,7 @@ kbd{font:700 14px Figtree,sans-serif;background:var(--garis);border-radius:6px;p
 
 #kilat{position:fixed;inset:0;z-index:11;background:#fff;opacity:0;pointer-events:none}#kilat.nyala{animation:kilat .5s ease-out}@keyframes kilat{0%{opacity:.9}100%{opacity:0}}
 .isi.wisata{display:flex;flex-direction:column;gap:10px;min-height:0;flex:1;overflow:hidden}.wisata-cari{padding:12px 14px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.wisata-cari select{min-height:46px;border:2px solid var(--garis);border-radius:12px;background:#fff;font:inherit;font-size:16px;padding:0 10px;min-width:0;width:100%}.isi.wisata .daftar{min-height:min(46vh,420px)}
+
+.tautan-luar{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:12px}.tautan-luar a{display:grid;align-content:center;gap:2px;min-height:52px;padding:9px 14px;border:2px solid var(--garis);border-radius:12px;color:inherit;text-decoration:none}.tautan-luar a:hover,.tautan-luar a:focus-visible{border-color:currentColor}.tautan-luar small{opacity:.75}
+#dialog:has(.peta-desa) .pilihan{min-height:0;flex-shrink:0}@media (max-width:560px){#dialog:has(.peta-desa) .peta-gulir{height:min(40vh,420px)}}
+@media (min-width:561px){#dialog:has(.peta-desa) .peta-gulir{height:clamp(150px,calc(92vh - 300px),560px)}}@media (max-height:480px){#dialog:has(.peta-desa) .isi{display:flex;flex-direction:column}#dialog:has(.peta-desa) .isi>*{flex-shrink:0}#dialog:has(.peta-desa) .tautan-luar{order:-1;margin:0 0 10px}}
