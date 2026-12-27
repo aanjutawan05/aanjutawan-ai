@@ -1,0 +1,33 @@
+{
+ "id": "/kampung/",
+ "name": "Kampung Indonesia",
+ "short_name": "Kampung",
+ "description": "Game 3D kehidupan kampung di 83.762 desa dan kelurahan Indonesia.",
+ "lang": "id",
+ "start_url": "/kampung/",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#0b6477",
+ "theme_color": "#0b6477",
+ "categories": [
+  "games"
+ ],
+ "icons": [
+  {
+   "src": "ikon/192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "ikon/512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "ikon/512m.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

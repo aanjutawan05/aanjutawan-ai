@@ -14,6 +14,7 @@ import { cuacaDesa } from './kampung-cuaca.js';
 import { tempatDesa } from './kampung-desa.js';
 import { simpananGame, semuaSimpanan, pulihkanSimpanan } from './kampung-simpanan.js';
 import { kampungBersama } from './kampung-online.js';
+import { ALASAN, bukaLaporan, semuaWarga, pulihkanWarga } from './kampung-warga.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -509,6 +510,10 @@ app.post('/api/admin/instagram', needAdmin, async (req, res) => {
   if (!secret) return res.status(400).json({ error: 'Instagram App Secret wajib diisi.' });
   db.instagram = { id, secret }; await persist(); res.json({ ok: true, aktif: true });
 });
+// laporan antarpemain di game; larangan berlaku untuk bermain bersama, bukan untuk akun
+const laporanGame = bukaLaporan(DATA_DIR), isiLaporan = () => { const o = laporanGame.semua(); return { l: o.l.map(({ dari, ...q }) => ({ ...q, alasan: ALASAN[q.alasan] || q.alasan })), larang: o.larang }; };
+app.get('/api/admin/laporan', needAdmin, (req, res) => res.json(isiLaporan()));
+app.post('/api/admin/laporan', needAdmin, (req, res) => laporanGame.putuskan(String(req.body.i || ''), String(req.body.aksi || ''), Number(req.body.hari)) ? res.json(isiLaporan()) : res.status(400).json({ error: 'Perintah tidak valid.' }));
 app.post('/api/admin/tempat', needAdmin, async (req, res) => {
   const r = await bacaDaftar(String(req.body.teks || '').slice(0, 60000), db.tempat || []); if (r.salah.length) return res.status(400).json({ error: r.salah.slice(0, 4).join('. ') });
   db.tempat = r.hasil; await persist(); res.json({ jumlah: r.hasil.length });
@@ -542,7 +547,7 @@ app.post('/api/admin/payment', needAdmin, async (req, res) => {
 // unduh seluruh data (akun, pesanan, pengaturan) sebagai satu file JSON
 app.get('/api/admin/backup', needAdmin, (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="aanjutawan-backup-${new Date().toISOString().slice(0, 10)}.json"`);
-  res.type('application/json').send(JSON.stringify({ ...db, simpananGame: semuaSimpanan(DATA_DIR) }, null, 1));
+  res.type('application/json').send(JSON.stringify({ ...db, simpananGame: semuaSimpanan(DATA_DIR), wargaGame: semuaWarga(DATA_DIR) }, null, 1));
 });
 // pulihkan dari file backup; data saat ini disimpan dulu ke folder backups
 app.post('/api/admin/restore', needAdmin, async (req, res) => {
@@ -550,7 +555,7 @@ app.post('/api/admin/restore', needAdmin, async (req, res) => {
   if (!Array.isArray(b.users) || !Array.isArray(b.orders) || !b.users.every(u => u && u.id && u.email && u.pass)) return res.status(400).json({ error: 'File ini bukan backup Aanjutawan Ai yang valid.' });
   if (!b.users.some(u => u.admin)) return res.status(400).json({ error: 'Backup tidak berisi akun admin, jadi tidak dipulihkan.' });
   try { fs.mkdirSync(BACKUP_DIR, { recursive: true }); fs.writeFileSync(path.join(BACKUP_DIR, `sebelum-pulih-${Date.now()}.json`), JSON.stringify(db)); } catch (e) { return res.status(500).json({ error: 'Gagal menyimpan data saat ini sebelum memulihkan.' }); }
-  const { simpananGame: sg, ...isi } = b; db = Object.assign(JSON.parse(EMPTY_DB), isi); await persist(); try { pulihkanSimpanan(DATA_DIR, sg); } catch (e) { return res.status(500).json({ error: 'Akun dan pesanan sudah pulih, tetapi kemajuan game gagal dipulihkan.' }); }
+  const { simpananGame: sg, wargaGame: wg, ...isi } = b; db = Object.assign(JSON.parse(EMPTY_DB), isi); await persist(); try { pulihkanSimpanan(DATA_DIR, sg); pulihkanWarga(DATA_DIR, wg); } catch (e) { return res.status(500).json({ error: 'Akun dan pesanan sudah pulih, tetapi kemajuan game gagal dipulihkan.' }); }
   res.json({ ok: true, users: db.users.length, orders: db.orders.length });
 });
 // link reset manual untuk dikirim admin lewat WhatsApp

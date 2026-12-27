@@ -13,7 +13,7 @@ export function panel({ judul, sub = '', html = '', tombol = [], tutup: tf = nul
   tutupF = tf; dlg.querySelector('.x')?.addEventListener('click', tutup); dlg.querySelectorAll('.pilihan button').forEach(b => b.onclick = () => { bunyi.klik(); const f = tombol[b.dataset.i].f; if (!f || !f()) { if (dlg.contains(b)) tutup(); } }); (dlg.querySelector('.pilihan .utama') || dlg.querySelector('button'))?.focus({ preventScroll: true }); return dlg.querySelector('.isi');
 }
 dlg.addEventListener('pointerdown', e => { if (e.target === dlg && dlg.querySelector('.x')) tutup(); });
-let tK; export function kabar(t, jenis = '') { const k = $('#kabar'); k.textContent = t; k.className = 'tampil ' + jenis; clearTimeout(tK); tK = setTimeout(() => k.className = '', 3400); }
+let tK; export function kabar(t, jenis = '') { const k = $('#kabar'); k.textContent = t; k.className = 'tampil ' + jenis; clearTimeout(tK); tK = setTimeout(() => k.className = '', Math.max(3400, t.length * 62)); }
 export async function redup(teks, f) { const r = $('#redup'); r.firstElementChild.textContent = teks; r.className = 'tampil'; await new Promise(q => setTimeout(q, 550)); await f?.(); await new Promise(q => setTimeout(q, 650)); r.className = ''; }
 
 // ---------- peta pemilih desa ----------

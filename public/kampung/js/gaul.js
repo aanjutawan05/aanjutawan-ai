@@ -93,7 +93,7 @@ export function buatGaul(K) {
   }
   function suitPemain(q) { const jw = {}; let bangun = null; suitO = { i: q.i, terima(r, c) { jw[r] = c; bangun?.(); } }; mainSuit(q.nama, async (r, c) => { K.kirim(q.i, 'suit', `${r}:${c}`); const h = Date.now() + 25000; while (jw[r] === undefined && Date.now() < h && pemain.has(q.i)) await Promise.race([jeda(1000), new Promise(ok => { bangun = ok; })]); return jw[r] ?? null; }, (h, batal) => { suitO = null; if (!batal) K.ubah({ senang: 8 }); }); }
   function pesan(s) {
-    if (K.S().sembunyi.includes(s.i)) return; const q = pemain.get(s.i), [v, x] = s.v.split(':');
+    if (K.S().sembunyi.includes(s.i)) return; const q = pemain.get(s.i), [v, x] = s.v.split(':'); if (K.warga().pesan(s, tanya)) return;
     if (s.t === 'ajak' && AJAK[v] && q) return tanya(`${q.nama} mengajakmu ${AJAK[v]}.`, () => { const g = GERAK[v], a = ((K.yaw() * 57.3) % 360 + 360) % 360 | 0, p = pemain.get(s.i); if (!p) return kabar('Pemain itu sudah pergi.'); if (g?.samping && !K.dudukS()) K.arah(a / 57.3); K.kirim(s.i, 'terima', `${v}:${a}`); mulai(p, v, a / 57.3, false); }, () => K.kirim(s.i, 'tolak', v));
     if (s.t === 'ikut') { const [j, kode] = s.v.split(':'); if (K.bisaIkut(j)) tanya(`${s.dari} mengajakmu bepergian bersama. Ongkosmu ditanggung.`, () => K.ikutNaik(j, kode)); return; }
     const cocok = ajakanku && ajakanku.i === s.i && ajakanku.id === v && waktu < ajakanku.h;
