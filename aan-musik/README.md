@@ -17,7 +17,7 @@ Semua bunyi disintesis oleh aplikasi ini, tanpa sampel milik pihak lain. MP3 dib
 
 ## Menjalankan
 
-Butuh Node.js 20 atau lebih baru. Tidak ada paket yang perlu dipasang.
+Butuh Node.js 22.13 atau lebih baru. Tidak ada paket yang perlu dipasang.
 
 ```bash
 npm start
@@ -27,7 +27,7 @@ Buka `http://localhost:3100`. Di cPanel: **Setup Node.js App**, Application root
 
 - **Mikrofon hanya jalan lewat HTTPS** (atau localhost).
 - **Akun pertama yang mendaftar menjadi admin**, jadi daftar segera setelah online. Admin bisa menghapus lagu dan komentar siapa pun.
-- Jalankan satu proses saja, karena data disimpan di satu file.
+- Aman dijalankan beberapa proses sekaligus (Hostinger melakukannya), karena data disimpan di SQLite dengan penguncian.
 - Kalau `public/` dipasang di hosting statis tanpa server, studio tetap jalan, tapi bagian komunitas hanya tersimpan di perangkat masing-masing.
 
 ## Tempat penyimpanan
