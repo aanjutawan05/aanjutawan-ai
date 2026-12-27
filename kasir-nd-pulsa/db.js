@@ -84,6 +84,15 @@ try { db.exec('ALTER TABLE item ADD COLUMN potong INTEGER NOT NULL DEFAULT 0'); 
 // nota yang membuat data pelanggan ini secara otomatis (0 = ditambah atau sudah diubah manual)
 try { db.exec('ALTER TABLE pelanggan ADD COLUMN dari_trx INTEGER NOT NULL DEFAULT 0'); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }
 
+// nomor tambahan: satu pelanggan boleh punya banyak nomor. Nomor pertamanya tetap di tabel pelanggan
+db.exec(`CREATE TABLE IF NOT EXISTS nomor_lain (
+  id INTEGER PRIMARY KEY, pelanggan_id INTEGER NOT NULL REFERENCES pelanggan(id), jenis TEXT NOT NULL, nomor TEXT NOT NULL,
+  catatan TEXT NOT NULL DEFAULT '', dari_trx INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS i_nl_plg ON nomor_lain(pelanggan_id);
+CREATE INDEX IF NOT EXISTS i_nl_no ON nomor_lain(nomor);
+CREATE TABLE IF NOT EXISTS janji (
+  pelanggan_id INTEGER NOT NULL REFERENCES pelanggan(id), usaha TEXT NOT NULL, tgl TEXT NOT NULL, PRIMARY KEY (pelanggan_id, usaha));`); // janji: tanggal janji bayar utang
+
 // tutup kasir per shift: uang yang diserahkan ke owner dan nama shiftnya
 for (const k of ["setor INTEGER NOT NULL DEFAULT 0", "shift TEXT NOT NULL DEFAULT ''"]) {
   try { db.exec(`ALTER TABLE tutup ADD COLUMN ${k}`); } catch (e) { if (!/duplicate column/.test(e.message)) throw e; }

@@ -283,3 +283,70 @@ test('makanan & minuman terpisah penuh dari konter: produk, kas, laporan, utang,
   assert.equal((await q(a, 'PUT', `/produk/${p.id}`, { ...isi, foto: '' })).kode, 200); assert.equal((await fetch(URL_.replace('/api', p.foto))).status, 404);
   const nama = (await a('GET', '/awal')).d.toko.nama; assert.notEqual((await q(a, 'GET', '/awal')).d.toko.nama, nama);
 });
+const plgDari = async id => (await a('GET', '/pelanggan')).d.find(p => p.id === id);
+test('satu pelanggan banyak nomor: nomor baru masuk ke orangnya, dan ikut terhapus bila notanya batal', async () => {
+  const id = (await k('POST', '/pelanggan', { nama: 'Bu Siti', hp: '081277770001', jenis: 'pln', nomor: '14100000001', lain: [{ jenis: 'bank', nomor: '1234-567', catatan: 'BCA' }, { jenis: 'hp', nomor: '+6281277770002' }, { jenis: 'hp', nomor: '081277770001' }, { jenis: 'bank', nomor: '' }] })).d.id;
+  assert.deepEqual((await plgDari(id)).lain, [{ jenis: 'bank', nomor: '1234567', catatan: 'BCA' }, { jenis: 'hp', nomor: '081277770002', catatan: '' }], 'nomor yang sama atau kosong tidak disimpan');
+  assert.equal((await k('POST', '/pelanggan', { nama: 'X', lain: [{ jenis: 'pin', nomor: '1' }] })).kode, 400);
+  const pulsa = { id: P('Telkomsel 10.000') }, tf = { id: P('Transfer Bank'), nominal: 50000, admin: 5000, penerima: 'Bu Siti' }, jml = async () => (await a('GET', '/pelanggan')).d.length, n = await jml();
+  await jual(k, { item: [{ ...pulsa, tujuan: '081277770002' }] }); assert.equal(await jml(), n, 'nomor tambahan dikenali');
+  const t = (await jual(k, { item: [{ ...tf, tujuan: '998877', bank: 'BRI', plg: id }, { ...pulsa, tujuan: '081277770003', penerima: 'Bu Siti', plg: id }] })).d; assert.equal(t.pelanggan_baru, 0); assert.equal(await jml(), n);
+  assert.deepEqual((await plgDari(id)).lain.slice(2), [{ jenis: 'bank', nomor: '998877', catatan: 'BRI' }, { jenis: 'hp', nomor: '081277770003', catatan: '' }]);
+  assert.equal((await a('GET', '/pelanggan/' + id)).d.trx.length, 2, 'riwayat mengikuti semua nomornya');
+  await jual(k, { item: [{ ...tf, tujuan: '554433', bank: 'BNI', penerima: 'Orang Lain', plg: id }] }); assert.equal(await jml(), n + 1, 'nama berbeda tetap jadi data sendiri');
+  await a('POST', `/trx/${t.id}/batal`, { alasan: 'salah' }); assert.equal((await plgDari(id)).lain.length, 2);
+  await k('PUT', '/pelanggan/' + id, { nama: 'Bu Siti', hp: '081277770001' }); assert.equal((await plgDari(id)).lain.length, 2, 'tidak dikirim berarti tidak diubah');
+  await k('PUT', '/pelanggan/' + id, { nama: 'Bu Siti', hp: '081277770001', lain: [] }); assert.equal((await plgDari(id)).lain.length, 0);
+});
+test('gabung data dobel: nomor, utang, dan riwayat jadi satu', async () => {
+  const buat = async o => (await k('POST', '/pelanggan', { nama: 'Pak Dobel', ...o })).d.id, x = await buat({ hp: '081266660001' }), y = await buat({ hp: '081266660002', jenis: 'pln', nomor: '14200000001' }), z = await buat({ jenis: 'bank', nomor: '7788', catatan: 'BCA', lain: [{ jenis: 'game', nomor: '55', catatan: 'ML' }] });
+  const utang = id => jual(k, { metode: 'utang', bayar: 0, pelanggan_id: id, janji: id === x ? '2027-03-01' : '2027-02-01', item: [{ id: P('Telkomsel 10.000'), tujuan: '081266660009', penerima: 'Tujuan Lain' }] });
+  await utang(x); await utang(y); assert.equal((await k('POST', '/pelanggan/gabung', { ke: x, dari: [y, z] })).kode, 403); assert.equal((await a('POST', '/pelanggan/gabung', { ke: x, dari: [x] })).kode, 400);
+  assert.equal((await a('POST', '/pelanggan/gabung', { ke: x, dari: [y, z, y] })).kode, 200); const p = await plgDari(x);
+  assert.deepEqual([p.utang, p.janji, p.jenis, p.nomor, p.lain.map(n => n.nomor)], [24000, '2027-02-01', 'pln', '14200000001', ['081266660002', '7788', '55']]);
+  assert.equal(await plgDari(y), undefined); assert.equal(await plgDari(z), undefined);
+  assert.equal((await k('POST', `/pelanggan/${x}/bayar`, { jumlah: 24000, akun_id: akun[0].id })).d.sisa, 0); assert.equal((await plgDari(x)).janji, null, 'lunas menghapus janji');
+});
+test('janji bayar utang', async () => {
+  const id = (await k('POST', '/pelanggan', { nama: 'Pengutang' })).d.id, item = [{ id: P('Telkomsel 10.000'), tujuan: '081255550001', penerima: 'Lain' }];
+  assert.equal((await k('PUT', `/pelanggan/${id}/janji`, { tgl: '2027-01-05' })).kode, 400, 'tanpa utang');
+  assert.equal((await jual(k, { metode: 'utang', bayar: 0, pelanggan_id: id, janji: '2027-13-45', item })).kode, 400);
+  const t = (await jual(k, { metode: 'utang', bayar: 0, pelanggan_id: id, janji: '2020-01-05', item })).d;
+  let b = (await a('GET', '/beranda')).d.piutang; assert.deepEqual([b[0].id, b[0].janji], [id, '2020-01-05'], 'yang lewat janji paling atas');
+  assert.equal((await a('GET', '/pelanggan?usaha=dagang')).d.find(p => p.id === id).janji, null, 'janji terpisah per usaha');
+  await k('PUT', `/pelanggan/${id}/janji`, { tgl: '' }); assert.equal((await plgDari(id)).janji, null);
+  await k('PUT', `/pelanggan/${id}/janji`, { tgl: '2027-01-05' }); await a('POST', `/trx/${t.id}/batal`, { alasan: 'x' }); assert.equal((await plgDari(id)).janji, null);
+});
+test('ulangi pembelian: barang terakhir tanpa dobel, tanpa modal', async () => {
+  const id = (await k('POST', '/pelanggan', { nama: 'Langganan', hp: '081244440001' })).d.id, x = { id: P('Telkomsel 10.000'), tujuan: '081244440001' };
+  await jual(k, { item: [x] }); await jual(k, { item: [x, { id: P('Transfer Bank'), tujuan: '4455', bank: 'BRI', penerima: 'Langganan', plg: id, nominal: 75000, admin: 5000 }] }); await jual(k, { item: [{ ...x, tujuan: '081244449999' }] });
+  const l = (await k('GET', `/pelanggan/${id}/ulang`)).d; assert.deepEqual(l.map(i => [i.nama, i.nominal]), [['Transfer Bank', 75000], ['Telkomsel 10.000', 0]]); assert.equal('modal' in l[0], false);
+});
+test('transaksi saat internet mati: waktu asli dipakai, harga dicek, tidak dobel', async () => {
+  const item = [{ id: P('Telkomsel 10.000'), tujuan: '081244440001' }], kirim = o => jual(k, { item, ...o }), jam = 3600e3;
+  assert.equal((await kirim({ total_luring: 11000 })).kode, 409); const t = (await kirim({ total_luring: 12000, kunci: 'luring-1' })).d;
+  assert.equal((await kirim({ total_luring: 12000, usia: 9 * jam, kunci: 'luring-1' })).d.id, t.id);
+  const lama = async u => Math.abs(Math.round((Date.now() - (await kirim({ total_luring: 12000, usia: u })).d.waktu) / jam)); assert.deepEqual([await lama(8 * 24 * jam), await lama(-jam), await lama('x')], [0, 0, 0]);
+  const r = (await k('GET', '/tutup')).d.kini.sistem; assert.equal((await k('POST', '/tutup', { fisik: r, sistem: r })).kode, 200); await new Promise(r => setTimeout(r, 5));
+  await new Promise(r => setTimeout(r, 400)); const w = (await kirim({ total_luring: 12000, usia: 300 })).d.waktu; assert.ok(Date.now() - w >= 300, 'waktu asli dipakai');
+  assert.equal(await lama(2 * jam), 0, 'yang lebih tua dari tutup kasir masuk ke masa sekarang');
+  const s = await fetch(URL_.replace('/api', '/luring.js')), isi = await s.text(); assert.match(s.headers.get('content-type'), /javascript/); assert.match(isi, /"inti":\["\/kasir","\/app\.css\?v=\w+","\/app\.js\?v=\w+"\]/);
+});
+test('cadangan Google Drive: hanya owner, kode rahasia tidak bocor, isinya bisa dipulihkan', async () => {
+  const vm = await import('node:vm'), zlib = await import('node:zlib'), { DatabaseSync } = await import('node:sqlite'), asli = globalThis.fetch, URLG = 'https://script.google.com/macros/s/AKtes_1-2/exec';
+  assert.equal((await k('GET', '/cadang')).kode, 403); const { skrip } = (await a('GET', '/cadang')).d;
+  assert.equal((await a('PUT', '/cadang', { url: 'https://contoh.com/exec' })).kode, 400); assert.equal((await a('POST', '/cadang')).kode, 400);
+  // Google Drive tiruan yang menjalankan skrip aslinya
+  const berkas = [], folder = { createFile: b => { const f = { ...b, id: Math.random(), getName: () => b.nama, getId: () => f.id, setTrashed: () => berkas.splice(berkas.indexOf(f), 1) }; berkas.push(f); return f; }, getFiles: () => { const l = [...berkas]; return { hasNext: () => l.length > 0, next: () => l.shift() }; } };
+  const g = vm.createContext({ ContentService: { MimeType: {}, createTextOutput: t => ({ setMimeType: () => t }) }, Utilities: { base64Decode: s => Buffer.from(s, 'base64'), newBlob: (isi, tipe, nama) => ({ isi, nama }) }, DriveApp: { getFoldersByName: () => ({ hasNext: () => false }), createFolder: () => folder } }); vm.runInContext(skrip, g);
+  let mati = false; globalThis.fetch = async (u, o) => { if (u !== URLG) return asli(u, o); if (mati) throw new Error('putus'); return new Response(g.doPost({ postData: { contents: o.body } })); };
+  try {
+    for (let i = 1; i <= 31; i++) folder.createFile({ nama: `kasir-2020-01-${String(i).padStart(2, '0')}.db.gz` });
+    let c = (await a('PUT', '/cadang', { url: URLG })).d; assert.ok(c.berhasil); assert.equal(c.skrip, undefined); await a('POST', '/cadang');
+    assert.equal(berkas.length, 30); const f = berkas.at(-1), file = path.join(process.env.DATA_DIR, 'pulih.db'); fs.writeFileSync(file, zlib.gunzipSync(f.isi));
+    const p = new DatabaseSync(file); assert.ok(p.prepare('SELECT COUNT(*) n FROM trx').get().n > 0); p.close(); fs.rmSync(file);
+    const awal = JSON.stringify((await k('GET', '/awal')).d); assert.ok(!/cadang|AKtes/.test(awal)); assert.ok(!JSON.stringify((await a('GET', '/awal')).d).includes('cadang_kode'));
+    mati = true; c = (await a('POST', '/cadang')).d; assert.equal(c.pesan, 'Google tidak bisa dihubungi.'); assert.ok(c.gagal >= c.berhasil); assert.equal((await a('GET', '/beranda')).d.cadang.pesan, c.pesan);
+    assert.equal(fs.readdirSync(process.env.DATA_DIR).filter(x => /^kirim-/.test(x)).length, 0);
+  } finally { globalThis.fetch = asli; await a('PUT', '/cadang', { url: '' }); }
+});

@@ -33,6 +33,14 @@ Sesi keduanya terpisah. Owner yang membuka kasir lewat tombol Buka kasir hanya m
 
 Semua data ada di `kasir.db` (SQLite). Cadangan harian disimpan 14 hari di folder `backup`. Pemilik bisa mengunduh cadangan dari menu Pengaturan. Untuk memulihkan: matikan aplikasi, ganti `kasir.db` dengan file cadangan, lalu nyalakan lagi.
 
+### Salinan ke Google Drive
+
+Pengaturan owner, bagian Cadangan data, tombol Pasang. Owner membuat aplikasi web Google Apps Script dari skrip yang disediakan di sana, lalu menempelkan alamat `/exec`-nya. Server mengirim salinan (`.db.gz`) sekali sehari ke folder "Cadangan Kasir ND PULSA" dan menyimpan 30 file terakhir. Bila gagal, dicoba lagi tiap jam dan muncul peringatan di Beranda. Untuk memulihkan, ekstrak file `.gz` lebih dulu, lalu ganti `kasir.db` seperti di atas.
+
+## Saat internet mati
+
+Halaman kasir tetap terbuka (service worker `luring.js`) selama pernah dibuka dan masuk saat ada internet. Transaksi disimpan di browser perangkat itu dan dikirim sendiri setelah tersambung, dengan kunci yang sama supaya tidak tercatat dua kali. Waktu aslinya dipakai bila belum lewat 7 hari dan sesudah tutup kasir terakhir. Bila server menolak (misalnya harga berubah atau stok habis), transaksinya ditandai untuk diperiksa kasir. Tutup kasir dan keluar akun menunggu antrean kosong. Data browser jangan dihapus sebelum semuanya terkirim.
+
 ## Cara hitung
 
 - Penjualan digital menambah kas atau rekening penerima dan mengurangi saldo server sebesar modal.
@@ -44,6 +52,9 @@ Semua data ada di `kasir.db` (SQLite). Cadangan harian disimpan 14 hari di folde
 - Pembatalan mengembalikan saldo dan stok, tetapi riwayatnya tidak dihapus.
 - Nomor pada transaksi (HP, meter, rekening, e-wallet, ID game) tersimpan otomatis ke data pelanggan. Nomor yang sudah ada hanya dilengkapi, tidak ditimpa. Bila notanya dibatalkan, pelanggan yang baru dibuat oleh nota itu ikut dihapus.
 - Ketik nama pelanggan di kolom cari Kasir atau di form transaksi, lalu pilih orangnya: nomornya terisi sendiri. Form hanya menawarkan jenis nomor yang sesuai layanannya (misalnya nomor meter untuk token PLN, rekening untuk transfer).
+- Satu pelanggan bisa punya banyak nomor (tabel `nomor_lain`). Data dobel digabung owner di menu Pelanggan; penggabungan tidak bisa dibatalkan.
+- Setelah pelanggan dipilih di Kasir, pembelian terakhirnya bisa diulang dengan sekali tekan. Riwayat juga punya tombol Ulangi transaksi. Harga produk memakai harga sekarang; admin memakai nilai nota lama.
+- Utang bisa diberi tanggal janji bayar. Yang lewat janji tampil paling atas di Beranda owner.
 
 Font Archivo: SIL Open Font License (`public/assets/archivo.LICENSE.txt`).
 

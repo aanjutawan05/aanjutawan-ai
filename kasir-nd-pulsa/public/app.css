@@ -246,3 +246,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .kelola .lencana{align-self:flex-start;margin:0 1px 7px;white-space:normal}.kelola .tmb{width:100%}.kelola .tmb+.tmb{margin-top:5px;background:#fff;box-shadow:inset 0 0 0 1px var(--garis)}
 @media(max-width:860px){.kelola .lencana{font-size:11px;padding:2px 6px}}
 .kelola .pr h3{flex:none}.kelola .pr>.tmb:first-of-type{margin-top:auto}
+.luring{display:flex;justify-content:space-between;gap:12px;width:100%;padding:10px 16px;border:0;background:var(--kuning2);color:inherit;font-size:14px;text-align:left;line-height:1.35}.luring[hidden]{display:none}.luring.m{background:var(--merah2)}.luring u{font-weight:650;white-space:nowrap}
+#nlain{display:grid;gap:8px}#nlain:empty{display:none}.nlain{display:grid;grid-template-columns:1fr 1.2fr auto;gap:6px}.nlain select,.nlain input{min-width:0;width:100%}.nlain [data-l=catatan]{grid-column:1/3;grid-row:2}.nlain button{grid-row:1/3;grid-column:3}
+.gab{align-items:flex-start}.gab span{display:grid;gap:2px}.gab small{color:var(--redup)}.gab small.min{color:#8D1A11}
+#skrip{width:100%;font:12px/1.4 monospace}
