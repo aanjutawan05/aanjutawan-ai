@@ -3,14 +3,14 @@ import * as T from '../vendor/three.js';
 import { Pahat } from './bangunan.js';
 import { bahan } from './bahan.js';
 import { acak } from './data.js';
-import { nada, gong, bunyi } from './suara.js';
+import { nada, gong, bunyi, azan, jarakAzan, hentiAzan } from './suara.js';
 import { hariRaya, waktuSalat } from './hariraya.js';
 import { bangunSemarak, bangunKios, tempatKios } from './semarak.js';
 import { lahanDesa } from './guyub.js';
 
 const TETAP = ['tani', 'makan', 'baca', 'tepuk', 'duduk'], JML_KIOS = 9, f2 = h => `${String(h | 0).padStart(2, '0')}.${String(h % 1 * 60 | 0).padStart(2, '0')}`;
 export function buatAcara(K) {
-  const { pos, kabar, rp } = K; let adegan = null, tCek = 0, salatLalu = null, tKembang = 0, kiosD = null, umumkan = ''; const uji = {};
+  const { pos, kabar, rp } = K; let adegan = null, tCek = 0, salatLalu = null, tKembang = 0, kiosD = null, umumkan = '', azanL = null; const uji = {};
   const raya = (h = K.hari(), kp = K.L().kp) => uji.raya ? hariRaya(uji.raya, kp === '51') : hariRaya(h, kp === '51'), undi = (n, m) => acak(K.L().kode + n + K.hari())() * m | 0;
   /* acara desa ini pada jam sekarang */
   function kini() {
@@ -69,17 +69,18 @@ export function buatAcara(K) {
   // ---------- jam salat, lonceng, dan kembang api ----------
   const salat = () => { const L = K.L(); return waktuSalat(K.hari(), L.lat, L.lon, K.zona()); };
   const bedug = () => { for (let i = 0; i < 9; i++) { const t = i < 3 ? i * .75 : 2.25 + (i - 3) * .3; nada(92, { l: .55, v: .34, kapan: t, ke: 52 }); nada(210, { l: .08, v: .1, t: 'triangle', kapan: t }); } };
+  const keras = m => m ? .75 / (1 + Math.hypot(m.x - pos.x, m.z - pos.z) / 32) : .2;
   function lonceng(D, L, j) {
     const m = D.cari('ibadah'), ib = m?.ib || L.budaya.ibadah; if (raya()?.id === 'nyepi') return; const j0 = salatLalu?.k === L.kode ? salatLalu.j : j; salatLalu = { k: L.kode, j }; if (j <= j0 || j - j0 > .2) return;
-    if (ib === 'masjid') { const w = salat().find(([, h]) => h > j0 && h <= j); if (w) { bedug(); kabar(raya()?.id === 'ramadan' && w[0] === 'Magrib' ? `Magrib tiba di ${L.kab}. Selamat berbuka puasa!` : `Waktu ${w[0]} untuk ${L.kab} dan sekitarnya, pukul ${f2(w[1])}.`); } }
+    if (ib === 'masjid') { const w = salat().find(([, h]) => h > j0 && h <= j); if (w) { bedug(); /* azan Subuh punya kalimat tambahan yang tidak ada di rekaman ini */ if (w[0] !== 'Subuh') setTimeout(() => { if (K.L() === L) { azanL = L; azan(keras(m)); } }, 5200); kabar(raya()?.id === 'ramadan' && w[0] === 'Magrib' ? `Magrib tiba di ${L.kab}. Selamat berbuka puasa!` : `Waktu ${w[0]} untuk ${L.kab} dan sekitarnya, pukul ${f2(w[1])}.`); } }
     else if (ib === 'gereja' && ((new Date(K.hari() * 864e5).getUTCDay() === 0 && [7.5, 17].some(h => h > j0 && h <= j)) || (raya()?.id === 'natal' && [18, 0].some(h => h > j0 && h <= j)))) { for (let i = 0; i < 6; i++) gong(330 * (i % 2 ? .75 : 1), .16, i * .9); kabar(`Lonceng ${m.nama} berbunyi.`); }
   }
   return {
-    uji, kini, raya, lahan, main, mulai, lapak(nm, q) { const D = K.D(); cabut(D, nm); pasang(D, nm, q); }, susun, kios, salat, f2, AKSI, henti, get adegan() { return adegan; }, get kiosDesa() { return kiosD; }, lupaKios() { kiosD = null; },
+    uji, azan() { azanL = K.L(); azan(.7); }, kini, raya, lahan, main, mulai, lapak(nm, q) { const D = K.D(); cabut(D, nm); pasang(D, nm, q); }, susun, kios, salat, f2, AKSI, henti, get adegan() { return adegan; }, get kiosDesa() { return kiosD; }, lupaKios() { kiosD = null; },
     /* tiap bingkai; true bila tokoh sedang digerakkan oleh acara */
     gerak(dt) { if (!adegan) return false; adegan.t += dt; adegan.f(adegan, dt); if (adegan?.lama && adegan.t > adegan.lama) henti(); return true; },
     tik(dt, waktu, luar) {
-      const D = K.D(); D.semarak?.tik(dt, waktu); D.guyubku?.tik(dt, waktu); if ((tCek -= dt) > 0) return; tCek = 1; if (!luar) return; if (!adegan && D.semarak?.k !== kunciA(kini()) && (D.semarak || kunciA(kini()) !== '|0|0')) susun(); lonceng(D, K.L(), K.jam());
+      const D = K.D(); D.semarak?.tik(dt, waktu); D.guyubku?.tik(dt, waktu); if ((tCek -= dt) > 0) return; tCek = 1; if (azanL) { if (azanL !== K.L()) { hentiAzan(); azanL = null; } else jarakAzan(luar ? keras(D.cari('ibadah')) : .22, !luar); } if (!luar) return; if (!adegan && D.semarak?.k !== kunciA(kini()) && (D.semarak || kunciA(kini()) !== '|0|0')) susun(); lonceng(D, K.L(), K.jam());
       if (raya()?.id === 'tahunbaru' && (K.jam() >= 19 || K.jam() < 1.5) && !K.beranda() && ++tKembang > 14) { tKembang = 0; K.kembang(); }
     },
   };
