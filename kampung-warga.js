@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 const JAM = 36e5, HARI = 24 * JAM, KODE = /^\d{2}\.\d{2}\.\d{2}\.\d{4}$/, ID = /^[0-9a-f]{12}$/;
-const KOSONG = { laporan: () => ({ l: [], larang: {} }), kios: () => ({ k: {} }), peringkat: () => ({ mg: 0, w: {}, d: {}, j: {} }) };
+const KOSONG = { laporan: () => ({ l: [], larang: {} }), kios: () => ({ k: {} }), peringkat: () => ({ mg: 0, w: {}, d: {}, j: {} }), undangan: () => ({ u: {}, s: {} }), kabar: () => ({ a: {} }) };
 export const ALASAN = { kasar: 'Kata-kata kasar', ganggu: 'Mengganggu pemain lain', tipu: 'Menipu atau meminta data pribadi', nama: 'Nama tidak pantas', lain: 'Lainnya' };
 const biasa = o => !!o && typeof o === 'object' && !Array.isArray(o), bulat = (v, a, b) => Number.isSafeInteger(v) && v >= a && v <= b;
 
 /* satu berkas JSON; dibaca lagi bila diubah proses lain, ditulis utuh lalu diganti namanya */
-function berkas(folder, nama) {
+export function berkas(folder, nama) {
   const F = path.join(folder, 'kampung-warga', nama + '.json'); let isi = null, mt = -1, cek = 0;
   return {
     baca(segar = true) { const t = Date.now(); if (isi && !segar && t - cek < 2000) return isi; cek = t; let m = 0; try { m = fs.statSync(F).mtimeMs; } catch { /* belum ada */ } if (!isi || m !== mt) { try { isi = m ? { ...KOSONG[nama](), ...JSON.parse(fs.readFileSync(F, 'utf8')) } : KOSONG[nama](); } catch (e) { console.error('Data warga rusak:', nama, e.message); isi ||= KOSONG[nama](); } mt = m; } return isi; },
@@ -96,6 +96,16 @@ export function bukaPeringkat(folder) {
       const o = buka(), urut = (a, f) => a.filter(([j]) => !larang(j)).sort((x, y) => f(y[1]) - f(x[1])), w = urut(Object.entries(o.w).filter(([, q]) => q.d >= 60), q => q.d), j = urut(Object.entries(o.j), q => q.p.length), posisi = a => a.findIndex(([x]) => x === i) + 1;
       return { warga: w.slice(0, 10).map(([x, q]) => ({ n: q.n, m: Math.round(q.d / 60), aku: x === i || undefined })), jelajah: j.slice(0, 10).map(([x, q]) => ({ n: q.n, p: q.p.length, aku: x === i || undefined })), desa: Object.entries(o.d).filter(q => q[1] >= 60).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([k, d]) => ({ k, m: Math.round(d / 60) })), aku: { w: posisi(w), j: posisi(j), m: Math.round((o.w[i]?.d || 0) / 60), p: o.j[i]?.p.length || 0 }, sampai: ((o.mg + 1) * 7 + 4) * HARI - 7 * JAM };
     },
+  };
+}
+
+// ---------- ajakan ----------
+/* seorang pemain baru hanya dihitung sekali; pengajak paling banyak 10 orang sehari */
+export function bukaUndangan(folder) {
+  const b = berkas(folder, 'undangan');
+  return {
+    lihat(i) { const a = Object.hasOwn(b.baca().u, i) ? b.baca(false).u[i] : null; return { n: a?.n || 0, nama: a?.l.map(q => q[0]) || [] }; },
+    terima(i, nama, ke) { const o = b.baca(), t = Date.now(); if (!ID.test(ke) || ke === i || Object.hasOwn(o.s, i) || (Object.hasOwn(o.u, i) && o.u[i].l.some(q => q[2] === ke))) return false; const q = Object.hasOwn(o.u, ke) ? o.u[ke] : { n: 0, l: [] }; if (q.l.filter(x => t - x[1] < HARI).length >= 10) return false; o.s[i] = ke; o.u[ke] = { n: q.n + 1, l: [...q.l, [nama, t, i]].slice(-20) }; b.tulis(o); return true; },
   };
 }
 

@@ -4,6 +4,8 @@ export const UCAPAN = ['Halo!', 'Selamat pagi!', 'Apa kabar?', 'Ikut aku, yuk!',
 const KUNCI = 'kampung-indonesia-id'; let id; try { id = localStorage.getItem(KUNCI); } catch { } if (!/^[0-9a-f]{32}$/.test(id || '')) { id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(KUNCI, id); } catch { } }
 /* kode ini ikut tersimpan bersama kemajuan, jadi teman dan kios tetap sama di perangkat lain */
 export function samakanKode(k) { if (!/^[0-9a-f]{32}$/.test(k || '')) return id; if (k !== id) { id = k; try { localStorage.setItem(KUNCI, id); } catch { } } return id; }
+/* kode umum pemain ini; sama dengan yang dihitung server */
+export const kodeUmum = async () => daring.i || [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('kampung' + id)))].slice(0, 6).map(b => b.toString(16).padStart(2, '0')).join('');
 /* pertanyaan sekali jalan ke server: laporan, teman, kios, peringkat */
 export async function tanyaServer(jalur, isi = {}) { let r, j; try { r = await fetch('/api/kampung' + jalur, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...isi, id, n: K.keadaan().n }), signal: AbortSignal.timeout(8000) }); j = await r.json(); } catch { throw Error('Belum tersambung ke server. Coba lagi sebentar.'); } if (!r.ok) throw Object.assign(Error(j.error || 'Gagal. Coba lagi.'), { tolak: r.status < 500 }); return j; }
 export const pemain = new Map(); export const daring = { on: 0, status: 'mencari' };
