@@ -6,26 +6,32 @@ import { acak } from './data.js';
 import { nada, gong, bunyi } from './suara.js';
 import { hariRaya, waktuSalat } from './hariraya.js';
 import { bangunSemarak, bangunKios, tempatKios } from './semarak.js';
+import { lahanDesa } from './guyub.js';
 
 const TETAP = ['tani', 'makan', 'baca', 'tepuk', 'duduk'], JML_KIOS = 9, f2 = h => `${String(h | 0).padStart(2, '0')}.${String(h % 1 * 60 | 0).padStart(2, '0')}`;
 export function buatAcara(K) {
   const { pos, kabar, rp } = K; let adegan = null, tCek = 0, salatLalu = null, tKembang = 0, kiosD = null, umumkan = ''; const uji = {};
   const raya = (h = K.hari(), kp = K.L().kp) => uji.raya ? hariRaya(uji.raya, kp === '51') : hariRaya(h, kp === '51'), undi = (n, m) => acak(K.L().kode + n + K.hari())() * m | 0;
   /* acara desa ini pada jam sekarang */
-  function kini() { const j = K.jam(), r = raya(), sepi = r?.id === 'nyepi', L = K.L(); return { raya: r, sepi, hajatan: !sepi && r?.id !== 'ramadan' && j >= 8 && j < 17 && (uji.hajatan || undi('hajatan', 4) === 0) ? 1 + undi('rumah', 97) : 0, pasarmalam: !sepi && j >= 18 && j < 23 && (uji.pasarmalam || undi('pasarmalam', 3) === 0) }; }
-  const kunciA = e => `${e.raya?.id || ''}|${e.hajatan}|${e.pasarmalam ? 1 : 0}`;
+  function kini() {
+    const j = K.jam(), a = K.acaraDesa?.()?.id, asli = raya(), r = (a === 'lomba' && !['nyepi', 'ogoh', 'merdeka'].includes(asli?.id) ? { id: 'merdeka', nama: 'Lomba warga', ucap: 'Ada panjat pinang dan balap karung di lapangan!' } : asli), sepi = asli?.id === 'nyepi', L = K.L(), siang = !sepi && j >= 8 && j < 17, sy = siang && a === 'syukuran';
+    return { raya: r, sepi, syukuran: sy, hajatan: sy || (siang && r?.id !== 'ramadan' && (uji.hajatan || undi('hajatan', 4) === 0)) ? 1 + undi('rumah', 97) : 0, pasarmalam: !sepi && j >= 18 && j < 23 && (uji.pasarmalam || a === 'pasarmalam' || undi('pasarmalam', 3) === 0) };
+  }
+  /* lahan kios dan bangunan desa dihitung sekali, sebelum acara apa pun dipasang, supaya sama untuk semua pemain */
+  const lahan = D => { D.kiosT ||= tempatKios(D, JML_KIOS); D.guyubT ||= lahanDesa(D, D.kiosT); return { kios: D.kiosT, desa: D.guyubT }; };
+  const kunciA = e => `${e.raya?.id || ''}|${e.hajatan}|${e.pasarmalam ? 1 : 0}${e.syukuran ? 's' : ''}`;
   function cabut(D, nm) { const q = D[nm]; if (!q) return; D[nm] = null; q.buang?.(); q.grup.removeFromParent(); q.grup.traverse(o => { o.geometry?.dispose(); if (o.material?.map && o.material.map.isCanvasTexture) { o.material.map.dispose(); o.material.dispose(); } }); for (const n of ['tempat', 'kolider']) for (const x of q[n]) { const i = D[n].indexOf(x); if (i >= 0) D[n].splice(i, 1); } K.usir(nm); }
   function pasang(D, nm, q) { D[nm] = q; D.grup.add(q.grup); D.tempat.push(...q.tempat); D.kolider.push(...q.kolider); orang(nm, q); K.lupaJalan(); }
   function orang(nm, q) { for (const o of q.orang) K.undang(nm, o); }
   /* dipanggil setiap kali warga disusun ulang dan saat jam acara berganti */
   function susun(paksa) {
-    const D = K.D(), e = kini(), k = kunciA(e); for (const d of K.semuaD()) if (d !== D) { cabut(d, 'semarak'); cabut(d, 'kiosku'); }
-    D.kiosT ||= tempatKios(D, JML_KIOS); if (D.semarak?.k !== k) { cabut(D, 'semarak'); if (e.raya || e.hajatan || e.pasarmalam) { const q = bangunSemarak(D, K.L(), { ...e, pakai: D.kiosT }, AKSI); q.k = k; q.pm = e.pasarmalam; pasang(D, 'semarak', q); } } else if (D.semarak && paksa) orang('semarak', D.semarak);
-    if (D.kiosku && paksa) orang('kiosku', D.kiosku); K.lampu(!e.sepi); const u = K.L().kode + k; if (u !== umumkan && (e.raya || e.hajatan || e.pasarmalam) && !K.beranda()) { umumkan = u; const t = [e.raya && `${e.raya.nama}. ${e.raya.ucap}`, e.pasarmalam && 'Malam ini ada pasar malam di lapangan.', e.hajatan && 'Ada hajatan di desa ini. Mampir dan ikut makan!'].filter(Boolean); setTimeout(() => kabar(t.join(' '), 'baik'), 6500); }
+    const D = K.D(), e = kini(), k = kunciA(e); for (const d of K.semuaD()) if (d !== D) { cabut(d, 'semarak'); cabut(d, 'kiosku'); cabut(d, 'guyubku'); }
+    const Q = lahan(D); if (D.semarak?.k !== k) { cabut(D, 'semarak'); if (e.raya || e.hajatan || e.pasarmalam) { const q = bangunSemarak(D, K.L(), { ...e, pakai: [...Q.kios, ...Q.desa.bangun, Q.desa.tanding].filter(Boolean) }, AKSI); q.k = k; q.pm = e.pasarmalam; pasang(D, 'semarak', q); } } else if (D.semarak && paksa) orang('semarak', D.semarak);
+    if (D.kiosku && paksa) orang('kiosku', D.kiosku); if (D.guyubku && paksa) orang('guyubku', D.guyubku); K.lampu(!e.sepi); const u = K.L().kode + k; if (u !== umumkan && (e.raya || e.hajatan || e.pasarmalam) && !K.beranda()) { umumkan = u; const t = [e.raya && `${e.raya.nama}. ${e.raya.ucap}`, e.pasarmalam && 'Malam ini ada pasar malam di lapangan.', e.hajatan && (e.syukuran ? 'Hari ini syukuran desa. Mampir dan ikut makan!' : 'Ada hajatan di desa ini. Mampir dan ikut makan!')].filter(Boolean); setTimeout(() => kabar(t.join(' '), 'baik'), 6500); }
   }
   /* kios pemain: data datang dari server, jadi dipasang belakangan */
   function kios(kode, isi, punyaku) {
-    const D = K.D(); if (K.L().kode !== kode) return; const jejak = JSON.stringify([isi.map(q => [q.no, q.nama, q.b.length]), punyaku]); kiosD = isi; if (D.kiosku?.k === jejak) return; cabut(D, 'kiosku'); D.kiosT ||= tempatKios(D, JML_KIOS);
+    const D = K.D(); if (K.L().kode !== kode) return; const jejak = JSON.stringify([isi.map(q => [q.no, q.nama, q.b.length]), punyaku]); kiosD = isi; if (D.kiosku?.k === jejak) return; cabut(D, 'kiosku'); lahan(D);
     const q = { k: jejak, grup: new T.Group(), tempat: [], kolider: [], orang: [] }, isiNo = new Set(isi.map(x => x.no)); let kosong = -1; if (!punyaku) for (let i = 0; i < 8 && kosong < 0; i++) if (!isiNo.has(i)) kosong = i;
     for (const x of [...isi, ...(kosong >= 0 ? [{ no: kosong, nama: 'Kios disewakan', b: [], sewa: 1 }] : [])]) { const t = D.kiosT[x.no]; if (!t) continue; bangunKios(q.grup, t, x.nama, x.no, x.b.length); const s = Math.sin(t.a), c = Math.cos(t.a); q.tempat.push({ id: 'acara', nama: x.sewa ? 'Kios disewakan' : `Kios ${x.nama}`, x: t.x + s * 1.9, z: t.z + c * 1.9, bx: t.x, bz: t.z, r: 2.2, warna: '#e07a1f', aksi: () => x.sewa ? K.usaha() : K.belanja(x.i) }); for (const u of [-1, 0, 1]) q.kolider.push({ x: t.x + c * u * 1.05, z: t.z - s * u * 1.05, rr: .85, h: 2.4 }); if (!x.sewa) q.orang.push({ x: t.x - s * .12, z: t.z - c * .12, a: t.a, aksi: 'layani', kerja: `penjaga kios milik ${x.n}` }); }
     pasang(D, 'kiosku', q);
@@ -69,11 +75,11 @@ export function buatAcara(K) {
     else if (ib === 'gereja' && ((new Date(K.hari() * 864e5).getUTCDay() === 0 && [7.5, 17].some(h => h > j0 && h <= j)) || (raya()?.id === 'natal' && [18, 0].some(h => h > j0 && h <= j)))) { for (let i = 0; i < 6; i++) gong(330 * (i % 2 ? .75 : 1), .16, i * .9); kabar(`Lonceng ${m.nama} berbunyi.`); }
   }
   return {
-    uji, kini, raya, susun, kios, salat, f2, AKSI, henti, get adegan() { return adegan; }, get kiosDesa() { return kiosD; }, lupaKios() { kiosD = null; },
+    uji, kini, raya, lahan, main, mulai, lapak(nm, q) { const D = K.D(); cabut(D, nm); pasang(D, nm, q); }, susun, kios, salat, f2, AKSI, henti, get adegan() { return adegan; }, get kiosDesa() { return kiosD; }, lupaKios() { kiosD = null; },
     /* tiap bingkai; true bila tokoh sedang digerakkan oleh acara */
     gerak(dt) { if (!adegan) return false; adegan.t += dt; adegan.f(adegan, dt); if (adegan?.lama && adegan.t > adegan.lama) henti(); return true; },
     tik(dt, waktu, luar) {
-      const D = K.D(); D.semarak?.tik(dt, waktu); if ((tCek -= dt) > 0) return; tCek = 1; if (!luar) return; if (!adegan && D.semarak?.k !== kunciA(kini()) && (D.semarak || kunciA(kini()) !== '|0|0')) susun(); lonceng(D, K.L(), K.jam());
+      const D = K.D(); D.semarak?.tik(dt, waktu); D.guyubku?.tik(dt, waktu); if ((tCek -= dt) > 0) return; tCek = 1; if (!luar) return; if (!adegan && D.semarak?.k !== kunciA(kini()) && (D.semarak || kunciA(kini()) !== '|0|0')) susun(); lonceng(D, K.L(), K.jam());
       if (raya()?.id === 'tahunbaru' && (K.jam() >= 19 || K.jam() < 1.5) && !K.beranda() && ++tKembang > 14) { tKembang = 0; K.kembang(); }
     },
   };

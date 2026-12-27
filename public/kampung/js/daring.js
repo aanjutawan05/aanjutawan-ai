@@ -33,7 +33,7 @@ async function sinkron() {
 function terapkan(l) {
   const ada = new Set(); for (const p of l) { const g = K.geser(p.k); if (!g || K.sembunyi(p.i)) continue; ada.add(p.i); const rupa = JSON.stringify(p.w); let q = pemain.get(p.i);
     if (q && q.rupa !== rupa) { const { x, z, y, a } = q; buang(p.i, q); q = { x, z, y, a }; } if (!q?.o) { q = { x: g[0] + p.x, z: g[1] + p.z, a: p.a, y: 0, ...q, i: p.i, rupa, o: orang(K.rupa(p.w)), kend: null, u: p.u?.[1] }; K.dunia.add(q.o.akar); pemain.set(p.i, q); if (!K.kenal.has(p.i)) { K.kenal.add(p.i); K.datang(p.n); } }
-    q.nama = p.n; q.tx = g[0] + p.x; q.tz = g[1] + p.z; q.ta = p.a; q.lj = p.v; q.jarak = Math.hypot(q.tx - q.x, q.tz - q.z); if (q.jarak > 30) { q.x = q.tx; q.z = q.tz; q.jarak = 0; }
+    q.nama = p.n; q.jb = p.jb; q.tx = g[0] + p.x; q.tz = g[1] + p.z; q.ta = p.a; q.lj = p.v; q.jarak = Math.hypot(q.tx - q.x, q.tz - q.z); if (q.jarak > 30) { q.x = q.tx; q.z = q.tz; q.jarak = 0; }
     if ((q.kend?.jenis || '') !== p.g) { if (q.kend) { q.o.akar.remove(q.kend); q.kend.geometry.dispose(); q.kend = null; } if (p.g) { q.kend = kendaraan(p.g, p.w.c); q.kend.jenis = p.g; q.o.akar.add(q.kend); } q.o.kayuh = p.g === 'sepeda'; q.o.tubuh.visible = !['pikap', 'mobil', 'sport', 'angkot'].includes(p.g); } q.o.pose = p.g ? 'naik' : p.p; q.o.aksi = p.e || ''; q.o.dudukY = p.d || .45; q.dy = p.d;
     if (p.u && p.u[1] !== q.u) { q.u = p.u[1]; if (UCAPAN[p.u[0]]) q.kata = [UCAPAN[p.u[0]], 5]; } for (const [no, t] of p.c || []) if (no > (terdengar.get(p.i) || 0)) { terdengar.set(p.i, no); q.kata = [t, 4 + t.length * .09]; K.obrolan(p.n, t, p.i); } }
   for (const [i, q] of pemain) if (!ada.has(i)) buang(i, q);

@@ -47,10 +47,13 @@ export function cariTempat({ daftar, batas }) {
     } catch { res.status(503).json({ error: 'Layanan peta sedang sibuk. Coba lagi sebentar.' }); }
   };
 }
-/* satu baris daftar pengelola: "Nama | koordinat atau tautan Google Maps | jenis" */
+/* nomor WhatsApp dalam bentuk 62…; kosong bila tidak masuk akal */
+export const nomorWa = v => { const s = String(v || '').replace(/[^\d+]/g, '').replace(/^\+/, '').replace(/^0/, '62').replace(/^8/, '628'); return /^62\d{8,13}$/.test(s) ? s : ''; };
+/* satu baris daftar pengelola: "Nama | koordinat atau tautan Google Maps | jenis | WhatsApp | keterangan"; dua yang terakhir untuk promosi usaha */
+export const barisTempat = t => [t.n, t.a, t.jt || '', t.wa || '', t.ket || ''].join(' | ').replace(/( \| )+$/, '');
 export async function bacaDaftar(teks, lama = []) {
   let baru = 0; const hasil = [], salah = [], J = new Set(['', 'rumah', 'toko', 'warung', 'ibadah', 'sekolah', 'pasar', 'puskesmas', 'balai', 'terminal']);
-  for (const [i, b] of String(teks).split(/\r?\n/).entries()) { if (!b.trim()) continue; if (hasil.length >= 200) { salah.push('Paling banyak 200 tempat.'); break; } const [n, k = '', j = ''] = b.split('|').map(x => x.trim()), jn = j.toLowerCase(); const ada = lama.find(x => x.n === n && x.a === k && x.jt === jn); if (ada) { hasil.push(ada); continue; } let t = null; try { t = await bukaTautan(k); } catch { /* dianggap tidak terbaca */ } if (!n || !t || t.teks || !J.has(jn)) { salah.push(`Baris ${i + 1}: ${!n ? 'nama kosong' : !J.has(jn) ? `jenis "${j}" tidak dikenal` : 'lokasi tidak terbaca'}`); continue; }
-    const h = ++baru > 20 ? {} : await tanya(`/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${t.lat.toFixed(5)}&lon=${t.lon.toFixed(5)}`).catch(() => ({})); hasil.push({ n: n.slice(0, 60), a: k.slice(0, 300), lat: t.lat, lon: t.lon, j: jn === 'rumah' ? '' : jn, jt: jn, k: String(h.display_name || '').slice(0, 160), w: wilayah(h.address) }); }
+  for (const [i, b] of String(teks).split(/\r?\n/).entries()) { if (!b.trim()) continue; if (hasil.length >= 200) { salah.push('Paling banyak 200 tempat.'); break; } const [n, k = '', j = '', w = '', kt = ''] = b.split('|').map(x => x.trim()), jn = j.toLowerCase(), wa = nomorWa(w), promo = { wa: wa || undefined, ket: kt.slice(0, 160) || undefined }; if (w && !wa) { salah.push(`Baris ${i + 1}: nomor WhatsApp tidak benar`); continue; } const ada = lama.find(x => x.n === n && x.a === k && x.jt === jn); if (ada) { hasil.push({ ...ada, ...promo }); continue; } let t = null; try { t = await bukaTautan(k); } catch { /* dianggap tidak terbaca */ } if (!n || !t || t.teks || !J.has(jn)) { salah.push(`Baris ${i + 1}: ${!n ? 'nama kosong' : !J.has(jn) ? `jenis "${j}" tidak dikenal` : 'lokasi tidak terbaca'}`); continue; }
+    const h = ++baru > 20 ? {} : await tanya(`/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${t.lat.toFixed(5)}&lon=${t.lon.toFixed(5)}`).catch(() => ({})); hasil.push({ n: n.slice(0, 60), a: k.slice(0, 300), lat: t.lat, lon: t.lon, j: jn === 'rumah' ? '' : jn, jt: jn, k: String(h.display_name || '').slice(0, 160), w: wilayah(h.address), ...promo }); }
   return { hasil, salah };
 }

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { cariTempat, bacaDaftar } from './kampung-tempat.js';
+import { cariTempat, bacaDaftar, barisTempat } from './kampung-tempat.js';
 import { cuacaDesa } from './kampung-cuaca.js';
 import { tempatDesa } from './kampung-desa.js';
 import { simpananGame, semuaSimpanan, pulihkanSimpanan } from './kampung-simpanan.js';
@@ -218,6 +218,8 @@ const PRIVATE = /^\/(api\/|akun|admin|studio|carousel|masuk|lupa|reset|auth\/)/;
 app.use((req, res, next) => { if (PRIVATE.test(req.path)) { res.setHeader('Cache-Control', 'private, no-store, max-age=0'); res.setHeader('Vary', 'Cookie'); } next(); });
 app.get('/api/kampung/cuaca', cuacaDesa(req => limited('cuaca:' + req.ip, 60, 6e4)));
 app.get('/api/kampung/tempat', cariTempat({ daftar: () => { syncDb(); return db.tempat || []; }, batas: (req, j) => limited('tempat' + j + ':' + req.ip, j === 'l' ? 120 : 20, 6e4) }));
+// usaha sungguhan yang dipromosikan pengelola: hanya yang punya nomor WhatsApp atau keterangan
+app.get('/api/kampung/usaha', (req, res) => { syncDb(); res.set('Cache-Control', 'public, max-age=300').json({ usaha: (db.tempat || []).filter(t => t.wa || t.ket).slice(0, 60).map(t => ({ n: t.n, lat: t.lat, lon: t.lon, j: t.j, w: t.w, wa: t.wa || '', ket: t.ket || '' })), kontak: settings().contactWa ? waNumber(settings().contactWa) : '' }); });
 app.get('/api/kampung/tempat-desa', tempatDesa({ folder: DATA_DIR, data: path.join(ROOT, 'public', 'kampung', 'data'), daftar: () => { syncDb(); return db.tempat || []; }, batas: req => limited('desa:' + req.ip, 30, 6e4) }));
 app.use('/api/kampung/simpanan', simpananGame({ folder: DATA_DIR, pengguna: req => { syncDb(); return readSession(req); }, batas: req => limited('simpan:' + req.user.id, 40, 6e4) }));
 app.use('/api/kampung', kampungBersama(DATA_DIR)); // pemain game yang sedang daring, tanpa database
@@ -458,7 +460,7 @@ app.get('/api/admin/summary', needAdmin, (req, res) => {
     smtp: db.smtp ? { host: db.smtp.host, port: db.smtp.port, user: db.smtp.user, hasPass: !!db.smtp.pass, fromName: db.smtp.fromName, fromEmail: db.smtp.fromEmail } : null,
     google: { id: env('GOOGLE_CLIENT_ID') || db.google?.id || '', hasSecret: !!(env('GOOGLE_CLIENT_SECRET') || db.google?.secret), env: !!env('GOOGLE_CLIENT_ID'), redirect: googleBalik(req) },
     instagram: { id: env('INSTAGRAM_APP_ID') || db.instagram?.id || '', hasSecret: !!(env('INSTAGRAM_APP_SECRET') || db.instagram?.secret), env: !!env('INSTAGRAM_APP_ID'), redirect: igBalik(req) },
-    tempat: (db.tempat || []).map(t => [t.n, t.a, t.jt].filter(Boolean).join(' | ')).join('\n'),
+    tempat: (db.tempat || []).map(barisTempat).join('\n'),
   });
 });
 app.post('/api/admin/access', needAdmin, async (req, res) => {

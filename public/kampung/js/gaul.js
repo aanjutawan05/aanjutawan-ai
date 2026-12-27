@@ -76,10 +76,11 @@ export function buatGaul(K) {
   }
   // ---------- menyapa warga ----------
   function obrol(w, lagi) {
+    if (w.kel) return K.keluarga().sapa(w);
     const L = K.L(), S = K.S(), b = L.budaya, bk = K.sapaan(w, lagi), bisa = K.bisaJual(), luar = K.A() === K.D(); w.o.pose === 'jalan' && !w.kunci && (w.a = Math.atan2(pos.x - w.x, pos.z - w.z)); w.diam = 6;
     panel({ judul: w.nama, sub: `${w.kerja[0].toUpperCase()}${w.kerja.slice(1)}. ${sebutan(akrab(w))}`, html: `<p>“${esc(bk)}”</p>`, tombol: [
       { t: 'Mengobrol', k: 'Tanya kabar, bercanda, memuji, curhat', utama: 1, f: () => { ngobrol(w); return true; } }, { t: 'Lakukan bersama', k: 'Jabat tangan, tos, rangkul, tepuk pundak, joget', f: () => { bukaTindak(w); return true; } }, { t: 'Main bersama', k: luar && !w.tetap ? 'Suit, tebak-tebakan, oper bola' : 'Suit dan tebak-tebakan', f: () => { bukaMain(w); return true; } },
-      luar && !w.tetap && (w.ikut ? { t: 'Sudahi jalan bareng', f: () => { lepas(); w.kata = ['Sampai ketemu lagi!', 4]; mainkan(w.o, 'dadah', 2.5); } } : { t: 'Ajak jalan bareng', k: 'Ikut ke mana pun, termasuk naik kendaraan', f: () => ikut(w) }),
+      luar && !w.tetap && (w.ikut ? { t: 'Sudahi jalan bareng', f: () => { lepas(); w.kata = ['Sampai ketemu lagi!', 4]; mainkan(w.o, 'dadah', 2.5); } } : { t: 'Ajak jalan bareng', k: 'Ikut ke mana pun, termasuk naik kendaraan', f: () => ikut(w) }), K.keluarga().tombol(w),
       bisa.length && { t: `Beri ${bisa[0]}`, k: 'Berbagi. Senang +12', h: `punya ${S.tas[bisa[0]]}`, f: () => { K.beri(bisa[0], -1); K.ubah({ senang: 12 }); w.kata = ['Terima kasih banyak!', 4]; mainkan(w.o, 'hormat', 2.5); dekat(w, 8, 'beri'); K.catat('berbagi'); } }, { t: 'Sampai jumpa', f: () => { mainkan(K.P(), 'dadah', 1.8); if (w.o.pose === 'jalan' || duduk(w)) mainkan(w.o, 'dadah', 2); } }].filter(Boolean) });
   }
   // ---------- pemain sungguhan: ajak, lalu tunggu persetujuan ----------
@@ -107,5 +108,5 @@ export function buatGaul(K) {
   }
   /* warga yang sedang bermain oper bola: kejar bola lalu tendang ke arah pemain */
   function operan(w, dt) { if (bolaan?.w !== w) return false; const b = K.bola(), dx = b.x - w.x, dz = b.z - w.z, d = Math.hypot(dx, dz); bolaan.t -= dt; w.v = 0; w.diam = 1; if (Math.hypot(b.x - pos.x, b.z - pos.z) > 2.4 && d > .7) { w.v = 3.6; w.a = Math.atan2(dx, dz); w.x += dx / d * 3.6 * dt; w.z += dz / d * 3.6 * dt; } else if (d > 4) w.a = Math.atan2(dx, dz); if (d < .95 && bolaan.t < 0) { bolaan.t = 1.5; const e = Math.hypot(pos.x - b.x, pos.z - b.z) || 1; K.tendang((pos.x - b.x) / e * Math.min(9, 3 + e), (pos.z - b.z) / e * Math.min(9, 3 + e)); bunyi.tendang(); w.kata = [pilih(['Terima!', 'Oper!', 'Nih!']), 1.6]; } return true; }
-  return { obrol, tik, pesan, tombolPemain, ikuti, operan, mainkan, diri: (id, t = 3) => { if (K.kend()) K.turun(); mainkan(K.P(), id, t); }, get teman() { return teman; }, set temanW(w) { if (teman) teman.w = w; }, lepas, lupa() { aktif = []; elA?.remove(); elA = null; kejarO = suitO = bolaan = null; } };
+  return { akrab, bukaTindak, bawa(d, w) { if (teman) lepas(); w.ikut = 1; w.id = d.id; w.main = 0; teman = { ...d, w }; }, obrol, tik, pesan, tombolPemain, ikuti, operan, mainkan, diri: (id, t = 3) => { if (K.kend()) K.turun(); mainkan(K.P(), id, t); }, get teman() { return teman; }, set temanW(w) { if (teman) teman.w = w; }, lepas, lupa() { aktif = []; elA?.remove(); elA = null; kejarO = suitO = bolaan = null; } };
 }

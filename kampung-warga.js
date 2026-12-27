@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 const JAM = 36e5, HARI = 24 * JAM, KODE = /^\d{2}\.\d{2}\.\d{2}\.\d{4}$/, ID = /^[0-9a-f]{12}$/;
-const KOSONG = { laporan: () => ({ l: [], larang: {} }), kios: () => ({ k: {} }), peringkat: () => ({ mg: 0, w: {}, d: {}, j: {} }), undangan: () => ({ u: {}, s: {} }), kabar: () => ({ a: {} }) };
+const KOSONG = { laporan: () => ({ l: [], larang: {} }), kios: () => ({ k: {} }), peringkat: () => ({ mg: 0, w: {}, d: {}, j: {} }), undangan: () => ({ u: {}, s: {} }), kabar: () => ({ a: {} }), guyub: () => ({ d: {} }), pilih: () => ({ b: 0, c: {}, j: {}, a: {} }), tanding: () => ({ mg: 0, d: {}, i: {}, juara: null }) };
 export const ALASAN = { kasar: 'Kata-kata kasar', ganggu: 'Mengganggu pemain lain', tipu: 'Menipu atau meminta data pribadi', nama: 'Nama tidak pantas', lain: 'Lainnya' };
 const biasa = o => !!o && typeof o === 'object' && !Array.isArray(o), bulat = (v, a, b) => Number.isSafeInteger(v) && v >= a && v <= b;
 
