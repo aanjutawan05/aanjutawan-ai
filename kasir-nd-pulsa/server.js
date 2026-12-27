@@ -40,7 +40,7 @@ const uang = (v, nama, { min = 0, maks = 1e10 } = {}) => {
 const pilih = (v, daftar, nama) => daftar.includes(v) ? v : tolak(`${nama} tidak valid.`);
 const tglOk = v => /^\d{4}-\d\d-\d\d$/.test(v || '') && !Number.isNaN(Date.parse(v)) ? v : tolak('Tanggal tidak valid.');
 const rp = n => 'Rp' + Math.abs(n).toLocaleString('id-ID');
-const KATEGORI = ['pulsa', 'data', 'tembak', 'pln', 'ewallet', 'qris', 'game', 'perdana', 'aksesoris', 'jasa', 'tagihan', 'lainnya'];
+const KATEGORI = ['pulsa', 'data', 'tembak', 'pln', 'ewallet', 'qris', 'game', 'perdana', 'aksesoris', 'jasa', 'bri', 'tagihan', 'lainnya'];
 const KATEGORI_DAGANG = ['susu', 'kopi', 'minuman', 'makanan', 'lainnya'];
 
 // ---------- akun pengguna dan sesi ----------
@@ -254,7 +254,7 @@ const angkaNomor = v => /^[\d\s.+-]+$/.test(v) ? v.replace(/\D/g, '') : v.trim()
 // nomor pada satu barang nota: { hp, jenis, nomor, catatan }, null bila tidak ada yang perlu disimpan
 function nomorItem(r) {
   const k = r.p.kategori, n = angkaNomor(r.tujuan), h = n.replace(/^62(?=8)/, '0'), merek = r.bank || r.p.operator || r.p.nama.replace(/^top up /i, '');
-  if (n.length < 4 || k === 'qris' || /\bqris\b/i.test(r.p.nama)) return r.hp ? { hp: r.hp, jenis: '', nomor: '', catatan: '' } : null; // tujuan QRIS adalah nama toko, bukan nomor pelanggan
+  if (n.length < 4 || k === 'qris' || /\bqris\b|kartu kredit|samsat|kendaraan|tiket/i.test(r.p.nama)) return r.hp ? { hp: r.hp, jenis: '', nomor: '', catatan: '' } : null; // nama toko, potongan nomor kartu, nomor polisi, dan kode booking bukan nomor pelanggan
   const hp = () => ({ hp: h, jenis: '', nomor: '', catatan: '' }), lain = (jenis, catatan = '') => ({ hp: r.hp, jenis, nomor: n.slice(0, 40), catatan });
   if (r.p.tipe === 'tarik') {
     if (r.bank && !/dana\b|gopay|ovo|shopee|linkaja|astrapay|saku|doku|flip/i.test(r.bank)) return lain('bank', r.bank);

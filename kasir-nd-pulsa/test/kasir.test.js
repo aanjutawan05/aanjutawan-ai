@@ -196,6 +196,15 @@ test('top up QRIS: admin bertingkat, nama toko tidak masuk data pelanggan', asyn
   const s = await saldo(); assert.deepEqual([s.kas - s0.kas, s.ewallet - s0.ewallet], [105000, -100000]); assert.equal((await a('GET', '/pelanggan')).d.length, n);
   t = (await jual(k, { bayar: 105000, item: [{ ...x, tujuan: '', hp: '081299990088', penerima: 'Wati' }] })).d; assert.equal(t.pelanggan_baru, 1, 'nomor HP pelanggan tetap tersimpan');
 });
+test('layanan BRI: saldo rekening bergerak, nomor kartu dan kode booking tidak masuk data pelanggan', async () => {
+  const bank = akun.find(x => x.jenis === 'bank').id, buat = async (nama, kategori) => (await a('POST', '/produk', { nama, kategori, tipe: 'jasa', modal: 0, harga: 0, akun_id: bank, tarif: '500.000 = 4.000\nseterusnya = 7.000' })).d.id;
+  const n = async () => (await a('GET', '/pelanggan')).d.length, n0 = await n(), s0 = await saldo();
+  for (const [nama, kat, tujuan] of [['Kartu Kredit', 'tagihan', '4321'], ['Pajak Kendaraan (Samsat)', 'tagihan', 'BM 1234 XY'], ['Tiket Kapal ASDP', 'bri', 'AB12345']]) assert.equal((await jual(k, { bayar: 104000, item: [{ id: await buat(nama, kat), nominal: 100000, admin: 4000, tujuan, penerima: 'Tes' }] })).kode, 200);
+  assert.equal(await n(), n0);
+  const t = (await jual(k, { bayar: 607000, item: [{ id: await buat('Setor Pinjaman BRI', 'bri'), nominal: 600000, admin: 7000, tujuan: '012345678901', penerima: 'Pak Uji' }] })).d;
+  assert.deepEqual([t.total, t.pelanggan_baru], [607000, 1]);
+  const s = await saldo(); assert.deepEqual([s.kas - s0.kas, s.bank - s0.bank], [919000, -900000]);
+});
 test('unduh pelanggan dalam bentuk Excel hanya untuk owner', async () => {
   await a('POST', '/pelanggan', { nama: 'Tes <Excel> & "kutip"', hp: '0812 0000 1111', jenis: 'pln', nomor: '00123456789', catatan: '=1+1' });
   assert.equal((await k('GET', '/pelanggan.xlsx')).kode, 403); assert.equal((await klien()('GET', '/pelanggan.xlsx')).kode, 401);
