@@ -12,6 +12,7 @@ Website pembuat video Reels otomatis: landing page, akun, pembayaran sekali baya
 | `app/admin.html` | Panel admin |
 | `~/aanjutawan-ai-data/` | Dibuat otomatis **di luar folder aplikasi**: `db.json` (pengguna, pesanan, pengaturan), `secret.key`, dan backup harian. Tidak terhapus saat update. |
 | `.env.example` | Contoh pengaturan (semuanya opsional) |
+| `aan-musik/` | Aplikasi terpisah: studio musik multi-track di browser ([panduan](aan-musik/README.md)) |
 
 ## Yang dibutuhkan
 

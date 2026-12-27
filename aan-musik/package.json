@@ -1,0 +1,13 @@
+{
+  "name": "aan-musik",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aan Musik: studio rekaman multi-track di browser",
+  "type": "module",
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}
