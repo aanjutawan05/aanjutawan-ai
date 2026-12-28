@@ -16,17 +16,18 @@ export const lamaBicara = t => .5 + String(t).length * .068;
 const terakhir = new WeakMap(); let antre = [], kini = null, tunggu = 0;
 function selesai(u) { if (kini?.u === u) { if (kini.q.o) kini.q.o.ngomong = 0; kini = null; } }
 function ucapkan(q) {
-  const s = sifatSuara(q), t = bersih(q.teks), u = {}; if (!t) return; const v = !q.bayi && suaraTts(q, s), lm = lamaBicara(t); kini = { u, q, habis: lm * 2.2 + 2 }; if (q.o) q.o.ngomong = lm / s.laju;
+  const s = sifatSuara(q), t = bersih(q.teks), u = {}; if (!t) return; const v = !q.bayi && !bicaraku.gumamSaja && suaraTts(q, s), lm = lamaBicara(t); kini = { u, q, habis: lm * 2.2 + 2 }; if (q.o) q.o.ngomong = lm / s.laju;
   if (v) { const x = new SpeechSynthesisUtterance(t); x.voice = v; x.lang = v.lang; x.pitch = s.nada; x.rate = s.laju; x.volume = q.keras; x.onstart = () => { if (q.o) q.o.ngomong = 30; }; x.onend = x.onerror = () => selesai(u); kini.x = x; tts.resume?.(); tts.speak(x); bicaraku.riwayat.push({ t, n: x.pitch, l: x.rate, v: v.name, k: q.kunci }); }
   else { const l = gumam(t, s, q.keras * .5); kini.habis = l + .1; if (q.o) q.o.ngomong = l; bicaraku.riwayat.push({ t, n: s.f0, l: s.laju, v: '', k: q.kunci }); }
   if (bicaraku.riwayat.length > 30) bicaraku.riwayat.shift();
 }
-export const bicaraku = { riwayat: [], get nyala() { return nyala; }, atur(v) { nyala = v; localStorage[KUNCI] = v ? 'nyala' : 'mati'; if (!v) this.diam(); }, diam() { antre = []; tts?.cancel?.(); if (kini?.q.o) kini.q.o.ngomong = 0; kini = null; },
+/* gumamSaja: selama merekam video dipakai suara buatan, sebab suara dari HP tidak bisa ikut terekam; sunyi: pemain mengisi suaranya sendiri */
+export const bicaraku = { riwayat: [], gumamSaja: false, sunyi: false, get nyala() { return nyala; }, atur(v) { nyala = v; localStorage[KUNCI] = v ? 'nyala' : 'mati'; if (!v) this.diam(); }, diam() { antre = []; tts?.cancel?.(); if (kini?.q.o) kini.q.o.ngomong = 0; kini = null; },
   /* l: tokoh yang sedang punya ucapan: { ref, kata, kunci, cewek, anak, bayi, nada, jarak, o, aku } */
   tik(dt, l) {
     const hidup = nyala && suara.aktif && !document.hidden; if (!hidup && kini) this.diam();
     for (const q of l) { if (!q.kata || q.kata[1] <= 0 || terakhir.get(q.ref) === q.kata) continue; terakhir.set(q.ref, q.kata); const teks = q.kata[0]; if (!teks) continue; if (q.o) q.o.ngomong = Math.min(q.kata[1], lamaBicara(teks));
-      if (!hidup || q.jarak > 14) continue; const e = { ...q, teks, keras: jepit(1.05 - q.jarak / 15, .12, 1), umur: 0 }; antre = antre.filter(a => a.ref !== q.ref); if (kini && kini.q.ref === q.ref) { tts?.cancel?.(); kini = null; } if (antre.length < 3 && (!antre.length && !kini || q.jarak < 7)) antre.push(e); }
+      if (!hidup || q.jarak > 14 || bicaraku.sunyi) continue; const e = { ...q, teks, keras: jepit(1.05 - q.jarak / 15, .12, 1), umur: 0 }; antre = antre.filter(a => a.ref !== q.ref); if (kini && kini.q.ref === q.ref) { tts?.cancel?.(); kini = null; } if (antre.length < 3 && (!antre.length && !kini || q.jarak < 7)) antre.push(e); }
     if (kini) { if ((kini.habis -= dt) < 0) { if (kini.x) tts?.cancel?.(); selesai(kini.u); } } tunggu -= dt; for (const a of antre) a.umur += dt; antre = antre.filter(a => a.umur < 9);
     if (!kini && antre.length && tunggu <= 0) { ucapkan(antre.shift()); tunggu = .12; }
   } };
