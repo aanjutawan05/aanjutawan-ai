@@ -2,10 +2,11 @@
 // Warna boleh diberi bahan, contoh: '#b9532f genteng'. Tanpa keterangan, bahan ditebak dari warnanya.
 import * as T from '../vendor/three.js';
 import { B, tebak, HP } from './bahan.js';
-const ULANG = { plester: .42, bata: 1, kayu: .8, genteng: .85, seng: 1, ijuk: .6, beton: .35, aspal: .7, tanah: .4, rumput: .5, pasir: .5, keramik: .5, kain: 3.4, kulit: 3, rambut: 3, daun: .8, kulitkayu: .9, anyam: 1.4, batualam: .55, karet: 2, batik: 2.6, emas: 1.6, ukir: 1.3, cat: .6, polos: .5 }, NAMA = Object.keys(B);
+const ULANG = { plester: .42, bata: 1, kayu: .8, genteng: .85, seng: 1, ijuk: .6, beton: .35, aspal: .7, tanah: .4, rumput: .5, pasir: .5, keramik: .5, kain: 3.4, kulit: 3, rambut: 3, daun: .8, kulitkayu: .9, anyam: 1.4, batualam: .55, karet: 2, batik: 2.6, lurik: 2.6, emas: 1.6, ukir: 1.3, cat: .6, polos: .5 }, NAMA = Object.keys(B);
 const wc = new Map(), lin = h => { let c = wc.get(h); if (!c) { const [w, m] = h.split(' '), k = new T.Color(w), id = m ? B[m] : tebak(w); if (id === undefined) throw Error('bahan ' + h); wc.set(h, c = [k.r, k.g, k.b, id, ULANG[NAMA[id]] || 1, !!m]); } return c; };
 export const denganBahan = (c, m) => c.includes(' ') ? c : c + ' ' + m;
 const nrm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, silang = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], kur = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export function haluskan(cc, m) { const N = cc.length - 1, A = cc.map(q => [q[0], q[1], q[2], q[3] || 0, q[4] || 0]), o = []; for (let j = 0; j <= m; j++) { const t = j / m * N, i = Math.min(N - 1, t | 0), u = t - i, [a, b, c, d] = [A[Math.max(0, i - 1)], A[i], A[i + 1], A[Math.min(N, i + 2)]]; o.push(b.map((_, k) => .5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u * u * u))); } return o; }
 export class Pahat {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.si = null; this.set(0, 0, 0, 0); this.goyang = .06; this.s = 7; this.serat = 0; }
   set(x, y, z, ry = 0, k = 1) { this.x = x; this.y = y; this.z = z; this.cs = Math.cos(ry); this.sn = Math.sin(ry); this.k = k; return this; }
@@ -17,6 +18,7 @@ export class Pahat {
   // satu titik: v posisi, n arah, uv dalam ulangan tekstur
   titik(v, n, k, g, U, V) { const { cs, sn, k: q } = this, X = v[0] * q, Z = v[2] * q; this.p.push(X * cs + Z * sn + this.x, v[1] * q + this.y, -X * sn + Z * cs + this.z); this.n.push((n[0] * cs + n[2] * sn) * 127, n[1] * 127, (-n[0] * sn + n[2] * cs) * 127, 0); this.c.push(Math.sqrt(Math.min(1, k[0] * g)) * 255, Math.sqrt(Math.min(1, k[1] * g)) * 255, Math.sqrt(Math.min(1, k[2] * g)) * 255, 255 - k[3]); this.u.push(U, V); if (this.si) { const q = this.tulang(v); if (q.length > 3) { this.si.push(q[0], q[1], q[2], q[3]); this.sw.push(q[4], q[5], q[6], q[7]); } else { this.si.push(q[0], q[1], 0, 0); this.sw.push(1 - q[2], q[2], 0, 0); } } }
   tri(a, b, c, w, g = 1, uv) {
+    if (this.ubah) { a = this.ubah(a); b = this.ubah(b); c = this.ubah(c); }
     let n = silang(kur(b, a), kur(c, a)); const l = Math.hypot(...n); if (l < 1e-9) return; n = [n[0] / l, n[1] / l, n[2] / l]; const k = lin(w), h = Math.hypot(n[0], n[2]), t = h < .2 ? [1, 0, 0] : [n[2] / h, 0, -n[0] / h], s = silang(n, t);
     [a, b, c].forEach((v, i) => { let U, V; if (uv) [U, V] = uv[i]; else { U = (v[0] * t[0] + v[2] * t[2]) * k[4]; V = (v[0] * s[0] + v[1] * s[1] + v[2] * s[2]) * k[4]; if (this.serat) [U, V] = [V, U]; } this.titik(v, n, k, g.length ? g[i] : g, U + this.sx, V + this.sz); });
   }
@@ -32,12 +34,14 @@ export class Pahat {
   }
   // jaring halus: f(i, j) titik; i melingkar, j naik. w boleh fungsi(i, j) yang mengembalikan [warna, gelap]
   kisi(nu, nv, f, w, o = {}) {
-    const P = [], NN = [], n1 = nu + 1; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(f(o.buka ? i : i % nu, j)); const at = (i, j) => P[Math.max(0, Math.min(nv, j)) * n1 + (o.buka ? Math.max(0, Math.min(nu, i)) : (i + nu) % nu)];
+    const P = [], NN = [], n1 = nu + 1; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const v = f(o.buka ? i : i % nu, j); P.push(this.ubah ? this.ubah(v) : v); } const at = (i, j) => P[Math.max(0, Math.min(nv, j)) * n1 + (o.buka ? Math.max(0, Math.min(nu, i)) : (i + nu) % nu)];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { let du = kur(at(i + 1, j), at(i - 1, j)), dv = kur(at(i, j + 1), at(i, j - 1)); if (Math.hypot(...du) < 1e-6) { const q = j === 0 ? 1 : nv - 1; du = kur(at(i + 1, q), at(i - 1, q)); } let n = silang(du, dv); if (Math.hypot(...n) < 1e-12) n = [0, j ? 1 : -1, 0]; NN.push(nrm(n)); }
     const V = [0], tj = nu >> 2; for (let j = 1; j <= nv; j++) V.push(V[j - 1] + Math.hypot(...kur(at(tj, j), at(tj, j - 1)))); let kl = 0; const jm = nv >> 1; for (let i = 0; i < nu; i++) kl += Math.hypot(...kur(at(i + 1, jm), at(i, jm)));
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], ww = typeof w === 'function' ? w(i + .5, j + .5) : null; if (typeof w === 'function' && !ww) continue; for (const s of [0, 1, 2, 0, 2, 3]) { const [a, b] = q[s], I = b * n1 + a, W = typeof w === 'function' ? w(a, b, 1) || ww : [w, 1], k = lin(W[0]), kk = lin(ww ? ww[0] : W[0]); this.titik(P[I], NN[I], kk === k ? k : [k[0], k[1], k[2], kk[3]], W[1] ?? 1, a / nu * Math.max(o.ulang || 0, Math.round(kl * k[4]) || kl * k[4]), V[b] * k[4]); } }
   }
   bola(x, y, z, R, c, ky = 1, kz = 1, n = 12, m = 8, kx = 1) { this.kisi(n, m, (i, j) => { const a = i / n * 6.2832, t = j / m * Math.PI, s = Math.sin(t) * R; return [x + Math.sin(a) * s * kx, y - Math.cos(t) * R * ky, z + Math.cos(a) * s * kz]; }, c); }
+  // loft yang penampangnya dihaluskan jadi m baris lewat lengkung Catmull-Rom
+  halus(c, cc, n, m, kotak = 0) { this.loft(c, haluskan(cc, m), n, kotak); }
   // tumpukan penampang lonjong: [y, jariX, jariZ, geserX, geserZ]; kotak = sudut membulat ke persegi
   loft(c, cc, n = 14, kotak = 0) { this.kisi(n, cc.length - 1, (i, j) => { const [y, a, b, x = 0, z = 0] = cc[j], t = i / n * 6.2832, s = Math.sin(t), k = Math.cos(t), e = kotak ? 1 / Math.pow(Math.pow(Math.abs(s), 2 + kotak) + Math.pow(Math.abs(k), 2 + kotak), 1 / (2 + kotak)) : 1; return [x + s * a * e, y, z + k * b * e]; }, c); }
   // kotak bersudut lembut: bantal, kasur, jok

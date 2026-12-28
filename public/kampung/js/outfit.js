@@ -22,6 +22,8 @@ export const OUTFIT = {
     o('kokosarung', 'Koko dan sarung', 150000, { baju: '#f3f6ee', celana: '#5a2f6b', lengan: 'panjang', bawah: 'sarung', tambah: ['bordir'], warna2: '#6aa88a', sandal: '#3a2a20' }),
     o('jubah', 'Jubah putih', 200000, { baju: '#f7f5ee', celana: '#f7f5ee', lengan: 'panjang', bawah: 'gamis', sandal: '#5a3a26' }),
     o('beskap', 'Beskap dan jarik', 420000, { baju: '#1b1b1f', celana: '#6b3a22', lengan: 'panjang', bawah: 'gamis2', warna2: '#e8c14a', tambah: ['kancing', 'keris'], sandal: '#1b1b1f' }),
+    o('lurik', 'Surjan lurik dan jarik', 260000, { baju: '#6b4428', celana: '#6b3a22', lengan: 'panjang', motif: 'lurik', bawah: 'gamis2', topi: 'blangkon', sandal: '#3a2a20' }),
+    o('luriksantai', 'Kemeja lurik', 140000, { baju: '#3f5a7a', celana: '#2b2b30', motif: 'lurik', sepatu: '#5a3a26' }),
     o('pangsi', 'Pangsi hitam', 130000, { baju: '#17171b', celana: '#17171b', lengan: 'panjang', tambah: ['ikat'], warna2: '#a5702c', sandal: '#5a3a26' }),
     o('balisafari', 'Safari putih dan kamen', 240000, { baju: '#f7f7f2', celana: '#c98a2a', bawah: 'gamis2', tambah: ['saput'], warna2: '#f2c14e', sandal: '#3a2a20' }),
   ],
