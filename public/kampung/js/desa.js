@@ -1,6 +1,7 @@
 // Menyusun satu desa 3D dari kode wilayahnya. Kode yang sama selalu menghasilkan desa yang sama.
 import * as T from '../vendor/three.js';
-import { Pahat, titikDunia, rumahWarga, rumahMilik, rumahAdat, LAYANAN, gapura, mobil, hutan, wujud } from './bangunan.js';
+import { bangunRumah } from './rumahku.js';
+import { Pahat, titikDunia, rumahWarga, rumahAdat, LAYANAN, gapura, mobil, hutan, wujud } from './bangunan.js';
 import { bahan, bahanCahaya, bahanDaun, bahanTanah, warnaTanah, petakDaun, bongkar } from './bahan.js';
 import { acak } from './data.js';
 import { bangunTempat } from './kios.js';
@@ -103,7 +104,7 @@ export function bangunDesa(l, tet = {}, lv = -1, nyata = [], tambah = [], peta =
     const [dasar] = JENIS_T[k.j] || JENIS_T.toko, huni = k.j === 'perumahan', o = { w: 10, d: 10, pas: 1, j: k.j, no: n, nama: k.n, alias: 1, jauh: 6.6, r: 2.6, lt: ['pura', 'spbu', 'terminal', 'pasar', 'wisata'].includes(k.j) ? '' : 'kios', masuk: dasar ? 1 : 0, ib: dasar === 'ibadah' ? { musholla: 'masjid' }[k.j] || k.j : undefined, usaha: k.u };
     if (huni) { R.nama = k.n; R.j = k.j; o.rumah = R; rumah.push(R); } else o.id = dasar || 'singgah';
     taruh(x, z, ry, () => { const u = bangunTempat(b, g, k.j, k.n, l); o.warna = u.w; o.papan = [pecah(k.n), u.papan[1], u.papan[0], u.papan[3] || 0, u.papan[2]]; return u; }, o); }
-  taruh(-11, -45, S, () => rumahMilik(b, g, acak(l.kode + 'r'), lv < 0 ? 1 : lv, catR), { w: 11, d: 10, masuk: 1, lt: 'rumah', id: 'rumah', nama: lv < 0 ? 'Rumah singgah' : 'Rumahmu', jauh: 6.2, warna: '#d8202a', papan: [lv < 0 ? 'RUMAH SINGGAH' : 'RUMAH SAYA', 5.35, 2.85, 0, 3.4] });
+  taruh(-11, -45, S, () => bangunRumah(b, g, acak(l.kode + 'r'), lv < 0 ? 1 : lv, catR), { w: 11, d: 10, masuk: 1, lt: 'rumah', id: 'rumah', nama: lv < 0 ? 'Rumah singgah' : 'Rumahmu', jauh: 6.2, warna: '#d8202a', papan: lv < 0 ? ['RUMAH SINGGAH', 5.35, 2.85, 0, 3.4] : null });
   if (N) rumahPeta(); else {
   for (const x of [-41, -29, -15]) rw(x, 27 + r(), S); for (const x of [14, 27, 40]) rw(x, 27.5 + r() * .5, S);
   for (const x of [-42, -57]) rw(x + r() * 2, -46 - r(), S); for (const x of [-74, -60, -40, -26, -12, 13, 28, 42, 60, 75]) if (r() > .12) rw(x + r() * 2, 45 + r() * .6, U);
