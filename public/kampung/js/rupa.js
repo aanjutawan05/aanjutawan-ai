@@ -36,5 +36,5 @@ export function buatPenataRupa(K) {
     const isi = panel({ judul: 'Wajah dan rambut', html: pil(RUPA[9]) + kulit + RUPA.slice(0, 9).map(pil).join(''), tombol: [{ t: 'Selesai', utama: 1 }], tutup: () => { aktif = false; pulih(); K.simpan(); selesai?.(); } }); $('#dialog').classList.add('cermin');
     isi.addEventListener('click', e => { const b = e.target.closest('.pil button'); if (!b) return; bunyi.klik(); const k = b.parentElement.dataset.k; if (k === 'kulit') S.kulit = b.dataset.v; else { q[k] = +b.dataset.v; S.rupa = tulisRupa(q); } b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); if (k === 'nada' || k === 'usia') { if (k === 'usia') K.gambar(); K.ucap(k === 'nada' ? 'Halo, ini suaraku. Apa kabar?' : ['Halo, aku sudah dewasa.', 'Halo! Aku masih kecil.', 'Halo, aku anak kampung sini!', 'Hai, aku sudah remaja.', 'Halo, apa kabar?', 'Halo, cucuku.'][q.usia]); return; } if (k === 'nada') return K.ucap('Halo, ini suaraku. Apa kabar?'); clearTimeout(gambar); gambar = setTimeout(K.gambar, 30); });
   }
-  return { buka, get aktif() { return aktif; } };
+  return { buka, boleh: K.boleh, siap: K.siap, get aktif() { return aktif; } };
 }
