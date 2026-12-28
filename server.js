@@ -14,6 +14,8 @@ import { cuacaDesa } from './kampung-cuaca.js';
 import { tempatDesa } from './kampung-desa.js';
 import { simpananGame, semuaSimpanan, pulihkanSimpanan } from './kampung-simpanan.js';
 import { kampungBersama } from './kampung-online.js';
+import { halamanUtama, halamanTentang, kepalaBiasa, llms, resmi, pratinjau } from './kampung-seo.js';
+import { bukaHarian, namaGame, ringkasAkun, rekapFitur } from './kampung-admin.js';
 import { ALASAN, bukaLaporan, semuaWarga, pulihkanWarga } from './kampung-warga.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -222,6 +224,8 @@ app.get('/api/kampung/tempat', cariTempat({ daftar: () => { syncDb(); return db.
 app.get('/api/kampung/usaha', (req, res) => { syncDb(); res.set('Cache-Control', 'public, max-age=300').json({ usaha: (db.tempat || []).filter(t => t.wa || t.ket).slice(0, 60).map(t => ({ n: t.n, lat: t.lat, lon: t.lon, j: t.j, w: t.w, wa: t.wa || '', ket: t.ket || '' })), kontak: settings().contactWa ? waNumber(settings().contactWa) : '' }); });
 app.get('/api/kampung/tempat-desa', tempatDesa({ folder: DATA_DIR, data: path.join(ROOT, 'public', 'kampung', 'data'), daftar: () => { syncDb(); return db.tempat || []; }, batas: req => limited('desa:' + req.ip, 30, 6e4) }));
 app.use('/api/kampung/simpanan', simpananGame({ folder: DATA_DIR, pengguna: req => { syncDb(); return readSession(req); }, batas: req => limited('simpan:' + req.user.id, 40, 6e4) }));
+const harian = bukaHarian(DATA_DIR), NAMA_GAME = namaGame(path.join(ROOT, 'public', 'kampung', 'js'));
+app.post('/api/kampung/sinkron', (req, res, next) => { const i = req.body?.id; if (typeof i === 'string' && /^[0-9a-f]{32}$/.test(i)) res.on('finish', () => { if (res.statusCode === 200) harian.catat(crypto.createHash('sha256').update('hari' + i).digest('hex').slice(0, 12)); }); next(); });
 app.use('/api/kampung', kampungBersama(DATA_DIR)); // pemain game yang sedang daring, tanpa database
 app.use((req, res, next) => { syncDb(); req.user = readSession(req); next(); });
 const needLogin = (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Silakan masuk dulu.' });
@@ -515,6 +519,10 @@ app.post('/api/admin/instagram', needAdmin, async (req, res) => {
 // laporan antarpemain di game; larangan berlaku untuk bermain bersama, bukan untuk akun
 const laporanGame = bukaLaporan(DATA_DIR), isiLaporan = () => { const o = laporanGame.semua(); return { l: o.l.map(({ dari, ...q }) => ({ ...q, alasan: ALASAN[q.alasan] || q.alasan })), larang: o.larang }; };
 app.get('/api/admin/laporan', needAdmin, (req, res) => res.json(isiLaporan()));
+app.get('/api/admin/game', needAdmin, (req, res) => { // kemajuan tiap akun dan pemakaian fitur
+  const ada = new Set(db.users.map(u => u.id)), akun = {}; for (const [u, d] of Object.entries(semuaSimpanan(DATA_DIR))) if (ada.has(u)) try { const r = ringkasAkun(d, NAMA_GAME); if (r) akun[u] = r; } catch { /* simpanan rusak dilewati */ }
+  res.json({ akun, fitur: rekapFitur(akun), harian: harian.isi() });
+});
 app.post('/api/admin/laporan', needAdmin, (req, res) => laporanGame.putuskan(String(req.body.i || ''), String(req.body.aksi || ''), Number(req.body.hari)) ? res.json(isiLaporan()) : res.status(400).json({ error: 'Perintah tidak valid.' }));
 app.post('/api/admin/tempat', needAdmin, async (req, res) => {
   const r = await bacaDaftar(String(req.body.teks || '').slice(0, 60000), db.tempat || []); if (r.salah.length) return res.status(400).json({ error: r.salah.slice(0, 4).join('. ') });
@@ -589,9 +597,20 @@ app.get('/admin-baru', page('admin-baru.html'));
 const siteUrl = req => CFG.baseUrl || `${/^(localhost|127\.|\[::1\])/.test(req.get('host') || '') ? req.protocol : 'https'}://${req.get('host')}`;
 const PUBLIC_PAGES = [['/', 'index.html'], ['/panduan', 'panduan.html'], ['/syarat', 'syarat.html'], ['/privasi', 'privasi.html']];
 // domain yang khusus untuk game: HALAMAN_UTAMA=/kampung/ membuat alamat utama langsung membuka game
-const utama = env('HALAMAN_UTAMA'); if (/^\/[a-z0-9-]+\/?$/i.test(utama)) app.get('/', (req, res) => res.redirect(302, utama));
-if (SITUS_GAME) app.get(['/studio', '/carousel', '/panduan', '/llms.txt'], (req, res) => res.redirect(302, '/')); // milik Aanjutawan Ai, bukan game
-const SITEMAP_PAGES = [...PUBLIC_PAGES.filter(([p]) => !SITUS_GAME || /syarat|privasi/.test(p)), ['/kampung/', 'kampung/index.html']];
+const utama = env('HALAMAN_UTAMA'); if (!SITUS_GAME && /^\/[a-z0-9-]+\/?$/i.test(utama)) app.get('/', (req, res) => res.redirect(302, utama));
+if (SITUS_GAME) {
+  // alamat pratinjau hosting tidak boleh menyaingi domain resmi di hasil pencarian
+  app.use((req, res, next) => { if (pratinjau(req.get('host'))) res.setHeader('X-Robots-Tag', 'noindex'); next(); });
+  const kirim = (res, html) => res.set('Cache-Control', 'no-cache').type('html').send(html);
+  app.get('/', (req, res) => kirim(res, halamanUtama(halamanGame(), siteUrl(req))));
+  app.get('/tentang', (req, res) => kirim(res, halamanTentang(readPublic('kampung/tentang.html'), siteUrl(req))));
+  app.get('/kampung/tentang.html', (req, res) => res.redirect(301, '/tentang'));
+  app.get('/kampung', (req, res) => { const i = req.originalUrl.indexOf('?'); res.redirect(301, '/' + (i < 0 ? '' : req.originalUrl.slice(i))); }); // tautan lama dan undangan tetap berlaku
+  app.get('/llms.txt', (req, res) => res.type('text/markdown; charset=utf-8').set('Cache-Control', 'public, max-age=3600').send(llms(siteUrl(req))));
+  app.get('/favicon.ico', (req, res) => res.sendFile(path.join(GAME, 'ikon', '192.png')));
+  app.get(['/studio', '/carousel', '/panduan'], (req, res) => res.redirect(302, '/')); // milik Aanjutawan Ai, bukan game
+}
+const SITEMAP_PAGES = SITUS_GAME ? [['/', 'kampung/index.html'], ['/tentang', 'kampung/tentang.html'], ...PUBLIC_PAGES.slice(2)] : [...PUBLIC_PAGES, ['/kampung/', 'kampung/index.html']];
 const waNumber = n => String(n || '').replace(/\D/g, '').replace(/^0/, '62');
 // profil media sosial resmi, dipakai di data terstruktur (sameAs) dan footer
 const SOCIAL = [['Instagram', 'https://www.instagram.com/aanjutawan05']];
@@ -661,7 +680,7 @@ const LINK_HDR = '</llms.txt>; rel="alternate"; type="text/markdown", </sitemap.
 for (const [p, f] of PUBLIC_PAGES) app.get(p, (req, res) => {
   if (SITUS_GAME) { // tanpa data mesin pencari milik situs video; kontak diisi langsung
     const k = settings(), wa = waNumber(k.contactWa), isi = [k.contactEmail && `email <a href="mailto:${escHtml(k.contactEmail)}">${escHtml(k.contactEmail)}</a>`, wa && `WhatsApp <a href="https://wa.me/${wa}" rel="noopener">${escHtml(k.contactWa)}</a>`].filter(Boolean).join(' atau ');
-    return res.set('Cache-Control', 'no-cache').type('html').send(situs(readPublic(f)).replace(/(<p id="ct">)[^<]*/, (_, m) => m + (isi ? `Pertanyaan tentang game ini dapat dikirim lewat ${isi}.` : 'Kontak pengelola belum diisi.')));
+    return res.set('Cache-Control', 'no-cache').type('html').send(kepalaBiasa(situs(readPublic(f)), siteUrl(req), p).replace(/(<p id="ct">)[^<]*/, (_, m) => m + (isi ? `Pertanyaan tentang game ini dapat dikirim lewat ${isi}.` : 'Kontak pengelola belum diisi.')));
   }
   res.setHeader('Link', LINK_HDR); res.setHeader('Vary', 'Accept');
   // alat AI bisa meminta versi Markdown yang lebih ringkas
@@ -683,10 +702,10 @@ Disallow: /carousel
 Disallow: /reset
 Disallow: /lupa
 
-Sitemap: ${siteUrl(req)}/sitemap.xml
+Sitemap: ${resmi(siteUrl(req))}/sitemap.xml
 `));
 app.get('/sitemap.xml', (req, res) => {
-  const base = siteUrl(req), urls = SITEMAP_PAGES.map(([p, f]) => `  <url><loc>${base}${p}</loc><lastmod>${new Date(fs.statSync(path.join(ROOT, 'public', f)).mtime).toISOString().slice(0, 10)}</lastmod></url>`);
+  const base = SITUS_GAME ? resmi(siteUrl(req)) : siteUrl(req), urls = SITEMAP_PAGES.map(([p, f]) => `  <url><loc>${base}${p}</loc><lastmod>${new Date(fs.statSync(path.join(ROOT, 'public', f)).mtime).toISOString().slice(0, 10)}</lastmod></url>`);
   res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
 });
 app.get('/admin', (req, res) => req.user?.admin ? kirimHtml(res, '../app/admin.html') : res.redirect('/masuk?next=/admin'));

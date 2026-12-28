@@ -42,7 +42,13 @@ main>header{display:flex;justify-content:space-between;align-items:center;gap:16
 .pmrow,.tprow{display:grid;grid-template-columns:120px 1fr 1fr 1fr auto;gap:8px;margin-bottom:8px;align-items:center}.tprow{grid-template-columns:1.100fr 1.600fr 150px;padding-bottom:14px;border-bottom:1px solid var(--line)}.tprow .btn{justify-self:start}.pmrow .btn,.tprow .btn{border-color:var(--line);padding:0 14px}
 #pop{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;z-index:9;max-width:calc(100vw - 32px)}
 dialog{border:0;border-radius:16px;padding:24px;width:min(520px,calc(100vw - 32px));color:var(--ink)}dialog::backdrop{background:#121016b3}
-html[data-game] .angka{grid-template-columns:repeat(3,1fr)}html[data-game] .dua{grid-template-columns:minmax(0,1fr)}@media(max-width:1000px){.dua{grid-template-columns:minmax(0,1fr)}}
+html[data-game] .angka{grid-template-columns:repeat(4,1fr)}
+#orang dl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:9px 14px;margin:18px 0 0;font-size:15px}#orang dt{color:var(--muted)}#orang dd{margin:0;overflow-wrap:anywhere}#orang .ket{color:var(--muted);font-size:15px;margin:4px 0 0}
+.batang{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font-size:15px;margin-top:12px}.batang i{grid-column:1/-1;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.batang i::before{content:"";display:block;height:100%;width:var(--p);background:var(--accent);border-radius:4px}
+#users .nama{font:inherit;font-weight:600;border:0;background:none;padding:4px 0;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
+@media(max-width:860px){html[data-game] #tautan a[href="/"]{display:none}}
+@media(max-width:700px){html[data-game] .angka{grid-template-columns:1fr 1fr}html[data-game] .angka>*:nth-child(3){border-left:0}html[data-game] .angka>*:nth-child(n+3){border-top:1px solid var(--line)}}
+@media(max-width:1000px){.dua{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){body{display:block}#sisi{position:sticky;height:auto;padding:10px 0 0;gap:8px;z-index:5;overflow:visible}#sisi .brand{padding:0 16px}#menu{flex-direction:row;overflow-x:auto;padding:0 12px 10px;gap:4px}#menu span,#tautan a[href='/studio'],#tautan a[href='/kampung/'],main>header .btn{display:none}#sisi{display:grid;grid-template-columns:1fr auto;align-items:center}#menu{grid-row:2;grid-column:1/-1}#tautan{display:flex;gap:0;border:0;padding:0 8px 0 0}#tautan a{padding:12px 8px}#menu a{flex:none}main{padding-top:22px}.angka{grid-template-columns:1fr 1fr}.angka>*{border-top:1px solid var(--line)}.angka>*:nth-child(3){border-left:0}html[data-game] .angka>*{border-top:0}html[data-game] .angka>*:nth-child(3){border-left:1px solid var(--line)}}
 @media(max-width:640px){.isian{grid-template-columns:minmax(0,1fr)}.angka b{font-size:23px}.angka>*{padding:15px}.pmrow,.tprow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-bottom:12px;border-bottom:1px solid var(--line)}.tprow input{grid-column:1/-1}.rvc{grid-template-columns:auto minmax(0,1fr)}.acts{grid-column:1/-1}.acts .btn{padding:10px 14px;font-size:15px}.acts .ok{flex:1}
 table thead{display:none}tr{display:block;padding:10px 0;border-top:1px solid var(--line)}tr:first-child{border:0}td{display:flex;gap:12px;border:0;padding:4px 14px;overflow-wrap:anywhere}td::before{content:attr(data-l);flex:0 0 84px;color:var(--muted);font-size:14px}td:empty{display:none}td.aksi{display:block;white-space:normal;padding-top:8px}td.aksi::before{display:none}.salin{flex-wrap:wrap}.alat input{max-width:none}}
@@ -51,18 +57,19 @@ table thead{display:none}tr{display:block;padding:10px 0;border-top:1px solid va
 <body>
 <aside id="sisi">
   <a class="brand" href="/"><svg viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="15" fill="#e6235a"/><path d="M21 16 L39 27 L21 38 Z" fill="#fff"/></svg><span>Aanjutawan</span></a>
-  <nav id="menu" aria-label="Menu admin"><a href="#ringkasan" data-n="ringkasan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/></svg><b>Ringkasan</b></a><span>Game</span><a href="#pemain" data-n="pemain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.8 3.500 2.800 3.500 5.500"/></svg><b>Pemain online</b></a><a href="#laporan" data-n="laporan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-2 4 2 4H5"/></svg><b>Laporan pemain</b><i id="nLapor" hidden>0</i></a><a href="#tempat" data-n="tempat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/></svg><b>Tempat di game</b></a><span>Pelanggan</span><a href="#pesanan" data-n="pesanan" data-situs="video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><b>Pesanan</b><i id="nCek" hidden></i></a><a href="#pengguna" data-n="pengguna"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.500-7 8-7s8 3 8 7"/></svg><b>Pengguna</b></a><span>Pengaturan</span><a href="#harga" data-n="harga"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9zM16 8h.01"/></svg><b><span data-situs="video" style="all:unset">Harga dan kontak</span><span data-situs="game" style="all:unset">Kontak</span></b></a><a href="#rekening" data-n="rekening" data-situs="video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18M7 15h4"/></svg><b>Rekening dan QRIS</b></a><a href="#login" data-n="login"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5zM12 15v2"/></svg><b>Login pelanggan</b></a><a href="#email" data-n="email"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><b>Email</b></a><a href="#data" data-n="data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.700 3.600-3 8-3s8 1.300 8 3-3.600 3-8 3-8-1.300-8-3zM4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/></svg><b>Data dan backup</b></a></nav>
-  <div id="tautan"><a href="/kampung/">Game</a><a href="/studio" data-situs="video">Studio</a><a href="/akun">Akun</a><a href="/akun" id="keluar">Keluar</a></div>
+  <nav id="menu" aria-label="Menu admin"><a href="#ringkasan" data-n="ringkasan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/></svg><b>Ringkasan</b></a><span>Game</span><a href="#pemain" data-n="pemain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.8 3.500 2.800 3.500 5.500"/></svg><b>Pemain online</b></a><a href="#fitur" data-n="fitur" data-situs="game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><b>Fitur game</b></a><a href="#laporan" data-n="laporan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-2 4 2 4H5"/></svg><b>Laporan pemain</b><i id="nLapor" hidden>0</i></a><a href="#tempat" data-n="tempat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/></svg><b>Tempat di game</b></a><span>Pelanggan</span><a href="#pesanan" data-n="pesanan" data-situs="video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><b>Pesanan</b><i id="nCek" hidden></i></a><a href="#pengguna" data-n="pengguna"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.500-7 8-7s8 3 8 7"/></svg><b>Pengguna</b></a><span>Pengaturan</span><a href="#harga" data-n="harga"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9zM16 8h.01"/></svg><b><span data-situs="video" style="all:unset">Harga dan kontak</span><span data-situs="game" style="all:unset">Kontak</span></b></a><a href="#rekening" data-n="rekening" data-situs="video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18M7 15h4"/></svg><b>Rekening dan QRIS</b></a><a href="#login" data-n="login"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5zM12 15v2"/></svg><b>Login pelanggan</b></a><a href="#email" data-n="email"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><b>Email</b></a><a href="#data" data-n="data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.700 3.600-3 8-3s8 1.300 8 3-3.600 3-8 3-8-1.300-8-3zM4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/></svg><b>Data dan backup</b></a></nav>
+  <div id="tautan"><a href="/" data-situs="game">Game</a><a href="/kampung/" data-situs="video">Game</a><a href="/studio" data-situs="video">Studio</a><a href="/akun">Akun</a><a href="/akun" id="keluar">Keluar</a></div>
 </aside>
 <main>
   <header><h1 id="judul">Ringkasan</h1><a class="btn btn-ghost" id="lihat" href="/kampung/" target="_blank" rel="noopener">Lihat game</a></header>
 
   <section class="bagian" data-b="ringkasan">
-    <div class="angka"><a href="#pemain"><span>Pemain online sekarang</span><b id="sOn">0</b></a><a href="#pengguna"><span>Pengguna terdaftar</span><b id="sUsers">0</b></a><a href="#pemain" data-situs="game"><span>Desa yang ramai</span><b id="sDesa">0</b></a><a href="#pengguna" data-situs="video"><span>Akses studio aktif</span><b id="sPaid">0</b></a><a href="#pesanan" data-situs="video"><span>Pendapatan</span><b id="sRev">Rp0</b></a></div>
+    <div class="angka"><a href="#pemain"><span>Pemain online sekarang</span><b id="sOn">0</b></a><a href="#pengguna"><span>Pengguna terdaftar</span><b id="sUsers">0</b></a><a href="#pemain" data-situs="game"><span>Bermain hari ini</span><b id="sHari">0</b></a><a href="#fitur" data-situs="game"><span>Akun yang sudah bermain</span><b id="sMain">0</b></a><a href="#pengguna" data-situs="video"><span>Akses studio aktif</span><b id="sPaid">0</b></a><a href="#pesanan" data-situs="video"><span>Pendapatan</span><b id="sRev">Rp0</b></a></div>
     <div id="review0"></div>
     <div class="dua">
       <div class="kotak"><h2>Pendaftar baru</h2><p class="graf-ket" id="k1"></p><div class="graf" id="g1"></div><div class="kaki"><span>13 hari lalu</span><span>Hari ini</span></div></div>
       <div class="kotak" data-situs="video"><h2>Pendapatan harian</h2><p class="graf-ket" id="k2"></p><div class="graf" id="g2"></div><div class="kaki"><span>13 hari lalu</span><span>Hari ini</span></div></div>
+      <div class="kotak" data-situs="game"><h2>Pemain harian</h2><p class="graf-ket" id="k3"></p><div class="graf" id="g3"></div><div class="kaki"><span>13 hari lalu</span><span>Hari ini</span></div></div>
     </div>
     <div class="kotak"><h2>Kesiapan website</h2><ul class="cek" id="cek"></ul></div>
   </section>
@@ -70,6 +77,11 @@ table thead{display:none}tr{display:block;padding:10px 0;border-top:1px solid va
   <section class="bagian" data-b="pemain" hidden>
     <div class="kotak"><h2><span id="pOn">0</span> pemain sedang bermain</h2><p>Diperbarui setiap 10 detik. Nama tokoh dipilih sendiri oleh pemain dan tidak terhubung ke akun.</p></div>
     <div id="desa"></div>
+  </section>
+
+  <section class="bagian" data-b="fitur" hidden>
+    <div class="kotak"><h2>Fitur yang dipakai pemain</h2><p>Dihitung dari <span id="fAkun">0</span> akun yang sudah bermain. Pemain tanpa akun menyimpan kemajuan di HP mereka sendiri, jadi tidak ikut terhitung di sini.</p></div>
+    <div class="dua lebar" id="fIsi"></div>
   </section>
 
   <section class="bagian" data-b="laporan" hidden>
@@ -91,8 +103,8 @@ table thead{display:none}tr{display:block;padding:10px 0;border-top:1px solid va
   </section>
 
   <section class="bagian" data-b="pengguna" hidden>
-    <div class="alat"><input id="q" placeholder="Cari nama atau email" aria-label="Cari pengguna"><div class="saring" id="fU"></div></div>
-    <div class="tbl"><table><thead><tr><th>Nama</th><th>Email</th><th>Daftar</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="users"></tbody></table></div>
+    <div class="alat"><input id="q" placeholder="Cari nama atau email" aria-label="Cari pengguna"><div class="saring" id="fU"></div><button type="button" class="kecil" id="uCsv" style="margin-left:auto">Unduh daftar (CSV)</button></div>
+    <div class="tbl"><table><thead><tr id="uKep"><th>Nama</th><th>Email</th><th>Daftar</th><th data-situs="game">Di game</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="users"></tbody></table></div>
   </section>
 
   <section class="bagian" data-b="harga" hidden>
@@ -145,6 +157,7 @@ table thead{display:none}tr{display:block;padding:10px 0;border-top:1px solid va
       <p class="ket" style="margin-top:18px">Lokasi data: <span id="dDir" style="overflow-wrap:anywhere"></span></p></div>
   </section>
 </main>
+<dialog id="orang"><h2 id="oNama"></h2><p class="ket" id="oKet"></p><dl id="oIsi"></dl><div class="simpan"><button type="button" class="btn btn-ghost" id="oTutup">Tutup</button></div></dialog>
 <dialog id="linkBox"><h2 id="linkFor" style="font-size:19px"></h2><p style="color:var(--muted);font-size:15px">Link berlaku 1 jam dan hanya bisa dipakai sekali. Kirim ke pengguna lewat WhatsApp atau email.</p><input id="linkOut" readonly aria-label="Link reset"><div class="simpan"><button type="button" class="btn btn-primary" id="linkCopy">Salin link</button><button type="button" class="btn btn-ghost" id="linkClose">Tutup</button></div></dialog>
 <div id="pop" role="alert" hidden></div>
 <script src="/assets/site.js"></script>
@@ -155,21 +168,34 @@ table thead{display:none}tr{display:block;padding:10px 0;border-top:1px solid va
   const el = (t, p = {}, ...a) => { const e = Object.assign(document.createElement(t), p); e.append(...a); return e; };
   const td = (l, ...a) => { const e = el('td', {}, ...a); e.dataset.l = l; return e; };
   const game = 'game' in document.documentElement.dataset;
-  let data = null, popT, sar = { o: '', u: '' }, online = null;
+  const namaD = {}; let data = null, popT, sar = { o: '', u: '' }, online = null, main = null;
   const pop = t => { const p = $('#pop'); p.textContent = t; p.hidden = false; clearTimeout(popT); popT = setTimeout(() => p.hidden = true, 5000); };
   const aksi = async (url, isi, ok) => { try { await AJ.post(url, isi); await segarkan(); if (ok) pop(ok); } catch (e) { pop(e.message); } };
   // ---------- menu ----------
   function buka() { let b = location.hash.slice(1); if (!$(`[data-b="${CSS.escape(b)}"]`)) b = 'ringkasan'; if (game && /^(pesanan|rekening)$/.test(b)) b = 'ringkasan'; document.querySelectorAll('[data-b]').forEach(e => e.hidden = e.dataset.b !== b); document.querySelectorAll('#menu a').forEach(a => { const on = a.dataset.n === b; a.classList.toggle('on', on); if (on) { a.setAttribute('aria-current', 'page'); $('#judul').textContent = a.querySelector('b').innerText; const m = $('#menu'); m.scrollLeft = a.offsetLeft - m.clientWidth / 2 + a.offsetWidth / 2; } else a.removeAttribute('aria-current'); }); scrollTo(0, 0); }
   addEventListener('hashchange', buka); buka();
   const ambil = async () => { const r = await fetch('/api/admin/summary'); if (r.status === 401 || r.status === 403) { location.href = '/masuk?next=/admin'; throw Error('Silakan masuk lagi.'); } if (!r.ok) throw Error('Data gagal dimuat.'); return r.json(); };
-  async function segarkan() { const j = await ambil(); Object.assign(data, { users: j.users, orders: j.orders, stats: j.stats }); draw(); }
-  async function load() { try { data = await ambil(); } catch (e) { return pop(e.message); } fillSettings(); fillSmtp(); fillLogin(); fillTempat(); fillData(); if (!payDirty) fillPay(); draw(); pemain(); laporan(); }
+  const ambilMain = async () => { if (!game) return; try { const r = await fetch('/api/admin/game'); if (!r.ok) throw 0; main = await r.json(); for (const a of Object.values(main.akun)) for (const k of [a.desa, a.asal]) namaD[k] ||= (await namaDesa(k)).filter(Boolean); } catch { main ||= null; } };
+  async function segarkan() { const [j] = await Promise.all([ambil(), ambilMain()]); Object.assign(data, { users: j.users, orders: j.orders, stats: j.stats }); draw(); }
+  async function load() { try { data = await ambil(); } catch (e) { return pop(e.message); } await ambilMain(); fillSettings(); fillSmtp(); fillLogin(); fillTempat(); fillData(); if (!payDirty) fillPay(); draw(); pemain(); laporan(); }
   // ---------- ringkasan ----------
   const hariK = x => { const t = new Date(x); return `${t.getFullYear()}-${t.getMonth()}-${t.getDate()}`; };
   function graf(id, ket, baris, bentuk, total) {
     const g = $(id), k = $(ket), hr = [...Array(14)].map((_, i) => { const t = new Date(); t.setDate(t.getDate() - 13 + i); return t; }), v = hr.map(t => baris.filter(b => hariK(b[0]) === hariK(t)).reduce((s, b) => s + b[1], 0)), m = Math.max(...v, 1), awal = total(v.reduce((a, b) => a + b, 0)); g.textContent = ''; k.textContent = awal;
     v.forEach((n, i) => { const t = `${hr[i].toLocaleDateString('id-ID', { day: 'numeric', month: 'long' })}: ${bentuk(n)}`, c = el('div', { tabIndex: 0, onmouseenter: () => k.textContent = t, onfocus: () => k.textContent = t, onmouseleave: () => k.textContent = awal, onblur: () => k.textContent = awal }, el('i', { className: n ? '' : 'nol' })); c.setAttribute('role', 'img'); c.setAttribute('aria-label', t); c.firstChild.style.height = n / m * 100 + '%'; g.append(c); });
   }
+  const hariIni = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  function fitur() {
+    $('#sMain').textContent = main ? main.fitur.akun : '?'; $('#sHari').textContent = main ? main.harian[hariIni()] || 0 : '?'; if (!main) return;
+    graf('#g3', '#k3', Object.entries(main.harian).map(([h, n]) => [h + 'T05:00:00Z', n]), n => `${n} pemain`, n => n ? 'Pemain berbeda setiap hari, dengan atau tanpa akun' : 'Mulai dihitung sejak pembaruan ini');
+    const F = main.fitur; $('#fAkun').textContent = F.akun; $("#fIsi").replaceChildren(...[['Fitur yang dicoba', F.lain], ['Petualangan', F.petualangan], ['Pekerjaan sekarang', F.pekerjaan], ['Kendaraan yang dimiliki', F.kendaraan], ['Rumah yang ditempati', F.rumah], ['Hantu yang pernah dilihat', F.hantu]].map(([t, L]) => el('div', { className: 'kotak' }, el('h2', { textContent: t }), ...(L.length ? L.map(([n, v]) => { const b = el('i'); b.style.setProperty('--p', v / F.akun * 100 + '%'); return el('div', { className: 'batang' }, el('span', { textContent: n }), el('b', { textContent: `${v} akun` }), b); }) : [el('p', { className: 'ket', textContent: 'Belum ada.' })]))));
+  }
+  const tempatK = k => (namaD[k] || [k]).join(', '), daftarN = L => L.map(([n, v]) => v > 1 ? `${n} (${v} kali)` : n).join(', ');
+  function lihatOrang(u) {
+    const a = main?.akun[u.id]; $('#oNama').textContent = u.name; $('#oKet').textContent = `${u.email}, terdaftar ${d(u.createdAt)}`;
+    $('#oIsi').replaceChildren(...(a ? [['Tokoh', a.tokoh], ['Terakhir main', d(a.t)], ['Berada di', tempatK(a.desa)], ['Rumahnya di', tempatK(a.asal)], ['Uang', AJ.rupiah(a.uang)], ['Rumah', a.rumah], ['Kendaraan', a.kendaraan.join(', ')], ['Pekerjaan', a.kerja || 'Belum bekerja'], ['Petualangan', daftarN(a.seru)], ['Tempat wisata', a.wisata && `${a.wisata} tempat`], ['Vlog', a.vlog && `${a.vlog} video, ${a.pengikut} pengikut di game`], ['Film', a.film && `${a.film} film`], ['Hantu dilihat', daftarN(a.hantu)]].filter(q => q[1]).flatMap(([t, v]) => [el('dt', { textContent: t }), el('dd', { textContent: v })]) : [el('dd', { textContent: 'Akun ini belum menyimpan permainan.', style: 'grid-column:1/-1' })])); $('#orang').showModal();
+  }
+  $('#oTutup').onclick = () => $('#orang').close();
   function siap() {
     const s = data.settings, L = [[data.google.id && data.google.hasSecret, 'Login Google', 'login'], [data.instagram.id && data.instagram.hasSecret, 'Login Instagram (opsional)', 'login'], [data.smtp?.hasPass, 'Email lupa kata sandi', 'email'], [s.contactWa || s.contactEmail, 'Kontak admin', 'harga'], [data.payment?.qris || data.payment?.methods?.length, 'Rekening atau QRIS', 'rekening'], [data.tempat, 'Tempat khusus di game', 'tempat'], [data.data?.backups?.length, 'Backup harian', 'data']].filter(x => !game || x[2] !== 'rekening');
     $('#cek').replaceChildren(...L.map(([ok, n, b]) => el('li', { className: ok ? 'ya' : '' }, el('a', { href: '#' + b, textContent: n }), el('em', { textContent: ok ? 'Siap' : 'Belum diatur' }))));
@@ -179,16 +205,16 @@ table thead{display:none}tr{display:block;padding:10px 0;border-top:1px solid va
   const saring = (id, k, L) => $(id).replaceChildren(...L.map(([v, t]) => { const b = el('button', { type: 'button', textContent: t, onclick: () => { sar[k] = v; draw(); } }); b.setAttribute('aria-pressed', sar[k] === v); return b; }));
   function draw() {
     const s = data.stats, cekN = s.review || 0; $('#sUsers').textContent = s.users; $('#sPaid').textContent = s.paid; $('#sRev').textContent = AJ.rupiah(s.revenue); $('#nCek').hidden = !cekN; $('#nCek').textContent = cekN;
-    graf('#g1', '#k1', data.users.map(u => [u.createdAt, 1]), n => `${n} orang`, n => `${n} orang dalam 14 hari`); graf('#g2', '#k2', data.orders.filter(o => o.status === 'paid').map(o => [o.updatedAt || o.confirmedAt || o.createdAt, o.amount]), AJ.rupiah, n => `${AJ.rupiah(n)} dalam 14 hari`); siap();
-    const q = $('#q').value.trim().toLowerCase(), F = { '': () => 1, aktif: u => u.paid && !u.admin, belum: u => !u.paid && !u.admin, admin: u => u.admin };
-    saring('#fU', 'u', game ? [['', 'Semua'], ['admin', 'Admin']] : [['', 'Semua'], ['aktif', 'Akses aktif'], ['belum', 'Belum bayar'], ['admin', 'Admin']]);
-    const us = data.users.filter(u => F[sar.u](u) && (!q || (u.email + ' ' + u.name).toLowerCase().includes(q)));
+    graf('#g1', '#k1', data.users.map(u => [u.createdAt, 1]), n => `${n} orang`, n => `${n} orang dalam 14 hari`); graf('#g2', '#k2', data.orders.filter(o => o.status === 'paid').map(o => [o.updatedAt || o.confirmedAt || o.createdAt, o.amount]), AJ.rupiah, n => `${AJ.rupiah(n)} dalam 14 hari`); siap(); if (game) fitur();
+    const q = $('#q').value.trim().toLowerCase(), F = { '': () => 1, aktif: u => u.paid && !u.admin, belum: u => !u.paid && !u.admin, admin: u => u.admin, main: u => main?.akun[u.id], belumMain: u => !main?.akun[u.id] };
+    saring('#fU', 'u', game ? [['', 'Semua'], ['main', 'Sudah bermain'], ['belumMain', 'Belum bermain'], ['admin', 'Admin']] : [['', 'Semua'], ['aktif', 'Akses aktif'], ['belum', 'Belum bayar'], ['admin', 'Admin']]);
+    const us = data.users.filter(u => F[sar.u](u) && (!q || (u.email + ' ' + u.name + ' ' + (main?.akun[u.id]?.tokoh || '')).toLowerCase().includes(q)));
     $('#users').replaceChildren(...us.map(u => {
       const tb = (t, f) => el('button', { type: 'button', className: 'kecil', textContent: t, onclick: e => f(e.currentTarget) }), a = td('');
       a.className = 'aksi'; if (!u.admin && !game) a.append(tb(u.paid ? 'Cabut akses' : 'Aktifkan akses', b => yakin(b) && aksi('/api/admin/access', { userId: u.id, paid: !u.paid }, 'Akses diperbarui.')));
       if (!/\(Instagram\)$/.test(u.email)) a.append(tb('Link reset sandi', () => resetLink(u))); if (u.id !== data.me) a.append(tb(u.admin ? 'Cabut admin' : 'Jadikan admin', b => yakin(b) && aksi('/api/admin/role', { userId: u.id, admin: !u.admin }, 'Peran diperbarui.')));
-      return el('tr', {}, td('Nama', u.name), td('Email', u.email), td('Daftar', d(u.createdAt)), td('Status', el('span', { className: 'st ' + (u.admin ? 'adm' : game ? '' : u.paid ? 'paid' : 'no'), textContent: u.admin ? 'Admin' : game ? 'Pemain' : u.paid ? 'Aktif' : 'Belum bayar' })), a);
-    })); if (!us.length) $('#users').append(el('tr', {}, Object.assign(td('', q ? 'Tidak ada pengguna yang cocok.' : 'Belum ada pengguna di sini.'), { colSpan: 5 })));
+      const m = main?.akun[u.id]; return el('tr', {}, td('Nama', game ? el('button', { type: 'button', className: 'nama', textContent: u.name, onclick: () => lihatOrang(u) }) : u.name), td('Email', u.email), td('Daftar', d(u.createdAt)), ...(game ? [td('Di game', m ? `${m.tokoh}, ${(namaD[m.desa] || [m.desa])[0]}, terakhir ${d(m.t)}` : 'Belum bermain')] : []), td('Status', el('span', { className: 'st ' + (u.admin ? 'adm' : game ? '' : u.paid ? 'paid' : 'no'), textContent: u.admin ? 'Admin' : game ? 'Pemain' : u.paid ? 'Aktif' : 'Belum bayar' })), a);
+    })); if (!us.length) $('#users').append(el('tr', {}, Object.assign(td('', q ? 'Tidak ada pengguna yang cocok.' : 'Belum ada pengguna di sini.'), { colSpan: game ? 6 : 5 })));
     saring('#fO', 'o', [['', 'Semua'], ['review', 'Perlu dicek'], ['paid', 'Lunas'], ['pending', 'Belum bayar'], ['failed', 'Ditolak']]);
     const os = data.orders.filter(o => !sar.o || o.status === sar.o);
     $('#orders').replaceChildren(...os.map(o => el('tr', {}, td('Pembeli', o.name || o.email || 'Akun dihapus'), td('Jumlah', AJ.rupiah(o.amount)), td('Status', el('span', { className: 'st ' + o.status, textContent: ST[o.status] || o.status })), td('Metode', o.paymentType || o.method || (o.manual ? 'manual' : '')), td('Waktu', d(o.updatedAt || o.confirmedAt || o.createdAt)), td('Nomor', o.id)))); if (!os.length) $('#orders').append(el('tr', {}, Object.assign(td('', 'Belum ada pesanan di sini.'), { colSpan: 6 })));
@@ -202,27 +228,28 @@ table thead{display:none}tr{display:block;padding:10px 0;border-top:1px solid va
   }
   function yakin(b) { if (b.dataset.sure) return true; const t = b.textContent; b.dataset.sure = '1'; b.textContent = 'Klik lagi untuk yakin'; setTimeout(() => { delete b.dataset.sure; b.textContent = t; }, 3500); return false; }
   $('#q').oninput = () => data && draw();
+  $('#uCsv').onclick = () => { if (!data) return; const s = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }, B = [['Nama', 'Email', 'Daftar', 'Status', ...(game ? ['Tokoh', 'Desa', 'Uang di game', 'Terakhir main'] : [])], ...data.users.map(u => { const m = main?.akun[u.id]; return [u.name, u.email, d(u.createdAt), u.admin ? 'Admin' : game ? 'Pemain' : u.paid ? 'Aktif' : 'Belum bayar', ...(game ? m ? [m.tokoh, tempatK(m.desa), m.uang, d(m.t)] : ['', '', '', ''] : [])]; })], a = el('a', { href: URL.createObjectURL(new Blob(['\ufeff' + B.map(b => b.map(s).join(',')).join('\r\n')], { type: 'text/csv' })), download: 'pengguna.csv' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   // ---------- pemain online ----------
   const wil = new Map(), berkas = n => { if (!wil.has(n)) wil.set(n, fetch(`/kampung/data/${n}.json`).then(r => r.json()).catch(() => { wil.delete(n); return []; })); return wil.get(n); };
   async function namaDesa(k) { const [p, b, c, s] = k.split('.'), [pt, a] = await Promise.all([berkas('peta'), berkas(p)]), kb = a.find(x => x[0] === b), kc = kb?.[5].find(x => x[0] === c), ds = kc?.[5].split(';').find(x => x.slice(0, 4) === s); return ds ? [ds.slice(4), `${kc[1]}, ${kb[1]}, ${pt.find(x => x[0] === p)?.[1] || ''}`] : [k, '']; }
   async function pemain() {
     try { const r = await fetch('/api/kampung/ramai'); if (!r.ok) throw 0; online = await r.json(); } catch { $('#sOn').textContent = '?'; $('#desa').replaceChildren(kosong('Daftar pemain belum bisa dimuat. Dicoba lagi sebentar.')); return; }
-    $('#sOn').textContent = $('#pOn').textContent = online.on; $('#sDesa').textContent = online.desa.length;
+    $('#sOn').textContent = $('#pOn').textContent = online.on;
     if (!online.desa.length) return $('#desa').replaceChildren(kosong('Belum ada yang bermain bersama saat ini.'));
     const nm = await Promise.all(online.desa.map(x => namaDesa(x.k)));
     $('#desa').replaceChildren(el('div', { className: 'tbl' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Desa', 'Wilayah', 'Pemain', 'Nama tokoh'].map(t => el('th', { textContent: t })))), el('tbody', {}, ...online.desa.map((x, i) => el('tr', {}, td('Desa', nm[i][0]), td('Wilayah', nm[i][1]), td('Pemain', String(x.n)), td('Tokoh', x.nama.join(', ') + (x.n > x.nama.length ? ', dan lainnya' : ''))))))));
   }
   // ---------- laporan ----------
-  const namaD = {}; async function laporan(j) {
+  async function laporan(j) {
     try { if (!j) { const r = await fetch('/api/admin/laporan'); if (!r.ok) throw 0; j = await r.json(); } } catch { return $('#lapor').replaceChildren(kosong('Laporan belum bisa dimuat. Coba muat ulang halaman.')); }
-    for (const k of new Set(j.l.map(q => q.k))) namaD[k] ||= (await namaDesa(k))[0];
+    for (const k of new Set(j.l.map(q => q.k))) namaD[k] ||= (await namaDesa(k)).filter(Boolean);
     const baru = j.l.filter(q => !q.beres), orang = new Set(baru.map(q => q.i)).size; $('#nLapor').hidden = !orang; $('#nLapor').textContent = orang;
     const putus = async (i, aksi, hari, ok) => { try { laporan(await AJ.post('/api/admin/laporan', { i, aksi, hari })); pop(ok); } catch (e) { pop(e.message); } }, tb = (t, f, c = '') => el('button', { type: 'button', className: 'kecil ' + c, textContent: t, onclick: f });
     // laporan tentang orang yang sama dijadikan satu kartu
     const grup = new Map(); for (const q of j.l) { const k = q.i + (q.beres || ''); (grup.get(k) || grup.set(k, []).get(k)).push(q); }
     $('#lapor').replaceChildren(...(grup.size ? [...grup.values()] : []).map(a => { const q = a[0], lama = q.beres, chat = [...new Map(a.flatMap(x => x.c || []).map(c => [c[0] + c[1], c])).values()].sort((x, y) => x[0] - y[0]);
       return el('div', { className: 'kotak' }, el('div', { className: 'alat' }, el('h2', { textContent: q.n, style: 'margin-right:auto' }), el('span', { className: 'st ' + (lama ? '' : 'review'), textContent: lama || 'Perlu dicek' })),
-        el('p', { className: 'ket', textContent: `${[...new Set(a.map(x => x.alasan))].join(', ')}. Dilaporkan ${a.length} kali oleh ${[...new Set(a.map(x => x.nd))].join(', ')} di ${namaD[q.k]}, terakhir ${d(q.t)}.${q.kios ? ` Kiosnya: ${q.kios}.` : ''}` }),
+        el('p', { className: 'ket', textContent: `${[...new Set(a.map(x => x.alasan))].join(', ')}. Dilaporkan ${a.length} kali oleh ${[...new Set(a.map(x => x.nd))].join(', ')} di ${namaD[q.k][0]}, terakhir ${d(q.t)}.${q.kios ? ` Kiosnya: ${q.kios}.` : ''}` }),
         chat.length ? el('div', { className: 'chat' }, el('b', { textContent: 'Chat sebelum dilaporkan' }), ...chat.map(c => el('p', { textContent: `${new Date(c[0]).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}  ${c[1]}` }))) : el('p', { className: 'ket', textContent: 'Tidak ada chat dalam 10 menit sebelum laporan.' }),
         lama ? '' : el('div', { className: 'simpan' }, tb('Abaikan', () => putus(q.i, 'abaikan', 0, 'Laporan ditutup.')), ...[[1, 'Larang 1 hari'], [7, 'Larang 7 hari'], [30, 'Larang 30 hari'], [0, 'Larang selamanya']].map(([h, t]) => tb(t, e => (h || yakin(e.currentTarget)) && putus(q.i, 'larang', h, `${q.n} dilarang bermain bersama.`))))); }));
     if (!grup.size) $('#lapor').append(kosong('Belum ada laporan.'));
