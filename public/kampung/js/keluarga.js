@@ -27,11 +27,11 @@ export function buatKeluarga(K) {
   const rupaAnak = a => ({ ...a.r, k: besar(a) }), dataAnak = a => ({ nama: a.n, kerja: 'anakmu', anak: 1, rupa: rupaAnak(a), id: 'anak' + a.i }), dataPas = p => ({ nama: p.n, kerja: S().jk === 'P' ? 'suamimu' : 'istrimu', rupa: p.r, id: 'pasangan', p: p.p });
 
   // ---------- melamar dan menikah ----------
-  const bisaLamar = w => !kel().p && !w.anak && !w.tamu && !!w.rupa && !!w.rupa.cewek !== (S().jk === 'P') && K.luar();
+  const bisaLamar = w => !kel().p && K.dewasa() && !w.anak && !w.tamu && !!w.rupa && !!w.rupa.cewek !== (S().jk === 'P') && K.luar();
   /* tombol di obrolan warga; muncul hanya bila mungkin */
   function tombol(w) { if (w.id === 'pasangan') return { t: 'Pulang duluan', k: 'Ia menunggumu di rumah', f: () => { K.lepas(); K.buang(w); } }; if (/^anak\d/.test(w.id || '')) return { t: 'Antar pulang', k: 'Ia menunggumu di rumah', f: () => { K.lepas(); K.buang(w); } }; if (!bisaLamar(w)) return null; const a = K.akrab(w); return { t: 'Lamar', k: a < 60 ? 'Jadilah sahabatnya dulu. Mengobrol dan lakukan kegiatan bersama' : `Mahar dan syukuran ${rp(MAHAR)}`, mati: a < 60 || S().uang < MAHAR, f: () => { nikah(w); } }; }
   function nikah(w) {
-    if (kel().p || K.acara.adegan || S().uang < MAHAR) return; K.ubah({ uang: -MAHAR }); const q = { n: w.nama.replace(/^(Bu|Pak) /, ''), r: { ...w.rupa }, p: !!w.rupa.cewek, h: hari(), k: K.L().kode }; kel().p = q; K.simpan(); K.lepas(); K.buang(w);
+    if (kel().p || !K.dewasa() || K.acara.adegan || S().uang < MAHAR) return; K.ubah({ uang: -MAHAR }); const q = { n: w.nama.replace(/^(Bu|Pak) /, ''), r: { ...w.rupa }, p: !!w.rupa.cewek, h: hari(), k: K.L().kode }; kel().p = q; K.simpan(); K.lepas(); K.buang(w);
     K.redup('Akad nikah…', () => {
       const D = K.D(), lap = D.lap, g = new T.Group(), X = lap.x, Z = lap.z - 2, b = new Pahat(), ad = K.adat(K.L().kp); D.grup.add(g); K.turun();
       b.box(X, 0, Z - 1.2, 5.4, .3, 2.6, '#b5273a kain'); b.box(X, .3, Z - 2.35, 5, 2.5, .1, '#f3dfb4 ukir'); for (let i = 0; i < 11; i++) for (const y of [2.6, .7]) b.bola(X - 2.3 + i * .46, y, Z - 2.26, .17, i % 2 ? '#ffffff daun' : '#f0a5b8 daun', 1, .7, 7, 5); for (const s of [-1, 1]) { b.pipa([[X + s * 3.1, 0, Z], [X + s * 3.1, 3, Z], [X + s * 2.8, 4.4, Z + .3], [X + s * 2, 4.8, Z + .7], [X + s * 1.6, 4.3, Z + 1]], [.06, .05, .04, .025, .01], '#d8c65a kayu', 7); for (let i = 0; i < 12; i++) b.batang([X + s * 3.1, 1.6 + i * .22, Z], [X + s * 3.1 + Math.sin(i * 2) * .5, 1.25 + i * .22, Z + Math.cos(i * 2) * .5], .018, '#e6df7a daun', .004); }
