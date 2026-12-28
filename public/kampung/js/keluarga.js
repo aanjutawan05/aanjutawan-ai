@@ -76,5 +76,7 @@ export function buatKeluarga(K) {
     const k = kel(), di = S().lokasi === S().rumah; panel({ judul: 'Keluarga dan peliharaan', html: k.p || k.hw.length ? '' : '<p>Kamu masih tinggal sendiri. Bersahabatlah dengan warga, lalu lamar dia. Kamu juga bisa memelihara hewan.</p>', tombol: [k.p && { t: k.p.n, k: `${S().jk === 'P' ? 'Suamimu' : 'Istrimu'}. ${K.teman() === 'pasangan' ? 'Sedang bersamamu' : 'Menunggu di rumah'}`, mati: true, f() { } }, ...k.a.map(a => ({ t: a.n, k: `${sebutU(a)}, umur ${umur(a) + 1} hari`, mati: true, f() { } })), ...k.hw.map((q, i) => ({ t: q.n, k: `${HEWAN[q.j].n}. ${lapar(q) ? 'Belum makan hari ini' : 'Sudah kenyang'}${k.ikut === i ? ', sedang ikut denganmu' : ''}`, f: () => { satu(i); return true; } })),
       { t: 'Beli hewan', k: k.hw.length >= MAKS_HEWAN ? 'Halamanmu sudah penuh' : 'Kucing, ayam, atau kambing', mati: k.hw.length >= MAKS_HEWAN, utama: !k.hw.length, f: () => { beli(); return true; } }, (k.p || k.hw.length) && di && { t: 'Tunjukkan rumahku', f: () => K.tuju('Rumahmu', K.D().cari('rumah')) }, { t: 'Tutup' }].filter(Boolean) });
   }
-  return { tombol, penghuni, sapa, lahir, pasang, gerak, sasaran, buka, nikah, kel, HEWAN, get mesh() { return mesh; } };
+  /* yang ikut bertualang: pasangan dan anak yang sudah bisa berjalan */
+  const rombongan = () => { const q = kel(); return [...(q.p ? [dataPas(q.p)] : []), ...q.a.filter(a => umur(a) >= 1).map(dataAnak)]; };
+  return { rombongan, tombol, penghuni, sapa, lahir, pasang, gerak, sasaran, buka, nikah, kel, HEWAN, get mesh() { return mesh; } };
 }

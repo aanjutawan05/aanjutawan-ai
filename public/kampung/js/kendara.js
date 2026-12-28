@@ -1,5 +1,6 @@
-// Daftar kendaraan yang bisa dimiliki dan bentuk model barunya. Semua bentuk umum, tanpa merek.
+// Daftar kendaraan yang bisa dimiliki dan bentuk model barunya. Nama merek hanya penyebutan; bentuk dibuat sendiri tanpa logo.
 import { denganBahan } from './pahat.js';
+import { ALAT, SIFAT } from './alat.js';
 export const KENDARA = {
   sepeda: { n: 'Sepeda Polygon', v: 10, h: 0, kali: 1, kayuh: 1, k: 'Sehat dan tanpa bensin', g: 'Motor' },
   motor: { n: 'Honda Supra X 125', v: 17, h: 600000, kali: 1.2, k: 'Bebek irit, lincah di gang', g: 'Motor' },
@@ -187,4 +188,5 @@ const BENTUK = {
     badan(b, [[-3.2, .86, .7, .1], [-3.18, .94, .74, 0], [-1.5, 1, .8, -.25], [.8, 1, .92, -.25], [2.2, .74, 1.06, 0], [3.2, .26, 1.18, .5], [3.5, .03, 1.2, 1]], c, 1.15, -.2, 3); badan(b, [[-3.21, .88, .36, .06], [-1.5, 1.02, .4, -.27], [.8, 1.02, .46, -.27], [2.2, .74, .52, -.02], [3.1, .27, .76, .46]], '#1f5f9a cat', 1.15, -.2, 3); b.box(0, .6, -1.9, 1.86, .16, 2.4, '#a5784c kayu'); badan(b, [[-.9, .3, 1, .8], [-.86, .7, 1.64, .7], [-.4, .74, 1.7, .7], [.7, .7, 1.6, .74], [1.6, .56, 1.08, .8], [1.66, .1, 1, .9]], KC, 1.15, .7, 4); b.empuk(0, 1.62, -.9, 1.74, .09, 2.4, c, .04); for (const s of [-1, 1]) { b.batang([s * .8, .8, -2], [s * .8, 1.64, -2], .03, KR); b.empuk(s * .62, .74, -2.1, .4, .14, 1.2, '#1f5f9a kulit', .05); b.empuk(s * .42, .2, -3.38, .4, .7, .4, '#2b2b30 cat', .08); b.batang([s * .42, .2, -3.4], [s * .42, -.5, -3.46], .05, '#5c6670 logam'); b.pipa([[s * .84, .86, 1.2], [s * .8, 1.2, 1.4], [s * .5, 1.32, 2.5], [s * .1, 1.42, 3.2]], .016, KR, 6); } b.batang([0, 1.7, -.6], [0, 2.4, -.8], .02, KR); b.bola(0, 2.42, -.8, .06, LM);
   }
 };
+for (const j in ALAT) { BENTUK[j] = (b, c) => ALAT[j](b, c.split(' ')[0] || undefined); KENDARA[j] = { n: j, v: 8, h: 0, kali: 1, g: 'Alat', w: '', pinjam: 1, alat: 1, ...SIFAT[j] }; }
 export const punyaBentuk = j => !!BENTUK[j], bentuk = (b, j, c) => BENTUK[j](b, denganBahan(c || KENDARA[j].w, 'cat'));
