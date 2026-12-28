@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.js';
 import { Pahat, pot as potB, wujud, jendelaDalam } from './bangunan.js';
 import { P } from './perabot.js';
+import { atapDalam, mukaDalam } from './plafon.js';
 import { kendaraan } from './orang.js';
 import { acak } from './data.js';
 import { ISI } from './isi.js';
@@ -79,9 +80,12 @@ export function bangunGedung(id, l, j = '', nama = '') {
   }
   function kotakKecil(x) { b.empuk(x, 1.01, 0, .26, .28, .3, WR[r() * 6 | 0] + ' cat', .02); }
   b.set(0, 0, D - .6); P.karpet(b, 2.2, .9, '#a83a3a'); b.set(0, 0, 0); tempat.push({ id: 'keluar', nama: 'Pintu keluar', x: 0, z: D - .7, bx: 0, bz: D, r: 1.4, warna: '#d8202a', ambang: { x0: -1.3, x1: 1.3, z: D - .5 } });
+  // dinding depan dan atap; pura tetap terbuka ke langit
+  const p = new Pahat(), RANGKA = { balai: '#d08a68 genteng', warung: '#cdd8da seng', pasar: '#cdd8da seng', terminal: '#b4c4c8 seng', ibadah: ib === 'masjid' ? '' : '#d08a68 genteng' }[isi ? '' : id];
+  if (!pura) { mukaDalam(b, { D, lebar: 2.4, tinggi: 2.3, warna: TUA, y: 1.3, jendela: W > 8 ? [-W + 2.4, W - 2.4] : [-W + 1.9, W - 1.9] }); atapDalam(p, { x0: -W, x1: W, z0: -D, z1: D, H, jenis: RANGKA || 'plafon', warna: RANGKA ? dd : '#f6f3ea' }); }
   if (nama) grup.add(papanNama(nama, ak, H, D));
-  wujud(b, grup);
-  return { grup, kolider, tempat, duduk, orang, gedung: id, petak: [], jenis: 'gedung', pintu: [0, D - 1.2], cari: i => tempat.find(t => t.id === i), batas(p) { p.x = Math.max(-W + .4, Math.min(W - .4, p.x)); p.z = Math.max(-D + .4, Math.min(D - .35, p.z)); }, tinggi: () => 0, buang() { grup.removeFromParent(); grup.traverse(o => { o.geometry?.dispose(); if (o.userData.papan) { o.material.map.dispose(); o.material.dispose(); } }); } };
+  wujud(b, grup); wujud(p, grup, false);
+  return { grup, kolider, tempat, duduk, orang, gedung: id, petak: [], jenis: 'gedung', terbuka: pura, kotak: () => [-W, W, -D, D, 0, pura ? 9 : H], pintu: [0, D - 2.3], cari: i => tempat.find(t => t.id === i), batas(p) { p.x = Math.max(-W + .4, Math.min(W - .4, p.x)); p.z = Math.max(-D + .4, Math.min(D - .35, p.z)); }, tinggi: () => 0, buang() { grup.removeFromParent(); grup.traverse(o => { o.geometry?.dispose(); if (o.userData.papan) { o.material.map.dispose(); o.material.dispose(); } }); } };
 }
 /* nama tempat di dinding belakang */
 function papanNama(n, c, H, D) { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128; const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1024, 128); x.strokeStyle = x.fillStyle = '#fff6df'; x.lineWidth = 7; x.strokeRect(9, 9, 1006, 110); x.textAlign = 'center'; x.textBaseline = 'middle'; let s = 74; do x.font = `${s}px "Titan One", "Arial Black", sans-serif`; while (x.measureText(n).width > 940 && (s -= 3) > 20); x.fillText(n, 512, 68); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const m = new T.Mesh(new T.PlaneGeometry(5.6, .7), new T.MeshStandardMaterial({ map: t, roughness: .5 })); m.position.set(0, H + .42, -D + .06); m.userData.papan = 1; return m; }

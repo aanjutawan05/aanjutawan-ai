@@ -1,8 +1,9 @@
-// Bagian dalam rumah: dilihat seperti rumah boneka (dinding sisi kamera tidak tampak). Kursi bisa diduduki, kasur bisa direbahi, tangga bisa dinaiki.
+// Bagian dalam rumah: tertutup dinding, pintu, dan atap di semua sisi; kamera ikut masuk. Kursi bisa diduduki, kasur bisa direbahi, tangga bisa dinaiki.
 import * as T from '../vendor/three.js';
 import { Pahat, pot, semak, wujud, jendelaDalam } from './bangunan.js';
 import { acak } from './data.js';
 import { P } from './perabot.js';
+import { atapDalam, mukaDalam } from './plafon.js';
 export function bangunRuang({ kode, lv = 1, perabot = {}, tamu = false, budaya }) {
   const r = acak(kode), b = new Pahat(), kolider = [], tempat = [], duduk = [], W = 8, D = 5.6, H = 2.9, atas = lv >= 3 || (tamu && r() > .45); b.goyang = .02;
   const [lt, dd, ak, baw] = tamu ? [['#c98a5a kayu', '#efdfbd', '#4a8a72', 'kayu'], ['#d9d2c4 keramik', '#cfe0d4', '#3f78a8', 'keramik'], ['#b5764a kayu', '#efd2c0', '#a03a66', 'kayu'], ['#dcd8cc keramik', '#d6dfe8', '#b8383f', 'keramik']][r() * 4 | 0] : [['#a5784c kayu', '#d0ac7a', '#8a4b3a', 'kayu'], ['#c98a5a kayu', '#f2e2b8', '#b8383f', 'kayu'], ['#e3ddd0 keramik', '#dce8e0', '#2f8a62', 'keramik'], ['#9a6844 kayu', '#f1ece0', '#1f6f80', 'kayu']][Math.max(0, lv)], wd = lv === 0 && !tamu ? dd + ' kayu' : dd + ' plester';
@@ -12,8 +13,10 @@ export function bangunRuang({ kode, lv = 1, perabot = {}, tamu = false, budaya }
   const din = (a, c, y0 = 0, w1 = wd, h = H) => { const l = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.ceil(l / 3); for (let i = 0; i < n; i++) { const p = [a[0] + (c[0] - a[0]) * i / n, a[1] + (c[1] - a[1]) * i / n], q = [a[0] + (c[0] - a[0]) * (i + 1) / n, a[1] + (c[1] - a[1]) * (i + 1) / n]; b.quad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y0 + h, q[1]], [p[0], y0 + h, p[1]], w1, [.74, .74, 1, 1]); }
     const nx = -(c[1] - a[1]) / l, nz = (c[0] - a[0]) / l, m = [(a[0] + c[0]) / 2 + nx * .02, (a[1] + c[1]) / 2 + nz * .02], ry = Math.atan2(nx, nz); if (nz > -.5) b.sub(m[0], y0, m[1], ry, () => { b.box(0, 0, 0, l, .14, .04, '#f3ecdc cat'); b.box(0, h - .08, 0, l, .08, .05, '#f3ecdc cat'); }); };
   din([-W, -D], [W, -D]); din([W, -D], [W, D]); din([-W, D], [-W, -D]); din([W, D], [-W, D]); for (const x of [4.02]) { b.quad([x, 0, -D + .02], [W, 0, -D + .02], [W, 1.7, -D + .02], [x, 1.7, -D + .02], '#8fc4cc keramik', 1); b.quad([W - .02, 0, -D], [W - .02, 0, -1], [W - .02, 1.7, -1], [W - .02, 1.7, -D], '#8fc4cc keramik', 1); } b.quad([W - .02, .95, .1], [W - .02, .95, 3.4], [W - .02, 1.6, 3.4], [W - .02, 1.6, .1], '#e9e2d0 keramik', 1);
-  const sekat = (x, z, w, d, h = 1.25) => { b.box(x, 0, z, w, h, d, wd, '#f3ecdc cat'); b.empuk(x, h - .01, z, w + .07, .05, d + .07, '#8a5a34 kayu', .015); kolider.push({ x, z, hw: w / 2, hd: d / 2, h: 0 }); };
+  const tirai = [], sekat = (x, z, w, d, h = H) => { b.box(x, 0, z, w, h, d, wd, '#f3ecdc cat'); b.box(x, 0, z, w + .05, .14, d + .02, '#f3ecdc cat'); tirai.push({ x, z, hw: w / 2, hd: d / 2 }); kolider.push({ x, z, hw: w / 2, hd: d / 2, h: 0 }); };
   sekat(-2.6, -3.4, .16, 4.4); sekat(-2.6, 4, .16, 3.2); sekat(4, -4.4, .16, 2.4); sekat(6.9, -1, 2.2, .16); sekat(3.4, 3.9, .16, 3.4);
+  // ambang antarruang: balok di atas bukaan
+  const ambang = (x, z, w, d) => { b.box(x, 2.15, z, w, H - 2.15, d, wd, '#f3ecdc cat'); b.box(x, 2.09, z, w + .05, .08, d + .05, '#8a5a34 kayu'); }; ambang(-2.6, .6, .16, 3.6); ambang(4, -2.1, .16, 2.2); ambang(4.9, -1, 1.8, .16);
   const jendela = x => jendelaDalam(b, x, 1.15, -D, ak); jendela(-5.4); jendela(.6); jendelaDalam(b, 6, 1.75, -D, null, .9, .55);
   const taruh = (id, nama, x, z, w, d, ax, az, f, o = {}) => { b.set(x, 0, z, o.ry || 0); f(); b.set(0, 0, 0); const q = Math.abs(Math.sin(o.ry || 0)) > .5; if (w) kolider.push({ x, z, hw: (q ? d : w) / 2, hd: (q ? w : d) / 2, h: 0 }); if (id) tempat.push({ id, nama, x: ax, z: az, bx: x, bz: z, r: o.r || 1.25, warna: ak }); };
   const kursi = (x, z, a, y = .45, o = {}) => duduk.push({ x, z, a, y, t: 'Duduk', pose: 'duduk', ...o }), kayu = '#8a5a34 kayu', tua = '#5e3d26 kayu';
@@ -52,8 +55,12 @@ export function bangunRuang({ kode, lv = 1, perabot = {}, tamu = false, budaya }
     b.sub(0, YA, 0, 0, () => { jendelaDalam(b, -2.6, .85, ZA, ak); jendelaDalam(b, 5.6, .85, ZA, ak); b.sub(-3.4, 0, ZA + 1.7, 0, () => P.kasur(b, 1.7, 2.6, 1, '#7a5a80')); b.sub(5.8, 0, ZA + 1, 0, () => { P.meja(b, 1.6, .7); P.komputer(b, 0, .75, -.05); }); b.sub(5.8, 0, ZA + 1.75, Math.PI, () => P.kursi(b)); b.sub(1.2, 0, ZA + .3, 0, () => P.rak(b, 2, 1.8, (y, h) => P.buku(b, 1.9, y, h, r), r)); b.sub(1.2, 0, ZA + 2.4, 0, () => P.karpet(b, 2.4, 1.8, '#7a5a80')); pot(b, 7.4, -D - .6, r); }); duduk.push({ x: 5.8, z: ZA + 1.75, a: Math.PI, y: .47, lt: 1, t: 'Duduk', pose: 'duduk' }, { x: -3.4, z: ZA + 1.75, a: 0, y: .7, lt: 1, t: 'Rebahan', pose: 'rebah' });
     for (const [x, z, hw, hd] of [[-3.4, ZA + 1.7, .9, 1.35], [5.8, ZA + 1, .85, .4], [1.2, ZA + .3, 1.05, .3], [5.8, ZA + 1.75, .2, .2]]) kolider.push({ x, z, hw, hd, h: 0 });
   }
-  const grup = new T.Group(); wujud(b, grup);
-  return { grup, kolider, tempat, duduk, atas, petak: [], rumah: [], jenis: 'rumah', tamu, cari: id => tempat.find(t => t.id === id), mulaiNaik: () => naik, batas(p) {
+  // dinding depan dan penutup atas: rumah sederhana memperlihatkan rangka genteng, rumah bagus berplafon, rumah bertingkat berlangit-langit tinggi
+  const p = new Pahat(), HA = atas ? YA + 2.5 : H, genteng = !atas && (lv < 2 && !tamu || tamu && r() > .5); mukaDalam(b, { D, x: .4, warna: '#7d4e2d', jendela: [-5.4, -1.4, 5.8] });
+  if (atas) { din([W, -D], [W, D], H, dd + ' plester', HA - H); din([-W, D], [-W, -D], H, dd + ' plester', HA - H); din([W, D], [-W, D], H, dd + ' plester', HA - H); din([-W, -D], [-5, -D], H, dd + ' plester', HA - H); }
+  atapDalam(p, { x0: -W, x1: W, z0: -D, z1: D, H: HA, warna: genteng ? dd : '#f4efe4', jenis: genteng ? ['#d08a68', '#d99770', '#bd8570'][r() * 3 | 0] + ' genteng' : 'plafon' }); if (atas) atapDalam(p, { x0: -5, x1: W, z0: ZA, z1: -D, H: HA, warna: '#f4efe4' });
+  const grup = new T.Group(); wujud(b, grup); wujud(p, grup, false);
+  return { grup, kolider, tempat, duduk, atas, petak: [], rumah: [], jenis: 'rumah', tamu, tirai, kotak: q => q.y > 2 && q.z < -D ? [-5, W, ZA, D, YA, HA] : [-W, W, -D, D, 0, HA], cari: id => tempat.find(t => t.id === id), mulaiNaik: () => naik, batas(p) {
     if (atas && !naik && Math.abs(p.x - 3) < .92 && p.z < -1.6) { if (Math.abs(p.x - 3) < .62 && p.z > -2.1) naik = 1; else p.x = p.x < 3 ? 2.08 : 3.92; }
     if (naik) { if (p.z > -1.5) naik = 0; else if (p.z > -D - .25) { p.x = Math.max(2.5, Math.min(3.5, p.x)); return; } else { p.x = Math.max(-4.6, Math.min(W - .35, p.x)); p.z = Math.max(ZA + .35, p.z); if (Math.abs(p.x - 3) > .5) p.z = Math.min(-D - .35, p.z); return; } }
     p.x = Math.max(-W + .35, Math.min(W - .35, p.x)); p.z = Math.max(-D + .35, Math.min(D - .3, p.z)); }, tinggi: q => !atas ? 0 : q.z < -D - .02 ? YA : Math.abs(q.x - 3) < .66 && q.z < -1.6 ? Math.min(YA, (-1.6 - q.z) / 4 * YA) : 0, buang() { grup.removeFromParent(); grup.traverse(o => o.geometry?.dispose()); } };
