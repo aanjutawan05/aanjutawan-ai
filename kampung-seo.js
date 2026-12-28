@@ -11,6 +11,7 @@ export const TANYA = [
   ['Apakah gamenya gratis?', 'Ya. Semua isi game gratis. Uang di dalam game didapat dari bekerja dan tidak bisa dibeli dengan uang sungguhan.'],
   ['Apakah harus mengunduh aplikasi?', 'Tidak. Buka aanjutawan.com di browser HP atau laptop, lalu main. Kalau mau, game bisa dipasang ke layar utama HP lewat tombol Pasang di HP.'],
   ['Apakah harus mendaftar?', 'Tidak harus. Tanpa akun, kemajuan tersimpan di HP atau laptop yang dipakai. Dengan akun, kemajuan ikut ke perangkat lain.'],
+  ['Kegiatan apa saja yang ada?', 'Ada 30 kegiatan kebun, sawah, ternak, laut, kerajinan, dan layanan warga, misalnya memetik teh, menanam padi, memerah sapi, panen garam, membatik, dan memadamkan api. Ada juga 23 petualangan, dari mendaki gunung sampai paralayang.'],
   ['Bisa main bersama teman?', 'Bisa. Pemain di desa yang sama saling terlihat, bisa mengobrol, berjabat tangan, naik kendaraan bersama, dan balapan.'],
   ['Desa mana saja yang ada?', 'Ada 83.762 desa dan kelurahan di 38 provinsi, lengkap dengan kecamatan dan kabupaten atau kotanya. Jalan dan tempat umum mengikuti OpenStreetMap jika datanya tersedia.'],
 ];
