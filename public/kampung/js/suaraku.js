@@ -1,5 +1,5 @@
 // Suara tokoh: setiap orang berbicara dengan tinggi, kecepatan, dan warna suaranya sendiri. Memakai suara Indonesia milik HP atau komputer; bila tidak ada, gumaman buatan.
-import { suara, gumam, bangunkanSuara } from './suara.js';
+import { suara, volume, gumam, bangunkanSuara } from './suara.js';
 const KUNCI = 'kampung-indonesia-bicara', tts = window.speechSynthesis; let nyala = localStorage[KUNCI] !== 'mati', daftar = [];
 const muat = () => { const l = tts?.getVoices?.() || []; daftar = l.filter(v => /^(id|in)([-_]|$)/i.test(v.lang)); if (!daftar.length) daftar = l.filter(v => /^ms([-_]|$)/i.test(v.lang)); }; muat(); tts?.addEventListener?.('voiceschanged', muat);
 /* iPhone dan iPad baru mau berbicara setelah speak() pertama dipanggil dari sentuhan, dan daftar suaranya sering datang terlambat tanpa pemberitahuan */
@@ -23,7 +23,7 @@ function selesai(u) { if (kini?.u === u) { if (kini.q.o) kini.q.o.ngomong = 0; k
 function gantiGumam() { const { q } = kini; gagal += pernah ? .5 : 1; terbuka = false; tts.cancel(); kini = null; ucapkan(q, true); }
 function ucapkan(q, paksa) {
   const s = sifatSuara(q), t = bersih(q.teks), u = {}; if (!t) return; const v = !paksa && !q.bayi && !bicaraku.gumamSaja && suaraTts(q, s), lm = lamaBicara(t); kini = { u, q, habis: lm * 2.2 + 2 }; if (q.o) q.o.ngomong = lm / s.laju;
-  if (v) { const x = new SpeechSynthesisUtterance(t); if (v.name) x.voice = v; x.lang = v.lang; x.pitch = s.nada; x.rate = s.laju; x.volume = q.keras; x.onstart = () => { u.mulai = 1; pernah = true; gagal = 0; if (q.o) q.o.ngomong = 30; }; x.onend = x.onerror = () => selesai(u); kini.x = x; kini.sejak = performance.now(); if (tts.paused) tts.resume(); tts.speak(x); bicaraku.riwayat.push({ t, n: x.pitch, l: x.rate, v: v.name, k: q.kunci }); }
+  if (v) { const x = new SpeechSynthesisUtterance(t); if (v.name) x.voice = v; x.lang = v.lang; x.pitch = s.nada; x.rate = s.laju; x.volume = q.keras * volume.orang; x.onstart = () => { u.mulai = 1; pernah = true; gagal = 0; if (q.o) q.o.ngomong = 30; }; x.onend = x.onerror = () => selesai(u); kini.x = x; kini.sejak = performance.now(); if (tts.paused) tts.resume(); tts.speak(x); bicaraku.riwayat.push({ t, n: x.pitch, l: x.rate, v: v.name, k: q.kunci }); }
   else { const l = gumam(t, s, q.keras * .9); kini.habis = l + .1; if (q.o) q.o.ngomong = l; bicaraku.riwayat.push({ t, n: s.f0, l: s.laju, v: '', k: q.kunci }); }
   if (bicaraku.riwayat.length > 30) bicaraku.riwayat.shift();
 }
@@ -31,7 +31,7 @@ function ucapkan(q, paksa) {
 export const bicaraku = { riwayat: [], gumamSaja: false, sunyi: false, get nyala() { return nyala; }, coba(q) { this.diam(); terbuka = false; buka(); setTimeout(() => ucapkan({ keras: 1, ref: {}, ...q }), 260); }, atur(v) { nyala = v; localStorage[KUNCI] = v ? 'nyala' : 'mati'; if (!v) this.diam(); }, diam() { antre = []; tts?.cancel?.(); if (kini?.q.o) kini.q.o.ngomong = 0; kini = null; },
   /* l: tokoh yang sedang punya ucapan: { ref, kata, kunci, cewek, anak, bayi, nada, jarak, o, aku } */
   tik(dt, l) {
-    const hidup = nyala && suara.aktif && !document.hidden; if (!hidup && kini) this.diam();
+    const hidup = nyala && volume.orang > 0 && suara.aktif && !document.hidden; if (!hidup && kini) this.diam();
     for (const q of l) { if (!q.kata || q.kata[1] <= 0 || terakhir.get(q.ref) === q.kata) continue; terakhir.set(q.ref, q.kata); const teks = q.kata[0]; if (!teks) continue; if (q.o) q.o.ngomong = Math.min(q.kata[1], lamaBicara(teks));
       if (!hidup || q.jarak > 14 || bicaraku.sunyi) continue; const e = { ...q, teks, keras: jepit(1.05 - q.jarak / 15, .12, 1), umur: 0 }; antre = antre.filter(a => a.ref !== q.ref); if (kini && kini.q.ref === q.ref) { if (kini.x) { tts?.cancel?.(); tunggu = .25; } kini = null; } if (antre.length < 3 && (!antre.length && !kini || q.jarak < 7)) antre.push(e); }
     if (kini?.x && !kini.u.mulai && performance.now() - kini.sejak > 1600) gantiGumam();

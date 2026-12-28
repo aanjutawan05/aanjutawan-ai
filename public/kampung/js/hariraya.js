@@ -14,8 +14,10 @@ export const RAYA = {
 /* n = hari sejak 1 Januari 1970 di zona waktu desa; bali = desa ini di Bali. Mengembalikan { id, nama, ucap } atau null */
 export function hariRaya(n, bali = false) {
   const d = new Date(n * HARI), y = d.getUTCFullYear(), b = d.getUTCMonth() + 1, t = d.getUTCDate(), a = LAIN[y] || {}, di = (k, m = 0, s = 0) => { if (!a[k]) return false; const q = n - urut(y, a[k]); return q >= m && q <= s; }, id =
-    (b === 12 && t === 31) || (b === 1 && t === 1) ? 'tahunbaru' : di('nyepi') && bali ? 'nyepi' : di('nyepi', -1, -1) && bali ? 'ogoh' : di('fitri', 0, 6) ? 'fitri' : di('imlek', -1, 1) ? 'imlek' : a.fitri && a.ramadan && n >= urut(y, a.ramadan) && n < urut(y, a.fitri) ? 'ramadan' : di('adha', 0, 2) ? 'adha' : di('waisak') ? 'waisak' : b === 8 && t >= 10 && t <= 24 ? 'merdeka' : b === 12 && t >= 24 && t <= 30 ? 'natal' : '';
-  return id ? { id, nama: RAYA[id][0], ucap: RAYA[id][1] } : null;
+    (b === 12 && t === 31) || (b === 1 && t === 1) ? 'tahunbaru' : di('nyepi') && bali ? 'nyepi' : di('nyepi', -1, -1) && bali ? 'ogoh' : di('fitri', 0, 6) ? 'fitri' : di('imlek', -1, 1) ? 'imlek' : a.fitri && a.ramadan && n >= urut(y, a.ramadan) && n < urut(y, a.fitri) ? 'ramadan' : di('adha', 0, 2) ? 'adha' : di('waisak') ? 'waisak' : b === 8 && t >= 10 && t <= 24 ? 'merdeka' : b === 12 && t >= 24 && t <= 26 ? 'natal' : '';
+  /* hiasan boleh terpasang beberapa hari, tetapi ucapannya hanya pada hari utamanya */
+  const puncak = id === 'natal' ? t === 25 : id === 'merdeka' ? t === 17 : id === 'fitri' ? di('fitri', 0, 1) : id === 'imlek' || id === 'adha' ? di(id) : id === 'ramadan' ? di('ramadan') : true;
+  return id ? { id, nama: RAYA[id][0], ucap: RAYA[id][1], puncak } : null;
 }
 /* waktu salat dalam jam desimal, kriteria Kemenag: Subuh 20 derajat, Isya 18 derajat, ditambah 2 menit */
 export function waktuSalat(n, lat, lon, zona) {

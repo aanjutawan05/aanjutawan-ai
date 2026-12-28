@@ -12,9 +12,11 @@ const TETAP = ['tani', 'makan', 'baca', 'tepuk', 'duduk'], JML_KIOS = 9, f2 = h 
 export function buatAcara(K) {
   const { pos, kabar, rp } = K; let adegan = null, tCek = 0, salatLalu = null, tKembang = 0, kiosD = null, umumkan = '', azanL = null; const uji = {};
   const raya = (h = K.hari(), kp = K.L().kp) => uji.raya ? hariRaya(uji.raya, kp === '51') : hariRaya(h, kp === '51'), undi = (n, m) => acak(K.L().kode + n + K.hari())() * m | 0;
+  /* tiap acara diumumkan sekali sehari saja, walau game dibuka lagi atau pindah desa */
+  const baru = id => { try { const k = 'kampung-indonesia-acara', a = JSON.parse(localStorage[k] || '{}'), h = K.hari(); if (a.h !== h) { a.h = h; a.i = []; } if (a.i.includes(id)) return false; a.i.push(id); localStorage[k] = JSON.stringify(a); } catch { } return true; };
   /* acara desa ini pada jam sekarang */
   function kini() {
-    const j = K.jam(), a = K.acaraDesa?.()?.id, asli = raya(), r = (a === 'lomba' && !['nyepi', 'ogoh', 'merdeka'].includes(asli?.id) ? { id: 'merdeka', nama: 'Lomba warga', ucap: 'Ada panjat pinang dan balap karung di lapangan!' } : asli), sepi = asli?.id === 'nyepi', L = K.L(), siang = !sepi && j >= 8 && j < 17, sy = siang && a === 'syukuran';
+    const j = K.jam(), a = K.acaraDesa?.()?.id, asli = raya(), r = (a === 'lomba' && !['nyepi', 'ogoh', 'merdeka'].includes(asli?.id) ? { id: 'merdeka', nama: 'Lomba warga', ucap: 'Ada panjat pinang dan balap karung di lapangan!', puncak: true } : asli), sepi = asli?.id === 'nyepi', L = K.L(), siang = !sepi && j >= 8 && j < 17, sy = siang && a === 'syukuran';
     return { raya: r, sepi, syukuran: sy, hajatan: sy || (siang && r?.id !== 'ramadan' && (uji.hajatan || undi('hajatan', 4) === 0)) ? 1 + undi('rumah', 97) : 0, pasarmalam: !sepi && j >= 18 && j < 23 && (uji.pasarmalam || a === 'pasarmalam' || undi('pasarmalam', 3) === 0) };
   }
   /* lahan kios dan bangunan desa dihitung sekali, sebelum acara apa pun dipasang, supaya sama untuk semua pemain */
@@ -27,7 +29,7 @@ export function buatAcara(K) {
   function susun(paksa) {
     const D = K.D(), e = kini(), k = kunciA(e); for (const d of K.semuaD()) if (d !== D) { cabut(d, 'semarak'); cabut(d, 'kiosku'); cabut(d, 'guyubku'); }
     const Q = lahan(D); if (D.semarak?.k !== k) { cabut(D, 'semarak'); if (e.raya || e.hajatan || e.pasarmalam) { const q = bangunSemarak(D, K.L(), { ...e, pakai: [...Q.kios, ...Q.desa.bangun, Q.desa.tanding].filter(Boolean) }, AKSI); q.k = k; q.pm = e.pasarmalam; pasang(D, 'semarak', q); } } else if (D.semarak && paksa) orang('semarak', D.semarak);
-    if (D.kiosku && paksa) orang('kiosku', D.kiosku); if (D.guyubku && paksa) orang('guyubku', D.guyubku); K.lampu(!e.sepi); const u = K.L().kode + k; if (u !== umumkan && (e.raya || e.hajatan || e.pasarmalam) && !K.beranda()) { umumkan = u; const t = [e.raya && `${e.raya.nama}. ${e.raya.ucap}`, e.pasarmalam && 'Malam ini ada pasar malam di lapangan.', e.hajatan && (e.syukuran ? 'Hari ini syukuran desa. Mampir dan ikut makan!' : 'Ada hajatan di desa ini. Mampir dan ikut makan!')].filter(Boolean); setTimeout(() => kabar(t.join(' '), 'baik'), 6500); }
+    if (D.kiosku && paksa) orang('kiosku', D.kiosku); if (D.guyubku && paksa) orang('guyubku', D.guyubku); K.lampu(!e.sepi); const u = K.L().kode + k; if (u !== umumkan && !K.beranda()) { umumkan = u; const t = [e.raya?.puncak && baru(e.raya.nama) && (e.raya.ucap.includes(e.raya.nama) ? e.raya.ucap : `${e.raya.nama}. ${e.raya.ucap}`), e.pasarmalam && baru('pasarmalam') && 'Malam ini ada pasar malam di lapangan.', e.hajatan && baru('hajatan') && (e.syukuran ? 'Hari ini syukuran desa. Mampir dan ikut makan!' : 'Ada hajatan di desa ini. Mampir dan ikut makan!')].filter(Boolean); if (t.length) setTimeout(() => kabar(t.join(' '), 'baik'), 6500); }
   }
   /* kios pemain: data datang dari server, jadi dipasang belakangan */
   function kios(kode, isi, punyaku) {

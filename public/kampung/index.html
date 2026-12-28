@@ -16,7 +16,7 @@
   <header><h1>Kampung Indonesia</h1><p id="b-pembuat">Game karya <b>Aanjutawan</b></p><p id="b-info" role="status"></p></header>
   <button id="b-utama" class="besar"></button><button id="susul" hidden></button>
   <nav id="b-daftar" aria-label="Pilih kegiatan"></nav>
-  <footer><button id="b-lain">Lainnya</button><button id="b-bantuan">Cara main</button><button id="b-suara">Matikan suara</button><a href="/akun" id="b-akun" hidden>Akun</a><div hidden><button id="b-pasang" hidden>Pasang di HP</button><button id="b-baru">Mulai dari awal</button></div><p id="b-simpan"><span></span><a href="/masuk?next=/kampung">Masuk supaya aman</a></p><p id="b-sumber"></p></footer>
+  <footer><button id="b-lain">Lainnya</button><button id="b-bantuan">Cara main</button><button id="b-suara">Suara</button><a href="/akun" id="b-akun" hidden>Akun</a><div hidden><button id="b-pasang" hidden>Pasang di HP</button><button id="b-baru">Mulai dari awal</button></div><p id="b-simpan"><span></span><a href="/masuk?next=/kampung">Masuk supaya aman</a></p><p id="b-sumber"></p></footer>
 </main>
 <main id="awal" hidden>
   <header class="judul"><h2>Mau tinggal di mana?</h2><p>Pilih provinsi, kota, kecamatan, sampai desanya, atau cari alamat dan nama tempat.</p><button id="ke-beranda">Kembali</button></header>
@@ -35,7 +35,7 @@
   <button id="arah" hidden aria-label="Penunjuk arah. Ketuk untuk menyembunyikan"><svg viewBox="0 0 24 24"><path d="M12 2.500L20.500 20 12 15.500 3.500 20z"/></svg><i><b></b><span></span></i></button>
   <div id="tugas" hidden></div>
 </div>
-<form id="ketik" hidden><input type="text" maxlength="120" placeholder="Tulis pesan ke warga di sekitarmu" aria-label="Tulis pesan" autocomplete="off" enterkeyhint="send"><button>Kirim</button><button type="button" class="tutup" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+<form id="ketik" hidden><div id="cepat" aria-label="Ucapan cepat"></div><input type="text" maxlength="120" placeholder="Tulis pesan ke warga di sekitarmu" aria-label="Tulis pesan" autocomplete="off" enterkeyhint="send"><button>Kirim</button><button type="button" class="tutup" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
 <div id="label" aria-hidden="true"></div>
 <div id="kabar" role="status"></div>
 <div id="dialog" hidden></div>
