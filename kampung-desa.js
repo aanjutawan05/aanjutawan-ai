@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { jenisOsm, jenisTempat, JENIS_T } from './public/kampung/js/jenis.js';
+import { simpananUbin } from './kampung-ubin.js';
 import { BATAS, geserPetak, susunWilayah } from './kampung-wilayah.js';
 import { kelompok, letakDesa, sikukan, ukurTinggi, unsurSekitar } from './kampung-peta.js';
 const SUMBER = (process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter').split(','), UMUR = 14 * 864e5, KODE = /^\d{2}\.\d{2}\.\d{2}\.\d{4}$/, BAGIAN = /^(.{13})~(-?\d{1,2})_(-?\d{1,2})$/;
@@ -55,6 +56,7 @@ export function tempatDesa({ folder, data, daftar, batas }) {
   const dir = path.join(folder, 'kampung-desa'), jalan = new Map(), gagal = new Map(); let antre = 0;
   const berkas = k => path.join(dir, k + '.json'), baca = k => { try { return JSON.parse(fs.readFileSync(berkas(k), 'utf8')); } catch { return null; } };
   async function tanya(q) { let salah; for (const u of SUMBER) { try { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'KampungGame/1.0' }, body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(24000) }); if (!r.ok) throw new Error('status ' + r.status); const j = await r.json(); if (j.remark && !j.elements?.length) throw new Error('belum selesai'); return j.elements || []; } catch (e) { salah = e; } } throw salah; }
+  simpananUbin(path.join(dir, '..', 'kampung-ubin'));
   // simpanan yang lama tidak dibuka dihapus supaya disk tidak penuh
   const rapikan = () => { try { for (const f of fs.readdirSync(dir)) { const p = path.join(dir, f); if (/^[\w.~-]+\.json$/.test(f) && Date.now() - fs.statSync(p).mtimeMs > 60 * 864e5) fs.unlinkSync(p); } } catch { } }; setTimeout(rapikan, 6e4).unref(); setInterval(rapikan, 864e5).unref();
   const simpan = (kode, v) => { fs.mkdirSync(dir, { recursive: true }); const s = berkas(kode) + '.' + process.pid; fs.writeFileSync(s, JSON.stringify(v)); fs.renameSync(s, berkas(kode)); return v; };
