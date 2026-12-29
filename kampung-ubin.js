@@ -12,7 +12,7 @@ const POTONG = 393216; async function ambilBesar(url, a, n) { if (n > BATAS) thr
 const MEM = 48e6, DISK = 400e6, ingat = new Map(), sedang = new Map(); let isiMem = 0, tempat = '', tulis = 0;
 export function simpananUbin(d) { tempat = d; try { fs.mkdirSync(d, { recursive: true }); } catch { tempat = ''; } }
 function pangkas() { try { const a = fs.readdirSync(tempat).filter(f => /\.ubin$/.test(f)).map(f => { const p = path.join(tempat, f), s = fs.statSync(p); return [p, s.size, s.mtimeMs]; }).sort((x, y) => y[2] - x[2]); let n = 0; for (const [p, u] of a) if ((n += u) > DISK) fs.unlinkSync(p); } catch { } }
-async function mentah(k, muat) {
+export async function mentah(k, muat) {
   const m = ingat.get(k); if (m) { ingat.delete(k); ingat.set(k, m); return m; } if (sedang.has(k)) return sedang.get(k); const p = (async () => { const f = tempat && path.join(tempat, k + '.ubin'); let b = null; if (f) try { b = await fs.promises.readFile(f); } catch { } if (!b) { b = await muat(); if (f) try { const s = f + '.' + process.pid; await fs.promises.writeFile(s, b); await fs.promises.rename(s, f); if (++tulis % 40 === 0) pangkas(); } catch { } } ingat.set(k, b); isiMem += b.length; for (const [q, v] of ingat) { if (isiMem <= MEM) break; ingat.delete(q); isiMem -= v.length; } return b; })().finally(() => sedang.delete(k)); sedang.set(k, p); return p;
 }
 /* terbitan terbaru dicari sendiri karena terbitan lama dihapus setelah beberapa pekan */

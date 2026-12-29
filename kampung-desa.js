@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { jenisOsm, jenisTempat, JENIS_T } from './public/kampung/js/jenis.js';
+import { alamSekitar } from './kampung-alam.js';
 import { simpananUbin } from './kampung-ubin.js';
 import { BATAS, geserPetak, susunWilayah } from './kampung-wilayah.js';
 import { kelompok, letakDesa, sikukan, ukurTinggi, unsurSekitar } from './kampung-peta.js';
@@ -59,11 +60,13 @@ export function tempatDesa({ folder, data, daftar, batas }) {
   simpananUbin(path.join(dir, '..', 'kampung-ubin'));
   // simpanan yang lama tidak dibuka dihapus supaya disk tidak penuh
   const rapikan = () => { try { for (const f of fs.readdirSync(dir)) { const p = path.join(dir, f); if (/^[\w.~-]+\.json$/.test(f) && Date.now() - fs.statSync(p).mtimeMs > 60 * 864e5) fs.unlinkSync(p); } } catch { } }; setTimeout(rapikan, 6e4).unref(); setInterval(rapikan, 864e5).unref();
+  /* alam asli di sekitar petak; bila sumbernya sedang tidak bisa dibuka, dicoba lagi pada kunjungan berikutnya */
+  const aJalan = new Map(), aGagal = new Map(); function beriAlam(kode, c) { if (aJalan.has(kode)) return aJalan.get(kode); if (Date.now() - (aGagal.get(kode) || 0) < 6e5) return Promise.resolve(null); const p = alamSekitar(c).catch(e => { aGagal.set(kode, Date.now()); if (aGagal.size > 500) aGagal.delete(aGagal.keys().next().value); console.error('alam', kode, e.message); return null; }).finally(() => aJalan.delete(kode)); aJalan.set(kode, p); return p; }
   const simpan = (kode, v) => { fs.mkdirSync(dir, { recursive: true }); const s = berkas(kode) + '.' + process.pid; fs.writeFileSync(s, JSON.stringify(v)); fs.renameSync(s, berkas(kode)); return v; };
   const titik = c => ({ lat: c[0], lon: c[1] }), sekotak = (e, c, x, z) => { let a = 1e9, b = -1e9, p = 1e9, q = -1e9; for (const o of e.geometry || []) { const [m, n] = meter(c, o); a = Math.min(a, m); b = Math.max(b, m); p = Math.min(p, n); q = Math.max(q, n); } return b > -x && a < x && q > -z && p < z; };
   /* letak desa, petak teramainya, bangunan, jalan, tempat, dan tinggi dari satelit; biasanya selesai dalam dua sampai empat detik */
   async function ambilBagian(kode, d, c) {
-    try { const u = await unsurSekitar(titik(c), 330), p = susunPeta(u.filter(e => e.geometry && sekotak(e, c, PETAK[0] + TEPI, PETAK[1] + TEPI)), c); await isiTinggi(p, c); return simpan(kode, { v: 6, t: p.tanpaTinggi ? Date.now() - UMUR + 864e5 : Date.now(), c, a: saring(u.filter(e => e.type === 'node'), d, c).filter(t => angka(t.x) && Math.abs(t.x) < PETAK[0] && Math.abs(t.z) < PETAK[1]), p }); } catch (e) { gagal.set(kode, Date.now()); console.error('bagian desa', kode, e.message); throw e; }
+    try { const u = await unsurSekitar(titik(c), 330), p = susunPeta(u.filter(e => e.geometry && sekotak(e, c, PETAK[0] + TEPI, PETAK[1] + TEPI)), c); const [m] = await Promise.all([beriAlam(kode, c), isiTinggi(p, c)]); return simpan(kode, { v: 6, m, t: p.tanpaTinggi ? Date.now() - UMUR + 864e5 : Date.now(), c, a: saring(u.filter(e => e.type === 'node'), d, c).filter(t => angka(t.x) && Math.abs(t.x) < PETAK[0] && Math.abs(t.z) < PETAK[1]), p }); } catch (e) { gagal.set(kode, Date.now()); console.error('bagian desa', kode, e.message); throw e; }
   }
   const isiTinggi = async (p, c) => { p.s = 1; try { const a = p.g.map(g => ({ g, pg: g[3] })); await ukurTinggi(titik(c), [PETAK[0] + TEPI, PETAK[1] + TEPI], a); for (const { g, tinggi } of a) if (tinggi) (g[4] ||= {}).s = tinggi; } catch { p.tanpaTinggi = 1; } };
   /* seluruh wilayah: dihitung sekali sesudah petak pusatnya ada */
@@ -73,8 +76,8 @@ export function tempatDesa({ folder, data, daftar, batas }) {
       const dk = daftar().filter(t => km(d, t) < 14 && (t.w || []).some(w => rata(w) === rata(d.nama)))[0], w = await letakDesa(d, d.saudara()), kira = w.kira && !dk; let c = w.kira && dk ? [dk.lat, dk.lon] : [w.lat, w.lon], u = await unsurSekitar(titik(c), 620); const rumah = a => a.filter(e => e.tags.building).length;
       // titik nama kadang jatuh di sawah atau hutan: cari permukiman di sekitarnya
       if (rumah(u) < 25) { const b = (await kelompok(titik(c), { minimal: 12, lingkar: 1 }))[0] || (rumah(u) < 6 && (await kelompok(titik(c), { minimal: 4 }))[0]); if (b && b.n > rumah(u) * 1.3) { c = [b.lat, b.lon]; u = await unsurSekitar(titik(c), 620); } }
-      const tempat = u.filter(e => e.type === 'node'), c3 = pilihPetak(u.filter(e => e.tags.highway || e.tags.building).map(e => e.tags.building ? { tags: e.tags, center: e.geometry[0] } : e), saring(tempat, d, c), c), p = susunPeta(u.filter(e => e.geometry && sekotak(e, c3, PETAK[0] + TEPI, PETAK[1] + TEPI)), c3); if (kira) p.kira = 1; await isiTinggi(p, c3);
-      const v = simpan(kode, { v: 6, t: p.tanpaTinggi ? Date.now() - UMUR + 864e5 : Date.now(), c: c3, a: saring(tempat, d, c3), p }); rinci(kode, d); return v;
+      const tempat = u.filter(e => e.type === 'node'), c3 = pilihPetak(u.filter(e => e.tags.highway || e.tags.building).map(e => e.tags.building ? { tags: e.tags, center: e.geometry[0] } : e), saring(tempat, d, c), c), p = susunPeta(u.filter(e => e.geometry && sekotak(e, c3, PETAK[0] + TEPI, PETAK[1] + TEPI)), c3); if (kira) p.kira = 1; const [m] = await Promise.all([beriAlam(kode, c3), isiTinggi(p, c3)]);
+      const v = simpan(kode, { v: 6, m, t: p.tanpaTinggi ? Date.now() - UMUR + 864e5 : Date.now(), c: c3, a: saring(tempat, d, c3), p }); rinci(kode, d); return v;
     } catch (e) { gagal.set(kode, Date.now()); if (gagal.size > 500) gagal.delete(gagal.keys().next().value); console.error('peta desa', kode, e.message); throw e; }
   }
   /* sesudahnya, tanpa ditunggu pemain: denah OpenStreetMap yang lebih teliti (0,1 meter) dan nama tempatnya, bila Overpass sedang longgar */
@@ -97,6 +100,7 @@ export function tempatDesa({ folder, data, daftar, batas }) {
       if (jalan.has(kode)) { try { v = await jalan.get(kode); } catch { baru = !v; } } else baru = !v;
     }
     if (v?.v === 6 && !v.r && !ij) rinci(kode, d); if (ij && v?.c && induk.c && Math.hypot(...meter(geserPetak(induk.c, ij), titik(v.c))) > 3) { try { v = await ambilBagian(kode, d, geserPetak(induk.c, ij)); } catch { } }
-    const punya = milik.map(t => { const q = v?.c && Number.isFinite(t.lat) ? meter(v.c, t).map(Math.round) : null; return { n: t.n, j: jenisTempat(t.n, t.jt || t.j), m: 1, ...(t.wa || t.ket ? { u: [t.wa || '', t.ket || ''] } : {}), ...(q && { x: q[0], z: q[1] }) }; }), nm = new Set(punya.map(t => rata(t.n))); res.setHeader('Cache-Control', baru ? 'no-store' : 'private, max-age=900'); res.json({ pusat: v?.c || null, peta: v?.p?.j?.length || v?.p?.g?.length > (v?.p?.s ? 0 : 2) ? v.p : null, tempat: [...punya, ...(v?.a || []).filter(t => !nm.has(rata(t.n)))], lengkap: !baru });
+    if (v?.v === 6 && v.c && v.m?.v !== 1) { const m = await Promise.race([beriAlam(kode, v.c), new Promise(q => setTimeout(q, 12000, null))]); if (m) { v = { ...(baca(kode) || v), m }; try { simpan(kode, v); } catch { } } }
+    const punya = milik.map(t => { const q = v?.c && Number.isFinite(t.lat) ? meter(v.c, t).map(Math.round) : null; return { n: t.n, j: jenisTempat(t.n, t.jt || t.j), m: 1, ...(t.wa || t.ket ? { u: [t.wa || '', t.ket || ''] } : {}), ...(q && { x: q[0], z: q[1] }) }; }), nm = new Set(punya.map(t => rata(t.n))); res.setHeader('Cache-Control', baru ? 'no-store' : 'private, max-age=900'); res.json({ pusat: v?.c || null, alam: v?.m || null, peta: v?.p?.j?.length || v?.p?.g?.length > (v?.p?.s ? 0 : 2) ? v.p : null, tempat: [...punya, ...(v?.a || []).filter(t => !nm.has(rata(t.n)))], lengkap: !baru });
   };
 }

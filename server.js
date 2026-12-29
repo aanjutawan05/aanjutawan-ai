@@ -210,6 +210,12 @@ app.use((req, res, next) => {
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com https://generativelanguage.googleapis.com; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'");
   next();
 });
+// game hanya punya satu alamat: www diarahkan ke domain utama supaya login dan uang pemain tidak terpisah dua
+if (SITUS_GAME) app.use((req, res, next) => {
+  const h = req.get('host') || ''; if (!/^www\./i.test(h)) { if (/^[a-z0-9-]+\.[a-z]+(:\d+)?$/i.test(h)) res.setHeader('Content-Security-Policy', res.getHeader('Content-Security-Policy') + `; frame-src 'self' ${req.protocol}://www.${h}`); return next(); }
+  const inti = `${req.protocol}://${h.slice(4)}`; if (req.path === '/pindah-simpanan') { res.removeHeader('X-Frame-Options'); res.setHeader('Content-Security-Policy', `default-src 'none'; script-src 'unsafe-inline'; frame-ancestors ${inti}`); return res.set('Cache-Control', 'no-store').type('html').send(`<!DOCTYPE html><script>var s=null;try{s=JSON.parse(localStorage.getItem('kampung-indonesia-v1'))}catch(e){}parent.postMessage({simpananWww:s},${JSON.stringify(inti)})</script>`); }
+  if (req.method === 'GET' || req.method === 'HEAD') { if (!req.path.startsWith('/api/') || /^\/api\/(google|instagram|auth)/.test(req.path)) return res.redirect(301, inti + (req.originalUrl.startsWith('/') && !req.originalUrl.startsWith('//') ? req.originalUrl : '/')); } next();
+});
 const jsonSmall = express.json({ limit: '200kb' }), jsonBig = express.json({ limit: '50mb' });
 const jsonMid = express.json({ limit: '5mb' });
 app.use((req, res, next) => (req.path === '/api/admin/restore' ? jsonBig : req.path === '/api/manual/confirm' ? jsonMid : jsonSmall)(req, res, next));
