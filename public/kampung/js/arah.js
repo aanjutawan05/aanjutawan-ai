@@ -1,10 +1,12 @@
 // Penunjuk arah: mencari jalan yang bisa dilewati lalu menggambar panah di tanah, panah besar di atas tujuan, dan arah untuk layar.
 import * as T from '../vendor/three.js';
+import { kena } from './kolisi.js';
+import { SEL } from './denah.js';
 const N8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.42], [1, -1, 1.42], [-1, 1, 1.42], [-1, -1, 1.42]];
 /* jalan terpendek di kisi; lewat jalan desa lebih murah daripada memotong halaman */
 export function cariJalan(a, dari, ke, o) {
-  const { sel, x0, z0, nx, nz, r } = o; if (!o.peta) { const m = o.peta = new Uint8Array(nx * nz), p = { x: 0, y: 0, z: 0 }; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { p.x = x0 + i * sel; p.z = z0 + j * sel; const x = p.x, z = p.z; let v = 1; if (a.batas) { a.batas(p); if (Math.abs(p.x - x) + Math.abs(p.z - z) > .6) v = 0; } if (v && o.jalan && (a.diJalan ? a.diJalan(x, z) : Math.abs(z) < 5 || Math.abs(Math.abs(z) - 36) < 3 || (Math.abs(Math.abs(x) - 50) < 3 && Math.abs(z) < 38) || Math.abs(x) < 2.6)) v = 2; m[j * nx + i] = v; }
-    for (const k of a.kolider) { const hw = (k.rr || k.hw) + r, hd = (k.rr || k.hd) + r; for (let j = Math.max(0, Math.ceil((k.z - hd - z0) / sel)); j <= Math.min(nz - 1, Math.floor((k.z + hd - z0) / sel)); j++) for (let i = Math.max(0, Math.ceil((k.x - hw - x0) / sel)); i <= Math.min(nx - 1, Math.floor((k.x + hw - x0) / sel)); i++) m[j * nx + i] = 0; } }
+  const { sel, x0, z0, nx, nz, r } = o; if (!o.peta) { const m = o.peta = new Uint8Array(nx * nz), p = { x: 0, y: 0, z: 0 }; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { p.x = x0 + i * sel; p.z = z0 + j * sel; const x = p.x, z = p.z; let v = 1; if (a.batas) { a.batas(p); if (Math.abs(p.x - x) + Math.abs(p.z - z) > .6) v = 0; } if (v && o.jalan && a.diJalan?.(x, z)) v = 2; m[j * nx + i] = v; }
+    for (const k of a.kolider) { const pg = k.pg, hw = (k.rr || k.hw) + r, hd = (k.rr || k.hd) + r; for (let j = Math.max(0, Math.ceil((k.z - hd - z0) / sel)); j <= Math.min(nz - 1, Math.floor((k.z + hd - z0) / sel)); j++) for (let i = Math.max(0, Math.ceil((k.x - hw - x0) / sel)); i <= Math.min(nx - 1, Math.floor((k.x + hw - x0) / sel)); i++) if (!pg || kena(k, x0 + i * sel, z0 + j * sel, r)) m[j * nx + i] = 0; } }
   const m = o.peta, jepit = (v, n) => Math.max(0, Math.min(n - 1, Math.round(v))), kotak = p => { const i = jepit((p.x - x0) / sel, nx), j = jepit((p.z - z0) / sel, nz); if (m[j * nx + i]) return j * nx + i; let t = -1, d0 = 1e9; for (let b = -5; b <= 5; b++) for (let c = -5; c <= 5; c++) { const I = i + b, J = j + c; if (I < 0 || J < 0 || I >= nx || J >= nz || !m[J * nx + I]) continue; const d = b * b + c * c; if (d < d0) { d0 = d; t = J * nx + I; } } return t; };
   const s = kotak(dari), e = kotak(ke); if (s < 0 || e < 0) return [dari, ke]; const n = nx * nz, g = new Float32Array(n).fill(1e9), asal = new Int32Array(n).fill(-1), tutup = new Uint8Array(n), H = [], ei = e % nx, ej = e / nx | 0, h = k => Math.hypot(k % nx - ei, (k / nx | 0) - ej) * (o.jalan ? .62 : 1);
   const naik = (f, k) => { let i = H.length; H.push([f, k]); while (i) { const q = (i - 1) >> 1; if (H[q][0] <= f) break; H[i] = H[q]; i = q; } H[i] = [f, k]; }, turun = () => { const t = H[0], z = H.pop(); if (H.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[c][0] >= z[0]) break; H[i] = H[c]; i = c; } H[i] = z; } return t[1]; };
@@ -25,7 +27,7 @@ export function buatPenunjuk() {
     /* mengembalikan {jarak, arah} ke titik berikutnya di jalur, atau null */
     gerak(a, pos, tuju, waktu, dt, dalam, mata) {
       grup.visible = !!tuju; if (!tuju) { st.kunci = ''; return null; } let k = kisi.get(a); const lurus = a.jenis !== 'desa' && !dalam;
-      if (!k && !lurus) kisi.set(a, k = dalam ? { sel: .4, x0: -14, z0: -10, nx: 71, nz: 51, r: .3 } : { sel: 1.6, x0: -99.2, z0: -99.2, nx: 125, nz: 125, r: .55, jalan: 1 });
+      if (!k && !lurus) kisi.set(a, k = dalam ? { sel: .4, x0: -14, z0: -10, nx: 71, nz: 51, r: .3 } : { sel: 1.6, x0: .8 - SEL, z0: .8 - SEL, nx: SEL * 1.25, nz: SEL * 1.25, r: .45, jalan: 1 });
       const kunci = `${tuju.x.toFixed(1)}|${tuju.z.toFixed(1)}`; st.t += dt; let J = st.jalur, i0 = 0, d0 = 1e9; if (kunci === st.kunci && J) for (let i = 0; i < J.length; i++) { const d = Math.hypot(J[i].x - pos.x, J[i].z - pos.z); if (d < d0) { d0 = d; i0 = i; } }
       if (kunci !== st.kunci || (d0 > (dalam ? 1.2 : 4) && st.t > .5) || st.t > 6) { J = st.jalur = lurus ? [{ x: pos.x, z: pos.z }, { x: tuju.x, z: tuju.z }] : cariJalan(a, { x: pos.x, z: pos.z }, tuju, k); st.kunci = kunci; st.t = 0; i0 = 0; }
       // jarak sisa sepanjang jalur dan titik-titik panah

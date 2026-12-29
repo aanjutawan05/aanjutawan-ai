@@ -1,4 +1,6 @@
 // Yang datang dan pergi di desa: kios pemain, hajatan, pasar malam, hiasan hari besar, serta kucing dan ayam yang berkeliaran.
+import { kena } from './kolisi.js';
+import { SEL } from './denah.js';
 import * as T from '../vendor/three.js';
 import { Pahat } from './bangunan.js';
 import { bahan, bahanCahaya, HEMAT } from './bahan.js';
@@ -6,12 +8,12 @@ import { ayam, kucing } from './orang.js';
 
 /* mencari tanah kosong berjari-jari r yang terdekat dari (x0, z0): bukan jalan, bangunan, kebun, sawah, pintu, atau air */
 export function cariLahan(D, x0, z0, r, pakai = [], lap = false) {
-  const p = { x: 0, y: 0, z: 0 }, titik = [], jalan = D.diJalan || ((x, z) => Math.abs(z) < 5.2 || Math.abs(Math.abs(z) - 36) < 3.2 && Math.abs(x) < 93 || Math.abs(Math.abs(x) - 50) < 3.2 && Math.abs(z) < 40 || Math.abs(x) < 3.2);
-  const bebas = (x, z) => { for (const q of pakai) if (Math.hypot(q.x - x, q.z - z) < q.r + r + .4) return false; if (z > D.zAir - 9 - r) return false;
+  const p = { x: 0, y: 0, z: 0 }, titik = [], jalan = D.diJalan;
+  const bebas = (x, z) => { if (jalan(x, z) || D.dj(x, z) < r * .6 || D.terisi(x, z)) return false; for (const q of pakai) if (Math.hypot(q.x - x, q.z - z) < q.r + r + .4) return false; if (z > D.zAir - 9 - r) return false;
     for (const [bx, bz, w, d] of D.bangunan) { if (lap && bx === D.lap.x && bz === D.lap.z) continue; if (Math.abs(bx - x) < w / 2 + r - .7 && Math.abs(bz - z) < d / 2 + r - .7) return false; }
-    for (const k of D.kolider) if (Math.abs(k.x - x) < (k.rr || k.hw) + r && Math.abs(k.z - z) < (k.rr || k.hd) + r) return false; for (const q of D.pintu) if (Math.hypot(q.x - x, q.z - z) < r + 1.6) return false; for (const q of D.tempat) if (Math.hypot(q.x - x, q.z - z) < r + 1.4) return false; for (const q of D.petak) if (Math.abs(q.x - x) < 3 + r && Math.abs(q.z - z) < 2.8 + r) return false; for (const q of D.rumah) if (Math.hypot(q.x - x, q.z - z) < r + 1.4) return false;
+    for (const k of D.kolider) if (Math.abs(k.x - x) < (k.rr || k.hw) + r && Math.abs(k.z - z) < (k.rr || k.hd) + r && (!k.pg || kena(k, x, z, r))) return false; for (const q of D.pintu) if (Math.hypot(q.x - x, q.z - z) < r + 1.6) return false; for (const q of D.tempat) if (Math.hypot(q.x - x, q.z - z) < r + 1.4) return false; for (const q of D.petak) if (Math.abs(q.x - x) < 3 + r && Math.abs(q.z - z) < 2.8 + r) return false; for (const q of D.rumah) if (Math.hypot(q.x - x, q.z - z) < r + 1.4) return false;
     for (const u of [.55, 1]) for (let i = 0; i < 12; i++) { const X = x + Math.sin(i * .5236) * r * u, Z = z + Math.cos(i * .5236) * r * u; if (jalan(X, Z)) return false; p.x = X; p.y = 0; p.z = Z; D.batas(p); if (Math.abs(p.x - X) + Math.abs(p.z - Z) > .3 || D.tinggi(p) > .05) return false; } return !jalan(x, z); };
-  for (let x = -88; x <= 88; x += 2) for (let z = -88; z <= 88; z += 2) titik.push([(x - x0) ** 2 + (z - z0) ** 2, x, z]); titik.sort((a, b) => a[0] - b[0]); for (const [, x, z] of titik) if (bebas(x, z)) return { x, z, r }; return null;
+  for (let x = -188; x <= 188; x += 2) for (let z = -188; z <= 148; z += 2) titik.push([(x - x0) ** 2 + (z - z0) ** 2, x, z]); titik.sort((a, b) => a[0] - b[0]); for (const [, x, z] of titik) if (bebas(x, z)) return { x, z, r }; return null;
 }
 export const hadap = (D, x, z) => { const q = D.simpul.reduce((a, s) => { const d = Math.hypot(s.x - x, s.z - z); return !a || d < a.d ? { d, s } : a; }, null)?.s; return q ? Math.atan2(q.x - x, q.z - z) : 0; };
 const depan = (q, j) => ({ x: q.x + Math.sin(q.a) * j, z: q.z + Math.cos(q.a) * j });
@@ -38,7 +40,7 @@ export function bangunSemarak(D, L, e, K) {
   const taruh = (nama, q, j, aksi, warna = '#d8202a', r = 3) => { const p = depan(q, j); tempat.push({ id: 'acara', nama, x: p.x, z: p.z, bx: q.x, bz: q.z, r, warna, aksi }); }, padat = (x, z, rr, h = 3) => kolider.push({ x, z, rr, h, hw: rr, hd: rr }), warga = (x, z, a, o = {}) => orang.push({ x, z, a, ...o });
   const lahan = (x, z, r, l) => { const q = cariLahan(D, x, z, r, pakai, l); if (q) { q.a = hadap(D, q.x, q.z); pakai.push(q); } return q; };
   /* di tiap tiang lampu, sedikit menjauh dari tiangnya */
-  const tiapLampu = f => lampu.slice(0, HEMAT ? 14 : 40).forEach(([x, z], i) => { if (Math.abs(x) < 97 && z < D.zAir - 6) f(x, z, i); });
+  const tiapLampu = f => lampu.slice(0, HEMAT ? 14 : 40).forEach(([x, z], i) => { if (Math.abs(x) < SEL - 3 && z < D.zAir - 6) f(x, z, i); });
   const id = e.raya?.id;
   if (id === 'merdeka') {
     // bendera di tiang bambu dan umbul-umbul berselang-seling
@@ -98,6 +100,6 @@ export function buatSatwa(D, r) {
   const grup = new T.Group(), a = [], n = HEMAT ? 3 : 8; if (!D.simpul.length) return { grup, a, tik() { } };
   for (let i = 0; i < n; i++) { const kc = i % 2 === 0, m = kc ? kucing(...[['#d98a3c', '#fff6df'], ['#2b2624', '#fff6df'], ['#8f8a84', '#e9e6df'], ['#f1e9da', '#fff']][(i >> 1) % 4]) : ayam(['#b8602f', '#f7f0df', '#2e2320', '#c98a3a'][(i >> 1) % 4]), q = D.simpul[r() * D.simpul.length | 0]; m.castShadow = true; grup.add(m); a.push({ m, kucing: kc, x: q.x + 1.4, z: q.z + 1, q, ke: null, a: r() * 6, t: r() * 4, s: r() * 6 }); }
   return { grup, a, tik(dt, t, pos) { for (const k of a) { const dp = Math.hypot(k.x - pos.x, k.z - pos.z); if (dp > 80) { k.m.visible = false; continue; } k.m.visible = true; let v = 0; if (!k.kucing && dp < 1.6) { k.a = Math.atan2(k.x - pos.x, k.z - pos.z); v = 2.6; k.ke = null; k.t = .6; } else if ((k.t -= dt) > 0) v = 0; else if (!k.ke) { const d = D.simpul.filter(q => q !== k.q && Math.hypot(q.x - k.q.x, q.z - k.q.z) < 26); k.q = d.length ? d[Math.random() * d.length | 0] : k.q; k.ke = { x: k.q.x + (Math.random() - .5) * 2.6, z: k.q.z + (Math.random() - .5) * 2.6 }; } else { const dx = k.ke.x - k.x, dz = k.ke.z - k.z; if (Math.hypot(dx, dz) < .3) { k.ke = null; k.t = 3 + Math.random() * 9; } else { k.a = Math.atan2(dx, dz); v = k.kucing ? 1 : .7; } }
-    if (v) { const x = k.x + Math.sin(k.a) * v * dt, z = k.z + Math.cos(k.a) * v * dt; if (D.kolider.some(c => Math.abs(c.x - x) < (c.rr || c.hw) + .16 && Math.abs(c.z - z) < (c.rr || c.hd) + .16)) { k.ke = null; k.t = .5; k.q = D.simpul.reduce((p, q) => Math.hypot(q.x - k.x, q.z - k.z) < Math.hypot(p.x - k.x, p.z - k.z) ? q : p); } else { k.x = x; k.z = z; } }
+    if (v) { const x = k.x + Math.sin(k.a) * v * dt, z = k.z + Math.cos(k.a) * v * dt; if (D.kolider.some(c => kena(c, x, z, .16))) { k.ke = null; k.t = .5; k.q = D.simpul.reduce((p, q) => Math.hypot(q.x - k.x, q.z - k.z) < Math.hypot(p.x - k.x, p.z - k.z) ? q : p); } else { k.x = x; k.z = z; } }
     const e = Math.sin(t * (v > 2 ? 16 : 9) + k.s); k.m.position.set(k.x, v ? Math.abs(e) * .025 : 0, k.z); k.m.rotation.y += ((k.a - k.m.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 7); k.m.rotation.z = v ? e * .035 : 0; k.m.rotation.x = !v && !k.kucing ? Math.max(0, Math.sin(t * 2.6 + k.s)) * .5 : 0; } } };
 }

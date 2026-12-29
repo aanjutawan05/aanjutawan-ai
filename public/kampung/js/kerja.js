@@ -1,4 +1,5 @@
 // Bekerja yang terlihat: alat di tangan, urutan gerak tiap pekerjaan, kamera mendekat, serta melamar dan mengundurkan diri.
+import { kena } from './kolisi.js';
 import * as T from '../vendor/three.js';
 import { Pahat } from './bangunan.js';
 import { bahan } from './bahan.js';
@@ -71,7 +72,7 @@ export function buatKerja(K) {
   const sikap = (n, a) => { kini.sikap = n; pegang(a); };
   function buka(id) {
     const q = LAKON[id], t = K.titik(q.titik || id); if (t && !q.balik && !K.dudukS()) { // berdiri tepat di depan meja kerjanya
-      const n = Math.hypot(t.bx - t.x, t.bz - t.z) || 1, ux = (t.bx - t.x) / n, uz = (t.bz - t.z) / n; let m = 0; const kena = (x, z) => K.A().kolider.some(k => !k.rr && Math.abs(x - k.x) < k.hw + .3 && Math.abs(z - k.z) < k.hd + .3); while (m < n - .3 && m < 1.2 && !kena(t.x + ux * (m + .05), t.z + uz * (m + .05))) m += .05; pos.x = t.x + ux * m; pos.z = t.z + uz * m; }
+      const n = Math.hypot(t.bx - t.x, t.bz - t.z) || 1, ux = (t.bx - t.x) / n, uz = (t.bz - t.z) / n; let m = 0; const kena = (x, z) => K.A().kolider.some(k => !k.rr && kena(k, x, z, .3)); while (m < n - .3 && m < 1.2 && !kena(t.x + ux * (m + .05), t.z + uz * (m + .05))) m += .05; pos.x = t.x + ux * m; pos.z = t.z + uz * m; }
     if (q.duduk && !K.dudukS()) { const d = (K.A().duduk || []).map(d => [Math.hypot(d.x - (t?.bx ?? pos.x), d.z - (t?.bz ?? pos.z)), d]).sort((a, b) => a[0] - b[0])[0]; if (d && d[0] < 2.6) dudukDi(d[1]); }
     kini = { id, q, t: 0, bicara: 1.2, lama: K.kamera(), grup: new T.Group(), uap: [], bata: [] }; if (t && Number.isFinite(t.bx) && !K.dudukS() && Math.hypot(t.bx - pos.x, t.bz - pos.z) > .2) K.arah(Math.atan2(t.bx - pos.x, t.bz - pos.z) + (q.balik ? Math.PI : 0));
     K.grup().add(kini.grup); const a = K.arah(); if (q.uap) { const g = new T.SphereGeometry(.07, 8, 6), m = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .28, depthWrite: false }); for (let i = 0; i < 7; i++) { const u = new T.Mesh(g, m); u.userData.f = i / 7; kini.grup.add(u); kini.uap.push(u); } kini.ux = pos.x + Math.sin(a) * .75; kini.uz = pos.z + Math.cos(a) * .75; }
@@ -94,7 +95,7 @@ export function buatKerja(K) {
   /* guru atau pemilik yang sudah ada di dekat situ, atau orang baru di tempat yang kosong */
   function lawanBicara(kerja) {
     const A = K.A(); let w = K.dalam().filter(w => w.kerja === kerja || (kerja === 'pemilik' && /pemilik|penjual|penjaga|petugas|kepala|mandor|mekanik|kader|bidan|ketua|sales|guru/.test(w.kerja))).filter(w => w.o.pose !== 'duduk').map(w => [Math.hypot(w.x - pos.x, w.z - pos.z), w]).filter(q => q[0] < 3.4 && q[0] > .9).sort((a, b) => a[0] - b[0])[0]?.[1];
-    if (!w) { let baik = [9, pos.x + Math.sin(K.arah()) * 1.4, pos.z + Math.cos(K.arah()) * 1.4]; for (const s of [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, 3.1]) { const a = K.arah() + s, x = pos.x + Math.sin(a) * 1.4, z = pos.z + Math.cos(a) * 1.4, p = { x, y: pos.y, z }; A.batas?.(p); const n = Math.hypot(p.x - x, p.z - z) * 5 + (A.kolider.some(k => !k.rr && Math.abs(x - k.x) < k.hw + .3 && Math.abs(z - k.z) < k.hd + .3) ? 4 : 0) + (K.dalam().some(w => Math.hypot(w.x - x, w.z - z) < .8) ? 4 : 0) + Math.abs(s) * .1; if (n < baik[0]) baik = [n, x, z]; } w = datang(baik[1], baik[2], '', { lama: 1e6, aksi: 'angguk' }); w.o.akar.position.y = pos.y; }
+    if (!w) { let baik = [9, pos.x + Math.sin(K.arah()) * 1.4, pos.z + Math.cos(K.arah()) * 1.4]; for (const s of [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, 3.1]) { const a = K.arah() + s, x = pos.x + Math.sin(a) * 1.4, z = pos.z + Math.cos(a) * 1.4, p = { x, y: pos.y, z }; A.batas?.(p); const n = Math.hypot(p.x - x, p.z - z) * 5 + (A.kolider.some(k => !k.rr && kena(k, x, z, .3)) ? 4 : 0) + (K.dalam().some(w => Math.hypot(w.x - x, w.z - z) < .8) ? 4 : 0) + Math.abs(s) * .1; if (n < baik[0]) baik = [n, x, z]; } w = datang(baik[1], baik[2], '', { lama: 1e6, aksi: 'angguk' }); w.o.akar.position.y = pos.y; }
     K.arah(Math.atan2(w.x - pos.x, w.z - pos.z)); const a0 = w.o.akar.rotation.y; w.o.akar.rotation.y = w.a = Math.atan2(pos.x - w.x, pos.z - w.z); kini.pulih = () => { w.o.aksi = ''; w.kata = null; w.o.akar.rotation.y = w.a = a0; }; return w;
   }
   const lama = t => 1.3 + t.length * .035;
