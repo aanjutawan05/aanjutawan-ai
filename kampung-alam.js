@@ -15,12 +15,12 @@ async function potongan(s, i) {
   if (h.toString('latin1', 0, 2) !== 'II' || h.readUInt16LE(2) !== 42) throw new Error('bukan TIFF'); const o = h.readUInt32LE(4), t = {}; for (let k = 0, n = h.readUInt16LE(o); k < n; k++) { const p = o + 2 + k * 12; t[h.readUInt16LE(p)] = h.readUInt16LE(p + 2) === 3 ? h.readUInt16LE(p + 8) : h.readUInt32LE(p + 8); }
   if (t[256] !== 36000 || t[322] !== 1024 || t[259] !== 8 || t[317] !== 1) throw new Error('susunan lahan lain'); const a = h.readUInt32LE(t[324] + i * 4), n = h.readUInt32LE(t[325] + i * 4); if (!n || n > 4e6) return null; return kempis(await mentah(`lahan-${s.n}-${i}`, () => ulang(() => ambil(u, a, n))));
 }
-async function petaLahan(c, r) {
+export async function petaLahan(c, r) {
   const m = new Map(), kunci = (lat, lon) => { const s = sudut(lat, lon), x = Math.min(35999, Math.floor((lon - s.b) * 12000)), y = Math.min(35999, Math.floor((s.a + 3 - lat) * 12000)); return [s, (y >> 10) * 36 + (x >> 10), (y & 1023) * 1024 + (x & 1023)]; }, dx = r / M / cosd(c[0]), dy = r / M, tugas = [];
-  for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const [s, i] = kunci(c[0] + a * dy, c[1] + b * dx), k = s.n + i; if (!m.has(k)) { m.set(k, null); tugas.push(potongan(s, i).then(v => m.set(k, v))); } } await Promise.all(tugas);
+  const kk = Math.max(1, Math.ceil(r / 9000)); for (let a = -kk; a <= kk; a++) for (let b = -kk; b <= kk; b++) { const [s, i] = kunci(c[0] + a / kk * dy, c[1] + b / kk * dx), k = s.n + i; if (!m.has(k)) { m.set(k, null); tugas.push(potongan(s, i).then(v => m.set(k, v))); } } await Promise.all(tugas);
   return (lat, lon) => { const [s, i, p] = kunci(lat, lon), v = m.get(s.n + i); return v ? v[p] : 80; };
 }
-const HURUF = { 10: '1', 20: '2', 30: '3', 40: '4', 50: '5', 60: '6', 70: '7', 80: '8', 90: '9', 95: '0', 100: '3' };
+export const HURUF = { 10: '1', 20: '2', 30: '3', 40: '4', 50: '5', 60: '6', 70: '7', 80: '8', 90: '9', 95: '0', 100: '3' };
 
 /* ---- tinggi tanah: PNG 256 x 256, tinggi = merah * 256 + hijau + biru / 256 - 32768 ---- */
 async function png(b) {
@@ -29,7 +29,7 @@ async function png(b) {
   for (let y = 0; y < h; y++) { const f = q[y * (L + 1)]; for (let i = 0; i < L; i++) { const x = q[y * (L + 1) + 1 + i], a = i >= ch ? o[y * L + i - ch] : 0, u = y ? o[(y - 1) * L + i] : 0, k = y && i >= ch ? o[(y - 1) * L + i - ch] : 0; let e = 0; if (f === 1) e = a; else if (f === 2) e = u; else if (f === 3) e = (a + u) >> 1; else if (f === 4) { const g = a + u - k, A = Math.abs(g - a), B = Math.abs(g - u), C = Math.abs(g - k); e = A <= B && A <= C ? a : B <= C ? u : k; } o[y * L + i] = x + e; } }
   for (let i = 0; i < w * h; i++) t[i] = o[i * ch] * 256 + o[i * ch + 1] + o[i * ch + 2] / 256 - 32768; return t;
 }
-async function petaTanah(c, r, z) {
+export async function petaTanah(c, r, z) {
   const N = 2 ** z, X = lon => (lon + 180) / 360 * N, Y = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * N, dx = r / M / cosd(c[0]), dy = r / M, m = new Map(), t = [];
   for (let x = Math.floor(X(c[1] - dx)); x <= X(c[1] + dx); x++) for (let y = Math.floor(Y(c[0] + dy)); y <= Y(c[0] - dy); y++) t.push(mentah(`tanah-${z}-${x}-${y}`, () => ulang(() => ambil(`${TANAH}/${z}/${x}/${y}.png`))).then(async b => m.set(x + '_' + y, b.length ? await png(b) : null)));
   await Promise.all(t); const satu = (i, j) => { const v = m.get((i >> 8) + '_' + (j >> 8)); return v ? Math.max(0, v[(j & 255) * 256 + (i & 255)]) : 0; };

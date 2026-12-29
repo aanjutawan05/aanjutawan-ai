@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { cariTempat, bacaDaftar, barisTempat } from './kampung-tempat.js';
 import { cuacaDesa } from './kampung-cuaca.js';
 import { tempatDesa } from './kampung-desa.js';
+import { gunungGame } from './kampung-gunung.js';
 import { simpananGame, semuaSimpanan, pulihkanSimpanan } from './kampung-simpanan.js';
 import { kampungBersama } from './kampung-online.js';
 import { halamanUtama, halamanTentang, kepalaBiasa, llms, resmi, pratinjau } from './kampung-seo.js';
@@ -229,6 +230,7 @@ app.get('/api/kampung/tempat', cariTempat({ daftar: () => { syncDb(); return db.
 // usaha sungguhan yang dipromosikan pengelola: hanya yang punya nomor WhatsApp atau keterangan
 app.get('/api/kampung/usaha', (req, res) => { syncDb(); res.set('Cache-Control', 'public, max-age=300').json({ usaha: (db.tempat || []).filter(t => t.wa || t.ket).slice(0, 60).map(t => ({ n: t.n, lat: t.lat, lon: t.lon, j: t.j, w: t.w, wa: t.wa || '', ket: t.ket || '' })), kontak: settings().contactWa ? waNumber(settings().contactWa) : '' }); });
 app.get('/api/kampung/tempat-desa', tempatDesa({ folder: DATA_DIR, data: path.join(ROOT, 'public', 'kampung', 'data'), daftar: () => { syncDb(); return db.tempat || []; }, batas: req => limited('desa:' + req.ip, 90, 6e4) }));
+app.get('/api/kampung/gunung', gunungGame({ folder: DATA_DIR, data: path.join(ROOT, 'public', 'kampung', 'data'), batas: req => limited('gunung:' + req.ip, 12, 6e4) }));
 app.use('/api/kampung/simpanan', simpananGame({ folder: DATA_DIR, pengguna: req => { syncDb(); return readSession(req); }, batas: req => limited('simpan:' + req.user.id, 40, 6e4) }));
 const harian = bukaHarian(DATA_DIR), NAMA_GAME = namaGame(path.join(ROOT, 'public', 'kampung', 'js'));
 app.post('/api/kampung/sinkron', (req, res, next) => { const i = req.body?.id; if (typeof i === 'string' && /^[0-9a-f]{32}$/.test(i)) res.on('finish', () => { if (res.statusCode === 200) harian.catat(crypto.createHash('sha256').update('hari' + i).digest('hex').slice(0, 12)); }); next(); });
