@@ -13,7 +13,7 @@ export const TANYA = [
   ['Apakah harus mendaftar?', 'Tidak harus. Tanpa akun, kemajuan tersimpan di HP atau laptop yang dipakai. Dengan akun, kemajuan ikut ke perangkat lain.'],
   ['Kegiatan apa saja yang ada?', 'Ada 30 kegiatan kebun, sawah, ternak, laut, kerajinan, dan layanan warga, misalnya memetik teh, menanam padi, memerah sapi, panen garam, membatik, dan memadamkan api. Ada juga 23 petualangan, dari mendaki gunung sampai paralayang.'],
   ['Bisa main bersama teman?', 'Bisa. Pemain di desa yang sama saling terlihat, bisa mengobrol, berjabat tangan, naik kendaraan bersama, dan balapan.'],
-  ['Desa mana saja yang ada?', 'Ada 83.762 desa dan kelurahan di 38 provinsi, lengkap dengan kecamatan dan kabupaten atau kotanya. Jalan dan tempat umum mengikuti OpenStreetMap jika datanya tersedia.'],
+  ['Desa mana saja yang ada?', 'Ada 83.762 desa dan kelurahan di 38 provinsi, lengkap dengan kecamatan dan kabupaten atau kotanya. Jalan, bangunan, dan tempat umum mengikuti OpenStreetMap, Overture Maps, dan data satelit Google Open Buildings jika tersedia.'],
 ];
 const situs = b => ({ '@type': 'WebSite', '@id': `${b}/#situs`, url: `${b}/`, name: 'Kampung Indonesia', alternateName: ['Aanjutawan', 'aanjutawan.com', 'Game Kampung Indonesia'], inLanguage: 'id-ID', publisher: { '@id': `${b}/#aanjutawan` } });
 const pembuat = b => ({ '@type': 'Person', '@id': `${b}/#aanjutawan`, name: 'Aanjutawan', url: `${b}/tentang`, sameAs: [IG] });
