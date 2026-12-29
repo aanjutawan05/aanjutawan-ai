@@ -1,6 +1,6 @@
 // Dunia menyambung: kisi desa per pulau, jalur penyeberangan, dan pemandangan jauh di luar desa yang dimuat.
 import * as T from '../vendor/three.js';
-import { ambil, dariUrut, acak } from './data.js';
+import { ambil, dariUrut, acak, bagian, wilayahDesa } from './data.js';
 import { Pahat, hutan, wujud } from './bangunan.js';
 import { bahanCahaya, bahanTanah, bahanAir, warnaTanah, rangkai, bongkar } from './bahan.js';
 import { WARNA, derau, halus, SEL } from './desa.js';
@@ -10,7 +10,10 @@ export async function muatPulau() { if (PL) return; const a = await ambil('pulau
 export function sel(l) { const k = l.kode.slice(0, 8).replaceAll('.', ''), o = (IDX.get(k) || []).find(o => l.urut >= o.s && l.urut < o.s + o.n); return o ? { i: o.i, r: o.r, c: o.c + l.urut - o.s, pulau: PL[o.i][0], n: kotor[o.i].reduce((a, b) => a + b.reduce((q, x) => q + x.n, 0), 0) } : null; }
 const di = async (i, r, c) => { const b = kotor[i][r]; if (!b || c < 0) return null; const o = b.find(o => c >= o.c && c < o.c + o.n); return o ? dariUrut(o.k, o.s + c - o.c) : null; };
 /* sisi selatan desa pesisir adalah laut, jadi tidak ada jalan darat ke sana */
-export async function tetangga(l) { await muatPulau(); const s = sel(l); if (!s) return {}; const [b, t, u, d] = await Promise.all([di(s.i, s.r, s.c - 1), di(s.i, s.r, s.c + 1), di(s.i, s.r - 1, s.c), l.pesisir ? null : di(s.i, s.r + 1, s.c)]); return { b, t, u: u && !u.pesisir ? u : null, s: d }; }
+export async function tetangga(l, tunggu = 9000) {
+  const n = await desaSebelah(l), w = await Promise.race([wilayahDesa(l.induk), new Promise(q => setTimeout(q, tunggu, null))]); if (!w) return n; const [i, j] = l.bg || [0, 0], cari = (dx, dz) => { for (let k = 1; k < 34; k++) { const a = i + dx * k, b = j + dz * k; if (w.ada.has(a + '_' + b)) return bagian(l, a, b); } return null; }, h = { b: cari(-1, 0) || n.b, t: cari(1, 0) || n.t, u: cari(0, -1) || n.u, s: l.pesisir ? null : cari(0, 1) || n.s }; if (h.u?.pesisir) h.u = null; return h;
+}
+async function desaSebelah(l) { await muatPulau(); const s = sel(l); if (!s) return {}; const [b, t, u, d] = await Promise.all([di(s.i, s.r, s.c - 1), di(s.i, s.r, s.c + 1), di(s.i, s.r - 1, s.c), l.pesisirInduk ?? l.pesisir ? null : di(s.i, s.r + 1, s.c)]); return { b, t, u: u && !u.pesisir ? u : null, s: d }; }
 export async function penyeberangan(l) { await muatPulau(); const s = sel(l); return s ? Promise.all(PL[s.i][3].map(async ([j, k]) => ({ pulau: PL[j][0], l: await dariUrut(k, 0) }))) : []; }
 
 export function bangunLatar(l, tet) {

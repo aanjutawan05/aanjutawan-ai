@@ -14,4 +14,4 @@ async function muat(kode) {
     if (simpan.size > 2000) simpan.delete(simpan.keys().next().value); simpan.set(kode, { t: Date.now(), umur, v }); return v;
   })().finally(() => jalan.delete(kode)); jalan.set(kode, p); return p;
 }
-export const cuacaDesa = batas => async (req, res) => { res.setHeader('Cache-Control', 'no-store'); const k = String(req.query.kode || ''); if (!KODE.test(k)) return res.status(400).json({ error: 'Kode desa tidak valid.' }); if (batas(req)) return res.status(429).json({ error: 'Terlalu sering.' }); const v = await muat(k); v ? res.json(v) : res.status(503).json({ error: 'Cuaca belum tersedia.' }); };
+export const cuacaDesa = batas => async (req, res) => { res.setHeader('Cache-Control', 'no-store'); const k = String(req.query.kode || '').replace(/~.*$/, ''); if (!KODE.test(k)) return res.status(400).json({ error: 'Kode desa tidak valid.' }); if (batas(req)) return res.status(429).json({ error: 'Terlalu sering.' }); const v = await muat(k); v ? res.json(v) : res.status(503).json({ error: 'Cuaca belum tersedia.' }); };

@@ -222,7 +222,7 @@ app.get('/api/kampung/cuaca', cuacaDesa(req => limited('cuaca:' + req.ip, 60, 6e
 app.get('/api/kampung/tempat', cariTempat({ daftar: () => { syncDb(); return db.tempat || []; }, batas: (req, j) => limited('tempat' + j + ':' + req.ip, j === 'l' ? 120 : 20, 6e4) }));
 // usaha sungguhan yang dipromosikan pengelola: hanya yang punya nomor WhatsApp atau keterangan
 app.get('/api/kampung/usaha', (req, res) => { syncDb(); res.set('Cache-Control', 'public, max-age=300').json({ usaha: (db.tempat || []).filter(t => t.wa || t.ket).slice(0, 60).map(t => ({ n: t.n, lat: t.lat, lon: t.lon, j: t.j, w: t.w, wa: t.wa || '', ket: t.ket || '' })), kontak: settings().contactWa ? waNumber(settings().contactWa) : '' }); });
-app.get('/api/kampung/tempat-desa', tempatDesa({ folder: DATA_DIR, data: path.join(ROOT, 'public', 'kampung', 'data'), daftar: () => { syncDb(); return db.tempat || []; }, batas: req => limited('desa:' + req.ip, 30, 6e4) }));
+app.get('/api/kampung/tempat-desa', tempatDesa({ folder: DATA_DIR, data: path.join(ROOT, 'public', 'kampung', 'data'), daftar: () => { syncDb(); return db.tempat || []; }, batas: req => limited('desa:' + req.ip, 90, 6e4) }));
 app.use('/api/kampung/simpanan', simpananGame({ folder: DATA_DIR, pengguna: req => { syncDb(); return readSession(req); }, batas: req => limited('simpan:' + req.user.id, 40, 6e4) }));
 const harian = bukaHarian(DATA_DIR), NAMA_GAME = namaGame(path.join(ROOT, 'public', 'kampung', 'js'));
 app.post('/api/kampung/sinkron', (req, res, next) => { const i = req.body?.id; if (typeof i === 'string' && /^[0-9a-f]{32}$/.test(i)) res.on('finish', () => { if (res.statusCode === 200) harian.catat(crypto.createHash('sha256').update('hari' + i).digest('hex').slice(0, 12)); }); next(); });

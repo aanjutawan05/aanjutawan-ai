@@ -21,14 +21,19 @@ export const daftarDesa = kec => pisah(kec[5]);
 // objek lokasi lengkap dari potongan data
 export function lokasi(kp, kab, kec, d) {
   const l = { kode: `${kp}.${kab[0]}.${kec[0]}.${d[0]}`, desa: d[1], kel: d[0][0] === '1', kec: kec[1], kab: kab[1], prov: prov(kp)[1], kp, lon: kec[2], lat: kec[3], pesisir: !!kec[4], budaya: BUDAYA[kp], urut: daftarDesa(kec).findIndex(x => x[0] === d[0]) };
-  l.kota = l.kel && (/^Kota /.test(l.kab) || kp === '31');
+  l.induk = l.kode; l.kota = l.kel && (/^Kota /.test(l.kab) || kp === '31');
   let g = null; for (const [n, la, lo, t] of GUNUNG) { const km = jarak(l, { lat: la, lon: lo }); if (km < 45 && (!g || km / t < g.km / g.t)) g = { n, km, t, arah: Math.atan2(lo - l.lon, la - l.lat) }; }
   l.gunung = g;
   l.alam = l.pesisir ? 'pesisir' : l.kota ? 'kota' : (g && g.km < 15) || kp === '95' ? 'pegunungan' : kp === '53' ? 'sabana' : ['61', '62', '64', '65', '93', '14'].includes(kp) ? 'sungai' : 'persawahan';
   l.sebut = kp === '13' && !l.kel ? 'Nagari' : kp[0] === '9' && !l.kel ? 'Kampung' : kp === '11' && !l.kel ? 'Gampong' : l.kel ? 'Kelurahan' : 'Desa';
   return l;
 }
-export async function dariKode(kode) { const [p, k, c, d] = kode.split('.'), a = await ambil(p), kab = a.find(x => x[0] === k), kec = kab?.[5].find(x => x[0] === c), ds = kec && daftarDesa(kec).find(x => x[0] === d); return ds ? lokasi(p, kab, kec, ds) : null; }
+export async function dariKode(kode) { if (kode.includes('~')) { const l = await dariKode(kode.slice(0, 13)); return l && bagian(l, ...kode.slice(14).split('_').map(Number)); } const [p, k, c, d] = kode.split('.'), a = await ambil(p), kab = a.find(x => x[0] === k), kec = kab?.[5].find(x => x[0] === c), ds = kec && daftarDesa(kec).find(x => x[0] === d); return ds ? lokasi(p, kab, kec, ds) : null; }
+/* petak lain di desa yang sama: kolom ke timur, baris ke selatan */
+export const arahBagian = (i, j) => i || j ? 'bagian ' + ((Math.abs(j) * 293 > Math.abs(i) * 150 ? j < 0 ? 'utara' : 'selatan' : '') + (Math.abs(i) * 394 > Math.abs(j) * 110 ? i < 0 ? ' barat' : ' timur' : '')).trim() : 'pusat desa';
+export function bagian(l, i, j) { const b = { ...l, kode: l.induk }; delete b.nyata; delete b.bg; b.pesisir = l.pesisirInduk ?? l.pesisir; if (i || j) Object.assign(b, { kode: `${l.induk}~${i}_${j}`, bg: [i, j], pesisirInduk: b.pesisir, pesisir: false, bagian: arahBagian(i, j) }); else delete b.bagian; return b; }
+/* seluruh wilayah desa: petak berisi bangunan dan titik tiap bangunannya */
+const wilC = new Map(); export function wilayahDesa(kode) { if (!wilC.has(kode)) { const p = fetch(`/api/kampung/tempat-desa?kode=${kode}&wilayah=1`, { signal: AbortSignal.timeout(40000) }).then(r => r.ok ? r.json() : null).then(w => { if (!w?.b) { wilC.delete(kode); return null; } w.ada = new Set(w.k.map(q => q[0] + '_' + q[1])); return w; }).catch(() => { wilC.delete(kode); return null; }); wilC.set(kode, p); } return wilC.get(kode); }
 export async function acakDesa(kp, r = Math.random) { const p = kp || PETA[Math.floor(r() * PETA.length)][0], a = await ambil(p), kab = a[Math.floor(r() * a.length)], kec = kab[5][Math.floor(r() * kab[5].length)], ds = daftarDesa(kec); return ds.length ? lokasi(p, kab, kec, ds[Math.floor(r() * ds.length)]) : acakDesa(kp, r); }
 export async function cari(q, kemajuan) {
   q = q.trim().toLowerCase(); if (q.length < 3) return [];

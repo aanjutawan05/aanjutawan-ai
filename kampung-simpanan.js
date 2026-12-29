@@ -2,8 +2,8 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-const KODE = /^\d{2}\.\d{2}\.\d{2}\.\d{4}$/, UID = /^[0-9a-f-]{36}$/, MAKS = 60000;
-const sah = s => !!s && typeof s === 'object' && !Array.isArray(s) && typeof s.nama === 'string' && s.nama.length <= 40 && KODE.test(s.lokasi) && KODE.test(s.rumah) && Number.isFinite(s.uang) && !s.contoh && JSON.stringify(s).length <= MAKS;
+const KODE = /^\d{2}\.\d{2}\.\d{2}\.\d{4}(~-?\d{1,2}_-?\d{1,2})?$/, UID = /^[0-9a-f-]{36}$/, MAKS = 60000;
+const sah = s => !!s && typeof s === 'object' && !Array.isArray(s) && typeof s.nama === 'string' && s.nama.length <= 40 && KODE.test(s.lokasi) && /^[\d.]{13}$/.test(s.rumah) && KODE.test(s.rumah) && Number.isFinite(s.uang) && !s.contoh && JSON.stringify(s).length <= MAKS;
 export function simpananGame({ folder, pengguna, batas }) {
   const F = path.join(folder, 'kampung'), berkas = u => path.join(F, u + '.json'), rt = express.Router();
   const baca = u => { try { return JSON.parse(fs.readFileSync(berkas(u), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { v: 0, s: null }; throw e; } };
