@@ -2,8 +2,8 @@
 const HADIAH = 25000;
 export function buatPanduan(K) {
   const LANGKAH = [
-    { n: 'Jalan-jalan dulu', k: hp => hp ? 'Geser lingkaran di kiri bawah ke arah yang kamu mau.' : 'Tekan W A S D atau tombol panah.', p: 5 },
-    { n: 'Lihat sekelilingmu', k: hp => hp ? 'Geser layar di sebelah kanan untuk memutar pandangan.' : 'Tahan klik, lalu geser untuk memutar pandangan.', p: 1.6 },
+    { n: 'Jalan-jalan dulu', k: hp => hp ? 'Geser jari di sisi kiri layar, atau ketuk tanah yang mau dituju.' : 'Tekan W A S D atau tombol panah.', p: 5 },
+    { n: 'Lihat sekelilingmu', k: hp => hp ? 'Geser jari di sisi kanan layar untuk memutar pandangan.' : 'Tahan klik, lalu geser untuk memutar pandangan.', p: 1.6 },
     { n: 'Sapa satu warga', k: () => 'Ikuti panah kuning, lalu tekan tombol merah di dekat warga.', e: 'sapa', p: 1, q: { e: 'sapa' } },
     { n: 'Pungut uang di jalan', k: () => 'Ada uang berputar di pinggir jalan. Lewati saja, uangnya masuk sendiri.', e: 'koin', p: 3, q: { e: 'koin' } },
     { n: 'Makan di warung', k: () => 'Pakai uangmu untuk makan. Ikuti panah, masuk, lalu pesan makanan.', e: 'makan', p: 1, q: { e: 'makan', id: 'warung', st: 'makan' } }];
