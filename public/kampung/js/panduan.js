@@ -11,7 +11,7 @@ export function buatPanduan(K) {
   const kini = () => { const S = K.S(); return S && !S.contoh && Number.isInteger(S.pd) ? LANGKAH[S.pd] : null; };
   let maju = 0, dulu = null, yaw = null, teks = '';
   const lukis = () => { const g = kini(), S = K.S(), tampil = !!g && !K.sibuk(); if (el.hidden === tampil) el.hidden = !tampil; document.body.classList.toggle('dipandu', !!g); if (!tampil) return; const t = S.pd + g.n + Math.floor(maju / g.p * 20); if (t === teks) return; teks = t; el.querySelector('b').textContent = `${S.pd + 1}/${LANGKAH.length} ${g.n}`; el.querySelector('span').textContent = g.k(K.HP) + (g.e && g.p > 1 ? ` (${Math.min(g.p, maju)} dari ${g.p})` : ''); el.querySelector('i').style.width = `${(S.pd + Math.min(1, maju / g.p)) / LANGKAH.length * 100}%`; };
-  const tamat = (lewat) => { const S = K.S(); delete S.pd; if (!lewat) { K.ubah({ uang: HADIAH, senang: 10 }); K.bunyi.sukses(); K.kabar(`Kamu sudah resmi jadi warga! Hadiah ${K.rp(HADIAH)}. Berikutnya, ikuti misi di kiri atas atau cari kerja di menu.`, 'baik'); } else K.kabar('Panduan dilewati. Bisa diulang dari Cara main.'); K.selesai(); lukis(); };
+  const tamat = (lewat) => { const S = K.S(); delete S.pd; if (!lewat) { K.ubah({ uang: HADIAH, senang: 10 }); K.bunyi.sukses(); K.kabar(`Kamu sudah resmi jadi warga! Hadiah ${K.rp(HADIAH)}. Berikutnya, cari kerja lewat Menu. Ketuk uangmu di kanan atas untuk melihat kegunaannya.`, 'baik'); } else K.kabar('Panduan dilewati. Bisa diulang dari Cara main.'); K.selesai(); lukis(); };
   const lanjut = () => { const S = K.S(); maju = 0; dulu = yaw = null; S.pd++; if (S.pd >= LANGKAH.length) return tamat(); K.bunyi.klik(); K.simpan(); lukis(); };
   el.querySelector('button').onclick = () => tamat(true);
   return {

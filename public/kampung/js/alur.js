@@ -19,7 +19,7 @@ export function buatAlur(K) {
   const babKini = () => { const id = URUT_MISI[K.S().misi]; return BAB.findIndex(b => b[2].includes(id)); };
   /* ['nama', 'jumlah', tempat, titik di dalam, penjelasan, buka langsung] */
   const DAPAT = () => [
-    ['Bekerja', `${rp(K.upah()[0])} sampai ${rp(K.upah()[1])}`, '', '', 'Lamar satu pekerjaan, lalu datangi tempatnya', K.kerja],
+    ['Bekerja', `mulai ${rp(K.upah()[0])}`, '', '', `Lamar satu pekerjaan. Upah tertinggi ${rp(K.upah()[1])}`, K.kerja],
     ['Kebun, sawah, tambak', `sampai ${rp(K.garap())}`, '', '', 'Upah sekali sehari tiap kegiatan', K.bukaGarap],
     ['Misi', 'hadiah tiap misi', '', '', 'Ikuti panah kuning', K.misi],
     ['Hadiah harian', 'masuk sendiri', '', '', 'Datang setiap hari, plus tiga tugas', K.harian],
@@ -27,7 +27,7 @@ export function buatAlur(K) {
     ['Memancing', 'jual ikannya', 'pancing', '', 'Ikannya masuk tas, jual di pasar'],
     ['Panggung seni', `sampai ${rp(70000)}`, 'seni', '', 'Tampil di depan warga'],
     ['Kuis sekolah', `sampai ${rp(40000)}`, 'sekolah', 'kuis', 'Beasiswa menurut jawaban benar'],
-    ['Uang di jalan', `${rp(1000)} sampai ${rp(50000)}`, '', '', '12 titik di dekat rumah, baru lagi besok', K.koin],
+    ['Uang di jalan', `sampai ${rp(50000)}`, '', '', '12 titik di dekat rumah, baru lagi besok', K.koin],
     ['Kios sendiri', 'harga darimu', '', '', 'Jual ke pemain lain dan warga', K.usaha],
     ['Bunga tabungan', '0,4% per hari', 'balai', 'bank', 'Simpan di koperasi']];
   const BELI = () => [
