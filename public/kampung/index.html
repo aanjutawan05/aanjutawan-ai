@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="ikon/180.png"><meta name="apple-mobile-web-app-title" content="Kampung"><meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Titan+One&display=swap">
-<link rel="stylesheet" href="gaya.css"></head><body>
+<link rel="stylesheet" href="gaya.css" onerror="var l=this,n=l.n=(l.n||0)+1;if(n<5)setTimeout(function(){l.href=l.href.split('?')[0]+'?u='+n},700*n)"></head><body>
 <canvas id="dunia" aria-label="Dunia kampung 3D" tabindex="-1"></canvas>
 <main id="beranda" hidden>
   <header><h1>Kampung Indonesia</h1><p id="b-pembuat">Game karya <b>Aanjutawan</b></p><p id="b-info" role="status"></p></header>
@@ -46,7 +46,11 @@
 (function () {
   var m = document.getElementById('muat'), sudah;
   function kabari(t, sebab) { if (!m.isConnected || (sudah && !sebab)) return; if (sebab && sudah === 2) return; sudah = sebab ? 2 : 1; m.firstElementChild.textContent = t; var b = m.querySelector('button') || m.appendChild(document.createElement('button')); b.textContent = 'Muat ulang'; b.onclick = function () { location.replace(location.pathname + '?r=' + Date.now()); }; if (sebab) m.querySelector('small').textContent = String(sebab).slice(0, 160); }
-  addEventListener('error', function (e) { var g = e.target && e.target.tagName; if (g === 'SCRIPT') kabari('Game gagal dimuat.', 'Berkas game tidak terunduh. Periksa internet.'); else if (e.message) kabari('Game gagal dimuat.', e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')'); }, true);
+  /* berkas yang ditolak sesaat oleh jaringan atau hosting diminta lagi, bukan langsung menyerah */
+  var coba = 0, asli = window.fetch, tunggu = function (d) { return new Promise(function (r) { setTimeout(r, d); }); };
+  window.fetch = function (u, o) { var n = 0, a = this === window ? window : undefined; if (o && o.method && o.method !== 'GET') return asli.apply(a, arguments); return (function lagi() { return asli.call(a, u, o).then(function (r) { return r.status === 403 && /html/.test(r.headers.get('content-type') || '') && n++ < 3 ? tunggu(700 * n).then(lagi) : r; }); })(); };
+  function ulang(q) { if (coba++ > 5) return false; setTimeout(function () { var n = document.createElement('script'); n.type = 'module'; n.src = q.src.split('?')[0] + '?u=' + coba; document.head.append(n); }, 600 * coba); return true; }
+  addEventListener('error', function (e) { var g = e.target && e.target.tagName; if (g === 'SCRIPT' && ulang(e.target)) return; if (g === 'SCRIPT') kabari('Game gagal dimuat.', 'Berkas game tidak terunduh. Periksa internet.'); else if (e.message) kabari('Game gagal dimuat.', e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')'); }, true);
   addEventListener('unhandledrejection', function (e) { kabari('Game gagal dimuat.', e.reason && e.reason.message || e.reason); });
   setTimeout(function () { kabari('Masih memuat. Internetmu mungkin sedang lambat.'); }, 25000);
 })();

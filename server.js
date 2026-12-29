@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { cariTempat, bacaDaftar, barisTempat } from './kampung-tempat.js';
 import { cuacaDesa } from './kampung-cuaca.js';
 import { tempatDesa } from './kampung-desa.js';
+import { sidikGame } from './rakit-game.mjs';
 import { gunungGame } from './kampung-gunung.js';
 import { simpananGame, semuaSimpanan, pulihkanSimpanan } from './kampung-simpanan.js';
 import { kampungBersama } from './kampung-online.js';
@@ -723,8 +724,10 @@ app.get('/carousel', (req, res) => !req.user ? res.redirect('/masuk?next=/carous
 // Hosting menyimpan .js dan .css selama 7 hari dan mengabaikan header kita, jadi alamat berkas memuat sidik versi
 // (/kampung/v/<sidik>/js/...). Tanpa itu, halaman baru bisa bertemu kode lama di HP pemain dan macet.
 const GAME = path.join(ROOT, 'public', 'kampung');
-const GAME_V = (() => { const h = crypto.createHash('sha256'); for (const f of ['gaya.css', ...['js', 'vendor'].flatMap(d => fs.readdirSync(path.join(GAME, d)).sort().map(x => `${d}/${x}`))]) h.update(f).update(fs.readFileSync(path.join(GAME, f))); return h.digest('hex').slice(0, 12); })();
-const halamanGame = () => readPublic('kampung/index.html').replace('href="gaya.css"', `href="v/${GAME_V}/gaya.css"`).replace('src="js/game.js"', `src="v/${GAME_V}/js/game.js"`);
+const GAME_V = sidikGame(GAME);
+/* satu berkas kode, bukan 60: pelindung hosting menolak sebagian berkas bila diminta serentak */
+const RAKIT = (() => { try { const f = fs.openSync(path.join(GAME, 'rakit', 'game.js')), b = Buffer.alloc(40); fs.readSync(f, b, 0, 40, 0); fs.closeSync(f); return b.toString().includes(`sidik:${GAME_V}`); } catch { return false; } })();
+const halamanGame = () => readPublic('kampung/index.html').replace('href="gaya.css"', `href="v/${GAME_V}/gaya.css"`).replace('src="js/game.js"', `src="v/${GAME_V}/${RAKIT ? 'rakit' : 'js'}/game.js"`);
 app.get('/kampung', (req, res) => req.path.endsWith('/') ? res.set('Cache-Control', 'no-cache').type('html').send(halamanGame()) : res.redirect(301, '/kampung/'));
 app.use('/kampung/v/:sidik', (req, res, next) => { req.sidikBaru = req.params.sidik === GAME_V; next(); }, express.static(GAME, { index: false, redirect: false, setHeaders: r => r.setHeader('Cache-Control', r.req.sidikBaru ? 'public, max-age=31536000, immutable' : 'no-store') }));
 app.use('/kampung', express.static(GAME, { index: false, redirect: false, setHeaders: r => r.setHeader('Cache-Control', 'no-cache') }));
