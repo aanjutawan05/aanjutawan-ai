@@ -1,0 +1,24 @@
+// Seluruh wilayah desa: petak mana saja yang berisi bangunan, dan titik tiap bangunannya untuk peta besar.
+// Petaknya bersambung dengan petak pusat: [kolom, baris], ke timur dan ke selatan, masing-masing 394 x 293 meter.
+import { bentuk } from './kampung-ubin.js';
+import { letakDesa } from './kampung-peta.js';
+export const LANGKAH = [394, 293], BATAS = [70, 90], MAKS_UBIN = 700;
+const M = 111200, cosd = l => Math.cos(l * Math.PI / 180), rata = s => String(s ?? '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+export const geserPetak = (c, [i, j]) => [c[0] - j * LANGKAH[1] / M, c[1] + i * LANGKAH[0] / M / cosd(c[0])];
+const didalam = (g, x, z) => { let d = false; for (const r of g) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > z !== r[j][1] > z && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
+export async function susunWilayah(c, d) {
+  const JAUH = d.kel ? 3000 : 8000, ke = p => [(p.lon - c[1]) * M * cosd(c[0]), (c[0] - p.lat) * M], w = await letakDesa(d, d.saudara()), X = (BATAS[0] + .5) * LANGKAH[0], Z = (BATAS[1] + .5) * LANGKAH[1], nm = rata(d.nama); let batas = w.batas?.map(r => r.map(ke)); if (batas && !didalam(batas, 0, 0) && Math.hypot(...ke(w)) > 1500) batas = null;
+  // tanpa batas resmi: tiap bangunan ikut titik desa atau dusun bernama yang terdekat, paling jauh 8 km (kelurahan 3 km)
+  const desaLain = []; if (!batas) { const x = 15000 / M / cosd(c[0]), z = 15000 / M, lain = new Set(d.saudara().map(rata)); for (const e of await bentuk('divisions', { s: c[0] - z, u: c[0] + z, b: c[1] - x, t: c[1] + x }, n => n === 'division', 11)) { const n = rata(e.p['@name']), p = ke(e.g[0][0]); if (n !== nm && (lain.has(n) || e.p.class === 'village' || e.p.subtype === 'macrohood') && Math.hypot(...p) > 350) desaLain.push(p); } }
+  const milik = (x, z) => batas ? didalam(batas, x, z) : Math.hypot(x, z) < JAUH && desaLain.every(p => Math.hypot(p[0] - x, p[1] - z) >= Math.hypot(x, z));
+  let bx = JAUH, bz = JAUH; if (batas) { bx = bz = 0; for (const r of batas) for (const p of r) { bx = Math.max(bx, Math.abs(p[0])); bz = Math.max(bz, Math.abs(p[1])); } } bx = Math.min(X, bx); bz = Math.min(Z, bz);
+  const lihat = new Set(), t = [], sel = new Map([['0_0', 0]]), la = q => c[0] - q / M, lo = q => c[1] + q / M / cosd(c[0]); let antre = [];
+  // satu tugas = satu ubin peta (sekitar 2,4 km), dan hanya yang menyentuh wilayah desa
+  const N = 2 ** 14, ux = lon => (lon + 180) / 360 * N, uy = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * N, lonU = x => x / N * 360 - 180, latU = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / N))) * 180 / Math.PI;
+  const tepi = []; for (const r of batas || []) for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 200)); for (let e = 0; e < n; e++) tepi.push([p[0] + (q[0] - p[0]) * e / n, p[1] + (q[1] - p[1]) * e / n]); }
+  const pakai = new Set(tepi.map(p => Math.floor(ux(lo(p[0]))) + '_' + Math.floor(uy(la(p[1]))))); pakai.add(Math.floor(ux(c[1])) + '_' + Math.floor(uy(c[0])));
+  for (let x = Math.floor(ux(lo(-bx))); x <= ux(lo(bx)); x++) for (let y = Math.floor(uy(la(-bz))); y <= uy(la(bz)); y++) { let ada = pakai.has(x + '_' + y); for (let p = 0; p <= 6 && !ada; p++) for (let q = 0; q <= 6 && !ada; q++) ada = milik(...ke({ lon: lonU(x + p / 6), lat: latU(y + q / 6) })); if (ada) antre.push([x, y, Math.hypot(...ke({ lon: lonU(x + .5), lat: latU(y + .5) }))]); }
+  antre.sort((a, b) => b[2] - a[2]); const potong = Math.max(0, antre.length - MAKS_UBIN), jumlah = antre.length; if (potong) antre = antre.slice(potong);
+  let putus = 0; await Promise.all(Array.from({ length: 8 }, async () => { for (let k; !putus && (k = antre.pop());) { const [x, y] = k, e = 1e-6, kt = { s: latU(y + 1 - e), u: latU(y + e), b: lonU(x + e), t: lonU(x + 1 - e) }; let b; try { b = await bentuk('buildings', kt, n => n === 'building'); } catch { try { b = await bentuk('buildings', kt, n => n === 'building'); } catch { putus++; continue; } } for (const e of b) { const r = e.g[0]; if (!r || r.length < 3 || lihat.has(e.p.id)) continue; let px = 0, pz = 0; for (const p of r) { const q = ke(p); px += q[0]; pz += q[1]; } px /= r.length; pz /= r.length; if (Math.abs(px) > X || Math.abs(pz) > Z) continue; lihat.add(e.p.id); const i = Math.round(px / LANGKAH[0]), j = Math.round(pz / LANGKAH[1]); if (!milik(px, pz) && (i || j)) continue; const s = i + '_' + j; sel.set(s, (sel.get(s) || 0) + 1); t.push(Math.round(px), Math.round(pz)); } } }));
+  if (putus) throw new Error('wilayah belum lengkap'); return { v: 3, ubin: jumlah, potong, t: Date.now(), n: t.length / 2, batas: batas ? 1 : 0, k: [...sel].map(([s, n]) => [...s.split('_').map(Number), n]), b: t };
+}
