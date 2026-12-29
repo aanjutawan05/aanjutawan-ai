@@ -23,7 +23,7 @@ export function petaUmum(r, kota) {
   return { j, g, w: [], umum: 1 };
 }
 export function buatDenah(peta, { tempat = [], zMax, utara, selatan, dmX = 0, zAir, acak: r, kota }) {
-  if (!(peta?.g?.length > 2) && (!peta?.j?.length || (!peta.g && peta.j.length < 5))) peta = petaUmum(r, kota);
+  if (!(peta?.g?.length > (peta?.s ? 0 : 2)) && (!peta?.j?.length || (!peta.g && peta.j.length < 5))) peta = petaUmum(r, kota);
   const mentah = peta.j.map(([k, n, g]) => { const t = []; for (let i = 0; i < g.length; i += 2) t.push([g[i], g[i + 1]]); return { k, n, t }; }), asliB = peta.g || dariKotak(peta);
   // data baru sudah dipusatkan server; data lama dicarikan bagian teramainya
   let ox = 0, oz = 0; if (!peta.g) { let b = null; const c = []; for (const j of mentah) for (const p of j.t) c.push([...p, j.n ? 14 : 8]); for (const g of asliB) c.push([g[3][0], g[3][1], 2.5]); for (const t of tempat) if (Number.isFinite(t.x)) c.push([t.x, t.z, 45]); for (let x = -400; x <= 400; x += 40) for (let z = -400; z <= 400; z += 40) { let v = 0; for (const q of c) if (Math.abs(q[0] - x) < B && Math.abs(q[1] - z) < 146) v += q[2]; v *= 1 - hyp(x, z) / 1500; if (!b || v > b[0]) b = [v, x, z]; } [, ox, oz] = b; }

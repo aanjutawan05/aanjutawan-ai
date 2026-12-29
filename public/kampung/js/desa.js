@@ -118,7 +118,7 @@ export function bangunDesa(l, tet = {}, lv = -1, nyata = [], tambah = [], peta =
     if (p && u.pintu) q.pintuB = u.pintu; });
   for (const q of susunB) { const p = q.muka, k = q.nm; if (!p) continue; if (k && (p || q.jadi.terbuka)) { const T = tempatAsli(q, k, q.no); if (q.pintuB) pintu.push({ j: 1.15, ...q.pintuB, ...T }); if (k.n && !q.jadi.terbuka && papan.length < 50) { const a = Math.atan2(p.nx, p.nz), o = q.jadi.papanD + .06, w = Math.min(q.jadi.papanW, Math.max(2, Math.min(4.6, k.n.length * .24))); papan.push({ t: pecah(k.n), x: p.x + p.nx * o, y: q.jadi.papanY, z: p.z + p.nz * o, ry: a, w, bg: q.jadi.warna }); } } else if (q.pintuB && q.l > 16) { const R = { n: q.no, x: p.x + p.nx * 1.7, z: p.z + p.nz * 1.7 }; rumah.push(R); pintu.push({ j: 1.15, ...q.pintuB, rumah: R }); } }
   for (const [t, p] of sisa) kiosBaru(t, p); // tanpa lahan, tempat itu tidak dipaksakan menindih bangunan lain
-  const minRumah = peta?.s && peta.g?.length > 2 ? 5 : 24;
+  const minRumah = peta?.s && peta.g?.length ? 5 : 24;
   // permukiman yang bangunannya belum digambar di peta diisi rumah biasa di tepi jalannya
   for (let i = 0; i < 60 && rumah.length < minRumah; i++) { const q = N.taruh(10.8, 11.6, (acakQ() - .5) * 340, -190 + acakQ() * 280, 60); if (!q) continue; const no = nK++, R = { n: no, x: q.x + Math.sin(q.ry) * 6.6, z: q.z + Math.cos(q.ry) * 6.6 }, a = acak(l.kode + 'k' + no), pg = ['melayu', 'bugis', 'dayak'].includes(nm) && !l.kota && a() > .45; taruh(q.x, q.z, q.ry, () => rumahWarga(b, g, a, { panggung: pg, kayu: nm === 'papua' || nm === 'dayak', bali: nm === 'bali', lt: 1 }), { w: 10, d: 10, pas: 1, rumah: R, lt: pg ? '' : 'rumah' }); rumah.push(R); }
 
