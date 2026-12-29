@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { jenisOsm, jenisTempat, JENIS_T } from './public/kampung/js/jenis.js';
+import { warnaPetak } from './kampung-warna.js';
 import { alamSekitar } from './kampung-alam.js';
 import { simpananUbin } from './kampung-ubin.js';
 import { BATAS, geserPetak, susunWilayah } from './kampung-wilayah.js';
@@ -94,8 +95,11 @@ export function tempatDesa({ folder, data, daftar, batas }) {
   /* satu desa hanya diunduh sekali walau diminta bersamaan: petak pusat, petak lain, dan peta seluruh desa saling menunggu */
   const kerja = (k, buat) => { if (!jalan.has(k)) { antre++; const p = buat().finally(() => { antre--; jalan.delete(k); }); p.catch(() => {}); jalan.set(k, p); } return jalan.get(k); };
   const boleh = (k, req) => jalan.has(k) || (antre < 6 && Date.now() - (gagal.get(k) || 0) > 6e5 && !batas(req)), pusat = async (k, d, req) => { const v = baca(k); if (v?.v === 6) return v; if (!boleh(k, req)) throw new Error('belum siap'); return kerja(k, () => ambil(k, d)); };
+  /* warna tanah petak ini dari satelit, 46 x 46 titik; diminta game sesudah desanya tampil */
+  const cJalan = new Map(), cGagal = new Map(); function warnaDesa(kode, c, req) { const k = 's-' + kode, a = baca(k); if (a?.c?.join() === c.join()) return a.w; if (cJalan.has(k)) return cJalan.get(k); if (cJalan.size > 7 || Date.now() - (cGagal.get(k) || 0) < 6e5 || batas(req)) return null; const p = warnaPetak(c, 46, 10).then(w => simpan(k, { v: 1, t: Date.now(), c, w }).w).catch(e => { cGagal.set(k, Date.now()); if (cGagal.size > 500) cGagal.delete(cGagal.keys().next().value); console.error('warna desa', kode, e.message); return null; }).finally(() => cJalan.delete(k)); cJalan.set(k, p); return p; }
   return async (req, res) => {
     const kode = String(req.query.kode || ''), bg = BAGIAN.exec(kode), d = desa(bg ? bg[1] : kode, data), ij = bg && [+bg[2], +bg[3]]; if (!d || (ij && (!(ij[0] || ij[1]) || Math.abs(ij[0]) > BATAS[0] || Math.abs(ij[1]) > BATAS[1]))) return res.status(400).json({ error: 'Desa tidak dikenal.' });
+    if (req.query.warna) { const c = baca(kode)?.c, w = c ? await warnaDesa(kode, c, req) : null; res.setHeader('Cache-Control', w ? 'public, max-age=86400' : 'no-store'); return res.json({ w: w || '' }); }
     let induk = ij && baca(bg[1]); if (ij && induk?.v !== 6) { try { induk = await pusat(bg[1], d, req); } catch { return res.status(503).json({ error: 'Peta desa belum siap.' }); } }
     if (req.query.wilayah) { let w = null; try { await pusat(kode, d, req); if (!batas(req)) w = await wilayah(kode, d); } catch { } res.setHeader('Cache-Control', w ? 'private, max-age=900' : 'no-store'); return res.json(w ? { n: w.n, batas: w.batas, k: w.k, b: w.b } : { n: 0, k: [] }); }
     // tempat yang didaftarkan pengelola: nama wilayahnya cocok dan letaknya memang dekat
