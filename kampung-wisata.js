@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { alamSekitar, petaLahan, petaTanah, HURUF } from './kampung-alam.js';
-import { petaWarna, b36, sandiWarna } from './kampung-warna.js';
+import { petaWarna, siapkanWarna, b36, sandiWarna } from './kampung-warna.js';
 import { bentuk } from './kampung-ubin.js';
 import { unsurSekitar, ukurTinggi } from './kampung-peta.js';
 import { susunPeta } from './kampung-desa.js';
@@ -26,7 +26,7 @@ async function keTepi(c, jenis) {
   if (!b) return c; if (b.d < 40 && !pakai.some(q => q.g.some(r => jarakRuas(0, 0, r)[1]))) return c; return [c[0] - b.y / M, c[1] + b.x / M / cosd(c[0])];
 }
 export async function susunWisata(c0, jenis) {
-  const t0 = Date.now(), ms = {}, catat = (n, p) => p.finally(() => { ms[n] = Date.now() - t0; }), c = await catat('tepi', keTepi(c0, jenis));
+  if (AIR.includes(jenis)) siapkanWarna(c0, JAUH + 20); const t0 = Date.now(), ms = {}, catat = (n, p) => p.finally(() => { ms[n] = Date.now() - t0; }), c = await catat('tepi', keTepi(c0, jenis));
   const la = z => c[0] - z / M, lo = x => c[1] + x / M / cosd(c[0]), t = { lat: c[0], lon: c[1] }, L = LUAS, N = RAPAT, s = 2 * L / (N - 1), S = 2 * JAUH / (RENGGANG - 1);
   const [al, lahan, tanah, tanahJ, dekat, luas, warna, unsur] = await Promise.all([catat('alam', alamSekitar(c)), catat('lahan', petaLahan(c, 1300)), catat('tanah', petaTanah(c, 420, 14)), catat('tanahJauh', petaTanah(c, 1400, 12)), catat('air', perairan(c, L + 20, 14)), catat('airJauh', perairan(c, JAUH + 20, 13)), catat('warna', petaWarna(c, JAUH + 20)).catch(e => { console.error('warna', e.message); return null; }), catat('bangunan', unsurSekitar(t, L)).catch(() => [])]), siap = Date.now();
   const jarakAir = (b, x, z) => { let d = 1e9, w = null; for (const q of b) { let dm = 1e9, dl = false; for (const r of q.g) { const [e, f] = jarakRuas(x, z, r); dm = Math.min(dm, e); if (f) dl = !dl; } const v = dl ? -Math.min(dm, 900) : dm; if (v < d) { d = v; w = q; } } return [d, w]; };
@@ -45,10 +45,13 @@ export async function susunWisata(c0, jenis) {
 const polos = n => String(n).toLowerCase().replace(/[^a-z0-9]/g, '');
 export function wisataGame({ folder, akar, batas }) {
   const dir = path.join(folder, 'kampung-wisata'), jalan = new Map(), gagal = new Map(); let titik = null; setTimeout(() => { try { for (const f of fs.readdirSync(dir)) { const p = path.join(dir, f); if (/^[\w-]+\.json$/.test(f) && Date.now() - fs.statSync(p).mtimeMs > 90 * 864e5) fs.unlinkSync(p); } } catch { } }, 9e4).unref();
+  /* tempat yang paling dikenal disiapkan satu per satu saat server senggang, supaya pemain pertama tidak menunggu */
+  const buat = (k, q, j, f) => { const p = susunWisata(q, j).then(v => { const s = JSON.stringify(v); try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f + '.' + process.pid, s); fs.renameSync(f + '.' + process.pid, f); } catch { } return s; }).finally(() => jalan.delete(f)); p.catch(e => { gagal.set(f, Date.now()); if (gagal.size > 500) gagal.delete(gagal.keys().next().value); console.error('wisata', k, e.message); }); jalan.set(f, p); return p; }, letak = (k, j) => path.join(dir, `${k.slice(0, 90)}-${AIR.includes(j) ? j : 'x'}.json`);
+  const antre = []; function siapkan() { try { titik ||= JSON.parse(fs.readFileSync(path.join(akar, 'kampung-titik.json'), 'utf8')); for (const v of Object.values(JSON.parse(fs.readFileSync(path.join(akar, 'public', 'kampung', 'data', 'wisata.json'), 'utf8')))) for (const [n, j, kd] of v) { const k = kd + polos(n); if (Object.hasOwn(titik, k)) antre.push([k, j]); } } catch { return; } const maju = async () => { let a; while ((a = antre.shift())) { const [k, j] = a, f = letak(k, j); if (fs.existsSync(f) || jalan.size) { if (jalan.size) antre.push(a); else continue; } else await buat(k, titik[k], j, f).catch(() => {}); break; } if (antre.length) setTimeout(maju, +process.env.SIAP_MS || 3e4).unref(); }; maju(); } if (!process.env.TANPA_SIAP) setTimeout(siapkan, +process.env.SIAP_MS || 18e4 + Math.random() * 6e4).unref();
   return async (req, res) => {
     titik ||= JSON.parse(fs.readFileSync(path.join(akar, 'kampung-titik.json'), 'utf8')); const k = String(req.query.k || '').replace(/\D/g, '').slice(0, 10) + polos(String(req.query.n || '').slice(0, 80)), q = Object.hasOwn(titik, k) ? titik[k] : null, j = String(req.query.b || '').replace(/[^a-z]/g, '').slice(0, 14); if (!q) return res.status(404).json({ error: 'Belum ada titiknya.' });
-    const f = path.join(dir, `${k.slice(0, 90)}-${AIR.includes(j) ? j : 'x'}.json`), kirim = v => { res.setHeader('Cache-Control', 'public, max-age=86400'); res.type('json').send(v); }; try { return kirim(fs.readFileSync(f, 'utf8')); } catch { }
-    if (!jalan.has(f)) { if (jalan.size > 5 || Date.now() - (gagal.get(f) || 0) < 6e4 || batas(req)) return res.status(503).json({ error: 'Sebentar lagi.' }); const p = susunWisata(q, j).then(v => { const s = JSON.stringify(v); try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f + '.' + process.pid, s); fs.renameSync(f + '.' + process.pid, f); } catch { } return s; }).finally(() => jalan.delete(f)); p.catch(e => { gagal.set(f, Date.now()); if (gagal.size > 500) gagal.delete(gagal.keys().next().value); console.error('wisata', k, e.message); }); jalan.set(f, p); }
+    const f = letak(k, j), kirim = v => { res.setHeader('Cache-Control', 'public, max-age=86400'); res.type('json').send(v); }; try { return kirim(fs.readFileSync(f, 'utf8')); } catch { }
+    if (!jalan.has(f)) { if (jalan.size > 5 || Date.now() - (gagal.get(f) || 0) < 6e4 || batas(req)) return res.status(503).json({ error: 'Sebentar lagi.' }); buat(k, q, j, f); }
     try { kirim(await jalan.get(f)); } catch { res.status(503).json({ error: 'Medan tempat ini belum bisa diambil.' }); }
   };
 }

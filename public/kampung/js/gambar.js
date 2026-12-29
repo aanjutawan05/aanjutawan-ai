@@ -34,6 +34,7 @@ float A=clamp(1.-o*${HP ? '.36' : '.21'},0.,1.);A=mix(A,1.,smoothstep(45.,85.,-P
   const mAkhir = saring({ t: null, a: null, b: null, ka: 1, kb: .5 }, `uniform sampler2D t,a,b;uniform float ka,kb;void main(){vec3 c=texture2D(t,u).rgb;float o=texture2D(a,u).r,l=dot(c,vec3(.2126,.7152,.0722));o=mix(1.,o,ka*(1.-smoothstep(.9,2.4,l)*.7));c*=mix(vec3(o),vec3(1.),(1.-o)*vec3(.12,.05,0.));c+=texture2D(b,u).rgb*kb;gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
+{vec3 g=gl_FragColor.rgb;float y=dot(g,vec3(.299,.587,.114));g=mix(vec3(y),g,.88);g=mix(g,g*g*(3.-2.*g),.16);g+=vec3(.012,.004,-.012)*smoothstep(.35,.9,y)-vec3(.006,0.,-.01)*(1.-smoothstep(0.,.35,y));vec2 e=u-.5;gl_FragColor.rgb=g*(1.-dot(e,e)*.26);}
 gl_FragColor.rgb+=(fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5)/255.;}`, { toneMapped: true });
   const buang = () => { for (const t of [layar, aoA, aoB, ...mip]) { t?.depthTexture?.dispose(); t?.dispose(); } layar = null; mip = []; };
   function ukur() { const v = R.getDrawingBufferSize(new T.Vector2()); if (layar && v.x === W && v.y === H) return; buang(); W = v.x; H = v.y; layar = rt(W, H, { depthBuffer: true, samples: HP ? 2 : 4, depthTexture: new T.DepthTexture(W, H) }); aoA = rt(W / 2, H / 2, { type: 1009 }); aoB = rt(W / 2, H / 2, { type: 1009 }); let w = W / 2, h = H / 2; for (let i = 0; i < (HP ? 4 : 5) && h > 8 && w > 8; i++, w /= 2, h /= 2) mip.push(rt(w, h)); }

@@ -1,5 +1,6 @@
 // Arena objek wisata: bangunan ikonik ukuran besar di lingkungan aslinya (laut, danau, sungai, gunung), lengkap dengan pengunjung, warung, dan bangku.
 import * as T from '../vendor/three.js';
+import { airTerjun, gumpal } from './terjun.js';
 import { Pahat, hutan, wujud } from './bangunan.js';
 import { ikut } from './pahat.js';
 import { acak } from './data.js';
@@ -24,12 +25,12 @@ export function bangunWisata(l, nama, bentuk) {
   const I = IKON[bentuk] || IKON.taman, r = acak('w' + nama), grup = new T.Group(), b = new Pahat(), g0 = new Pahat(), g = ikut(b, g0), kolider = [], pohon = {}, asap = [], tempat = [], duduk = [], orang = [], R = I.R, s = I.s || '', laut = s === 'laut' || (s === 'danau' && bentuk !== 'x'), sungai = s === 'sungai';
   const pn = PANTAI[bentuk] ?? -4, titian = TITIAN[bentuk] || [], maju = MAJU[bentuk] ?? -(R + 8), X = R + 17, naik = NAIK[bentuk];
   b.set(0, 0, 0); g0.set(0, 0, 0);
-  I.f(b, g, { l, nama, r, halus: 1, pohon, asap, kol(x, z, hw, hd, h) { if (!TANPA_KOL[bentuk]) kolider.push({ x, z, hw, hd, h }); } });
+  I.f(b, g, { l, nama, r, halus: 1, pohon, asap, air: o => airTerjun(grup, (x, y, z) => [x, y, z], o), kol(x, z, hw, hd, h) { if (!TANPA_KOL[bentuk]) kolider.push({ x, z, hw, hd, h }); } });
   if (TANPA_KOL[bentuk]) I.f(diam(), diam(), { l, nama, r: acak('w' + nama), pohon: {}, asap: [], kol(x, z, hw, hd, h) { if (bentuk === 'penglipuran' && Math.abs(x) > 3) kolider.push({ x, z, hw, hd, h }); if (bentuk === 'kelimutu' && z < -20) kolider.push({ x, z, hw, hd, h }); } });
   let tinggiB = 0; for (let i = 1; i < b.p.length; i += 3) if (b.p[i] > tinggiB && Math.abs(b.p[i + 1]) < R + 4) tinggiB = b.p[i]; const tg = !I.alam && tinggiB > 12, ZG = R + (tg ? 52 : 24), zM = R + (tg ? 31 : 11); b.set(0, 0, 0);
   // ---- tanah dan air ----
   const N = 110, U = 420, geo = new T.PlaneGeometry(U, U, N, N).rotateX(-Math.PI / 2), p = geo.attributes.position, c = [], cw = [], k = new T.Color(), C = q => new T.Color(q);
-  const rum = s === 'sabana' ? ['#c9b566', '#d6c274'] : s === 'pasir' ? ['#a59a86', '#b3a893'] : I.latar === 'gunung' ? ['#5f9f4a', '#74ae55'] : ['#79b04e', '#8dbd59'], hij = rum.map(C), pas = C(I.pasir || (s === 'laut' ? '#ecd9a8' : '#c2ae84')), dalamAir = (x, z) => laut ? HAL(pn, pn - 7, z) : sungai ? HAL(27, 22, Math.abs(x)) * HAL(pn, pn - 4, z) : s === 'sungai2' ? HAL(-15, -18, z) * HAL(-33, -30, z) : 0;
+  const rum = s === 'sabana' ? ['#b3a462', '#bfae6c'] : s === 'pasir' ? ['#a59a86', '#b3a893'] : I.latar === 'gunung' ? ['#587d44', '#68894c'] : ['#6d8a48', '#7a9450'], hij = rum.map(C), pas = C(I.pasir || (s === 'laut' ? '#ecd9a8' : '#c2ae84')), dalamAir = (x, z) => laut ? HAL(pn, pn - 7, z) : sungai ? HAL(27, 22, Math.abs(x)) * HAL(pn, pn - 4, z) : s === 'sungai2' ? HAL(-15, -18, z) * HAL(-33, -30, z) : 0;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), a = dalamAir(x, z), jauh = Math.hypot(x, z), seb = laut && s === 'danau' ? HAL(78, 96, jauh) * (z < pn ? 1 : 0) : 0, y = -2.6 * a * (1 - seb) + HAL(ZG + 10, ZG + 66, jauh) * (laut && z < pn ? 0 : 2.4) * (1 + Math.sin(x * .07) * Math.cos(z * .06)) + seb * 2.4; p.setY(i, y); k.copy(hij[0]).lerp(hij[1], r()); const pg = s === 'laut' ? HAL(pn + 15, pn + 9, z) : a > 0 || (sungai && Math.abs(x) < 30 && z < pn + 2) ? .8 : 0; k.lerp(pas, pg); k.offsetHSL(0, 0, (r() - .5) * .03); c.push(k.r, k.g, k.b); cw.push(Math.max(pg, s === 'pasir' ? 1 : .05)); }
   warnaTanah(geo, c, cw); geo.computeVertexNormals(); const tanah = new T.Mesh(geo, bahanTanah.pasir); tanah.receiveShadow = true; grup.add(tanah);
   let ap = null; if (laut || sungai || s === 'sungai2') { const ag = new T.PlaneGeometry(s === 'laut' ? 1100 : 420, s === 'laut' ? 560 : 420, 40, 24).rotateX(-Math.PI / 2); ag.translate(0, 0, s === 'laut' ? pn - 277 : 0); const m = new T.Mesh(ag, bahanAir(s === 'laut' ? '#1f93a8' : s === 'danau' ? '#2f7f8a' : '#7d8a5c')); m.position.y = -.42; m.receiveShadow = true; grup.add(m); ap = m; }
@@ -63,11 +64,11 @@ export function bangunWisata(l, nama, bentuk) {
   for (const j in pohon) if (pohon[j].length) hutan(j, pohon[j], grup, true, 70);
   wujud(b, grup, true, 60); grup.add(new T.Mesh(g0.geo(), bahanCahaya));
   // ---- asap ----
-  const am = [], ag = asap.length && new T.SphereGeometry(1, 10, 8); for (const [x, y, z] of asap) for (let i = 0; i < 4; i++) { const m = new T.Mesh(ag, new T.MeshLambertMaterial({ color: '#f4f6f5', transparent: true, opacity: .3, depthWrite: false })); m.userData = { x, y, z, f: i / 4 + r() * .1, k: bentuk === 'bromo' ? 3.2 : 1 }; grup.add(m); am.push(m); }
+  const am = []; for (const [x, y, z] of asap) for (let i = 0; i < 4; i++) { const m = gumpal(); m.userData = { x, y, z, f: i / 4 + r() * .1, k: bentuk === 'bromo' ? 3.2 : 1 }; grup.add(m); am.push(m); }
   let akhir = [0, zM]; const diTitian = (x, z) => titian.find(q => x > q[0] && x < q[1] && z > q[2] && z < q[3]), H = (x, z) => { const t = diTitian(x, z); return t ? t[4] : naik ? naik(x, z) : 0; }, kering = (x, z) => diTitian(x, z) || (dalamAir(x, z) < .12 && z > maju);
   return { grup, kolider, tempat, duduk, orang, benda: [], petak: [], rumah: [], jenis: 'wisata', get airY() { return ap ? ap.position.y : null; }, nama, bentuk, ket: I.ket, alam: I.alam, R, mulai: [0, zM], angkat: tg ? Math.min(5, 2 + (tinggiB - 12) * .25) : 0, pit: tg ? Math.max(-.18, .08 - (tinggiB - 12) * .02) : I.alam ? .24 : .16, jarak: Math.min(tg ? 19 : 12.2, 11 + R * .3), cari: i => tempat.find(t => t.id === i),
     batas(q) { q.x = Math.max(-X, Math.min(X, q.x)); q.z = Math.max(Math.min(maju, ...titian.map(t => t[2] + .1)), Math.min(ZG + 5, q.z)); const ok = (x, z) => kering(x, z) && Math.abs(H(x, z) - H(...akhir)) < .8; if (Math.hypot(q.x - akhir[0], q.z - akhir[1]) > 3 && kering(q.x, q.z)) { akhir = [q.x, q.z]; return; } if (!ok(q.x, q.z)) { if (ok(q.x, akhir[1])) q.z = akhir[1]; else if (ok(akhir[0], q.z)) q.x = akhir[0]; else [q.x, q.z] = akhir; } akhir = [q.x, q.z]; },
-    tinggi: q => H(q.x, q.z), tik(w) { if (ap) ap.position.y = -.42 + Math.sin(w * .8) * .05; for (const m of am) { const u = m.userData, t = (w * .11 + u.f) % 1; m.position.set(u.x + Math.sin(w * .5 + u.f * 9) * .5 * u.k + t * 1.4 * u.k, u.y + t * 5 * u.k, u.z); m.scale.setScalar((.5 + t * 1.9) * u.k); m.material.opacity = .34 * (1 - t) * Math.min(1, t * 6); } }, buang() { ag && ag.dispose(); bongkar(grup); } };
+    tinggi: q => H(q.x, q.z), tik(w) { if (ap) ap.position.y = -.42 + Math.sin(w * .8) * .05; for (const m of am) { const u = m.userData, t = (w * .11 + u.f) % 1; m.position.set(u.x + Math.sin(w * .5 + u.f * 9) * .5 * u.k + t * 1.4 * u.k, u.y + t * 5 * u.k, u.z); m.scale.setScalar((.5 + t * 1.9) * u.k); m.material.opacity = .34 * (1 - t) * Math.min(1, t * 6); } }, buang() { bongkar(grup); } };
 }
 /* pemahat bisu: menjalankan bentuk hanya untuk membaca letak bagian padatnya */
 function diam() { const n = () => { }, o = {}; for (const k of ['set', 'box', 'quad', 'tri', 'bola', 'loft', 'empuk', 'putar', 'tiang', 'batang', 'ban', 'pipa', 'kisi', 'atap']) o[k] = n; o.sub = (x, y, z, a, f) => f(); return o; }
