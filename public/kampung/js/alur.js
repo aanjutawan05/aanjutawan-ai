@@ -24,7 +24,7 @@ export function buatAlur(K) {
     ['Misi', 'hadiah tiap misi', '', '', 'Ikuti panah kuning', K.misi],
     ['Hadiah harian', 'masuk sendiri', '', '', 'Datang setiap hari, plus tiga tugas', K.harian],
     ['Jual hasil kebun dan ikan', 'harga pasar', 'pasar', 'jual', 'Bawa isi tasmu ke pengepul'],
-    ['Memancing', 'jual ikannya', 'pancing', '', 'Ikannya masuk tas, jual di pasar'],
+    ['Memancing', 'makin besar ikannya, makin mahal', 'pancing', '', 'Lempar, sentak saat pelampung tenggelam, lalu tarik dan ulur. Sepersepuluh hasil jualnya membangun desa'],
     ['Panggung seni', `sampai ${rp(70000)}`, 'seni', '', 'Tampil di depan warga'],
     ['Kuis sekolah', `sampai ${rp(40000)}`, 'sekolah', 'kuis', 'Beasiswa menurut jawaban benar'],
     ['Uang di jalan', `sampai ${rp(50000)}`, '', '', '12 titik di dekat rumah, baru lagi besok', K.koin],

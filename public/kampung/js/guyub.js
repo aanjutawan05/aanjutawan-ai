@@ -12,7 +12,7 @@ import { cariLahan, hadap, papan, jadi, dari } from './semarak.js';
 const JANJI = ['Pasar malam setiap minggu', 'Kampung bersih dan rapi', 'Olahraga untuk semua', 'Bantu warga baru', 'Seni dan budaya hidup lagi', 'Rukun dan gotong royong'];
 const ACARA = [['pasarmalam', 'Pasar malam', 'Bianglala, komidi putar, dan jajanan, mulai pukul 18.00'], ['syukuran', 'Syukuran desa', 'Tenda dan makan gratis untuk semua warga, pukul 08.00 sampai 17.00'], ['lomba', 'Lomba warga', 'Panjat pinang dan balap karung di lapangan, sehari penuh']];
 const LOMBA = [['tambang', 'Tarik tambang', 'Lima lawan lima di lapangan'], ['perahu', 'Balap perahu', 'Dayung bersama di air sampai garis akhir'], ['penalti', 'Adu penalti', 'Lima tendangan untuk tiap desa']], NL = Object.fromEntries(LOMBA.map(q => [q[0], q[1]]));
-const UPAH = 10000, IURAN = 25000, K2 = ['#d8202a', '#2f7fc4'];
+const UPAH = 10000, IURAN = 25000, KAS = 10000, K2 = ['#d8202a', '#2f7fc4'];
 
 // ---------- bangunan hasil gotong royong ----------
 /* tiap bangunan muat dalam lingkaran 3 meter dan menghadap +z; urutannya sama dengan RENCANA di kampung-guyub.js */
@@ -82,6 +82,11 @@ export function buatGuyub(K) {
       kabar(`${B.n} sekarang ${j.g.j} dari ${j.g.dari}. Uang makan ${rp(UPAH)}.`, 'baik'); if (ke < 2 && j.g.sisa > 0 && S().energi > 8 && !K.gerak()) { let n = 0; const lagi = () => { if (K.gerak() || Math.hypot(t.x - pos.x, t.z - pos.z) > 7) return; if (K.sibuk()) { if (++n < 24) setTimeout(lagi, 250); return; } gotong(ke + 1); }; setTimeout(lagi, 500); }
     }); K.arah(Math.atan2(t.x - pos.x, t.z - pos.z));
   }
+  /* sepuluh persen hasil jual ikan masuk kas desa; tiap Rp10.000 menambah satu kerja pada bangunan yang sedang didirikan */
+  function sumbang(u) {
+    if (!u || !nyala() || !data || desaD !== L().induk || !BANGUNAN[data.g.n] || data.g.iuran <= 0) return 0; const p = Math.round(u * .1 / 500) * 500, s = S(); s.kas = (s.kas || 0) + p;
+    (async () => { let n = 0, j = null; while (s === S() && s.kas >= KAS && (j ? j.g : data.g).iuran > 0) { const h = await kirim({ aksi: 'iuran' }); if (!h) break; j = h; n++; s.kas -= KAS; if (h.jadi) break; } if (!n) return; K.simpan(); pasang(); if (j.jadi) resmi(j.g.n - 1); else setTimeout(() => kabar(`Kas desa membangun ${BANGUNAN[j.g.n].n}: ${j.g.j} dari ${j.g.dari}.`, 'baik'), 2600); })(); return p;
+  }
   async function lihat() {
     if (!await siap()) return; const { g } = data, B = BANGUNAN[g.n], t = K.acara.lahan(K.D()).desa.bangun[g.n];
     panel({ judul: 'Gotong royong', sub: L().desa, html: `${B ? `<div class="kartu"><b>${B.n}</b><dt>Sudah dikerjakan</dt><dd>${g.j} dari ${g.dari}</dd><dt>Tenagamu hari ini</dt><dd>${g.sisa} giliran lagi</dd></div><div class="ukur" role="img" aria-label="${g.j} dari ${g.dari}"><i style="width:${g.j / g.dari * 100}%"></i></div>` : '<p>Semua bangunan desa ini sudah selesai. Terima kasih, warga!</p>'}<p>${BANGUNAN.map((q, i) => i < g.n ? `${q.n}: selesai` : i === g.n ? `<b>${q.n}: sedang dibangun</b>` : `${q.n}: menunggu`).join('<br>')}</p>${g.w.length ? `<h3>Warga paling rajin</h3><ol class="juara">${g.w.map(([n, j]) => `<li><span>${esc(n)}</span><b>${j} kali</b></li>`).join('')}</ol>` : ''}`,
@@ -145,6 +150,6 @@ export function buatGuyub(K) {
       if (!usai && t > 0 && u > .4 && hitung < n) { hitung = n; q.s = n; bunyi.tendang(); } if (!usai && q.s === n && u > .66) { q.s = -1; if (gol) { angka[kita ? 0 : 1]++; skor(); bunyi.sukses(); } } if (usai && !q.p) { q.p = 1; peluit(); } if (t > LM * 10 + 2) K.acara.henti();
     }, beres() { K.P().aksi = ''; g.remove(bola); bola.geometry.dispose(); buang(g, [...b, kw]); K.sorot(lama); pos.set(px, 0, pz); akhir(); } });
   }
-  return { muat, pasang, gotong, lihat, pemerintah, tanding, bertanding, get data() { return data; }, set data(v) { data = v; }, acaraDesa: () => { const a = data && desaD === L().induk ? data.p.acara : null; return a && a.h === hariWib() ? a : null; }, uji: { tambang, perahu, penalti },
+  return { sumbang, muat, pasang, gotong, lihat, pemerintah, tanding, bertanding, get data() { return data; }, set data(v) { data = v; }, acaraDesa: () => { const a = data && desaD === L().induk ? data.p.acara : null; return a && a.h === hariWib() ? a : null; }, uji: { tambang, perahu, penalti },
     tik(dt) { tMuat -= dt; if (nyala() && (desaD !== L().induk || tMuat < 0) && !K.acara.adegan && !sibuk) muat(); } };
 }
